@@ -16,101 +16,127 @@ local tierPalettes = {
 	{ Color3.fromRGB(120, 150, 255), Color3.fromRGB(255, 200, 240), Color3.fromRGB(255, 240, 180) },
 }
 
-local templates: { { string } } = {
-	{
-		'.A.......A.',
-		'.AA.....AA.',
-		'..BBBBBBB..',
-		'.BBBBBBBBB.',
-		'.BBEBBBEBB.',
-		'.BPBBDBBPB.',
-		'..BWWWWWB..',
-		'.BBBWWWBBB.',
-		'.BBWWWWWBB.',
-		'.BBWWWWWBB.',
-		'..BB...BB..',
-	},
-	{
-		'..AA...AA..',
-		'.AAA...AAA.',
-		'..BBBBBBB..',
-		'.BBBBBBBBB.',
-		'.BBEBBBEBB.',
-		'.BBBBDBBBB.',
-		'..BWWWWWB..',
-		'.BBBWWWBBB.',
-		'.BBWWWWWBB.',
-		'.BBWWWWWBB.',
-		'..BB...BB..',
-	},
-	{
-		'..AA...AA..',
-		'..AA...AA..',
-		'..AA...AA..',
-		'..BBBBBBB..',
-		'.BBBBBBBBB.',
-		'.BBEBBBEBB.',
-		'.BPBBDBBPB.',
-		'..BWWWWWB..',
-		'.BBBWWWBBB.',
-		'.BBWWWWWBB.',
-		'..BB...BB..',
-	},
-	{
-		'....AAA....',
-		'...BBBBB...',
-		'..BBBBBBB..',
-		'..BEBBBEB..',
-		'..BBGGGBB..',
-		'..BBWWWBB..',
-		'..BWWWWWB..',
-		'..BBWWWBB..',
-		'...BBBBB...',
-		'...GG.GG...',
-		'....G.G....',
-	},
-	{
-		'.A.......A.',
-		'.AA.....AA.',
-		'..BBBBBBB..',
-		'.BBBBBBBBB.',
-		'.BBEBBBEBB.',
-		'.BBBBDBBBB.',
-		'..BWWWWWB..',
-		'.BBWWWWWBB.',
-		'ABWWWWWWWBA',
-		'.ABWWWWWBA.',
-		'..BB...BB..',
-	},
-	{
-		'..BB...BB..',
-		'.BBE...EBB.',
-		'.BBBBBBBBB.',
-		'.BBBBBBBBB.',
-		'..BDDDDDB..',
-		'..BWWWWWB..',
-		'.BBWWWWWBB.',
-		'.BBWWWWWBB.',
-		'.BBWWWWWBB.',
-		'.BBWWWWWBB.',
-		'.BB.....BB.',
-	},
-	{
-		'...BBBBB...',
-		'..BBBBBBB..',
-		'.BBBBBBBBB.',
-		'.BBEBBBEBB.',
-		'.BBBBBBBBB.',
-		'.BBBDDDBBB.',
-		'.BWWWWWWWB.',
-		'.BWWWWWWWB.',
-		'.BBWWWWWBB.',
-		'.BBWWWWWBB.',
-		'.BBBBBBBBB.',
-	},
+type Spec = { boxes: { any }, headTop: number, headY: number, wingY: number }
+
+local function quadruped(kind: string): Spec
+	local boxes: { any } = {
+		{ x = 0, y = 2.2, z = 0.6, w = 3.2, h = 2.4, d = 4.2, role = 'B' },
+		{ x = 0, y = 2.4, z = -1.55, w = 2.2, h = 1.4, d = 0.2, role = 'W' },
+		{ x = 0, y = 4.6, z = -1.8, w = 3.4, h = 2.8, d = 2.6, role = 'B' },
+		{ x = 0, y = 4.7, z = -3.35, w = 1.6, h = 1.1, d = 0.8, role = 'W' },
+		{ x = 0, y = 5.35, z = -3.8, w = 0.6, h = 0.5, d = 0.3, role = 'D' },
+		{ x = -0.95, y = 6.1, z = -3.15, w = 0.6, h = 0.7, d = 0.25, role = 'E' },
+		{ x = 0.95, y = 6.1, z = -3.15, w = 0.6, h = 0.7, d = 0.25, role = 'E' },
+		{ x = -1.45, y = 5.2, z = -3.05, w = 0.4, h = 0.4, d = 0.15, role = 'P' },
+		{ x = 1.45, y = 5.2, z = -3.05, w = 0.4, h = 0.4, d = 0.15, role = 'P' },
+		{ x = -1.05, y = 0, z = -1.2, w = 0.9, h = 2.2, d = 0.9, role = 'B' },
+		{ x = 1.05, y = 0, z = -1.2, w = 0.9, h = 2.2, d = 0.9, role = 'B' },
+		{ x = -1.05, y = 0, z = 1.8, w = 0.9, h = 2.2, d = 0.9, role = 'B' },
+		{ x = 1.05, y = 0, z = 1.8, w = 0.9, h = 2.2, d = 0.9, role = 'B' },
+	}
+	local headTop = 7.4
+	if kind == 'cat' then
+		table.insert(boxes, { x = -1.1, y = 7.4, z = -1.6, w = 0.9, h = 1.2, d = 0.8, role = 'A' })
+		table.insert(boxes, { x = 1.1, y = 7.4, z = -1.6, w = 0.9, h = 1.2, d = 0.8, role = 'A' })
+		table.insert(boxes, { x = 0, y = 3.2, z = 3.1, w = 0.8, h = 0.8, d = 1.2, role = 'A' })
+		table.insert(boxes, { x = 0, y = 3.8, z = 3.8, w = 0.8, h = 1.2, d = 0.6, role = 'A' })
+	elseif kind == 'dog' then
+		table.insert(boxes, { x = -1.85, y = 5.6, z = -1.6, w = 0.55, h = 1.7, d = 1.0, role = 'A' })
+		table.insert(boxes, { x = 1.85, y = 5.6, z = -1.6, w = 0.55, h = 1.7, d = 1.0, role = 'A' })
+		table.insert(boxes, { x = 0, y = 4.0, z = 3.0, w = 0.7, h = 0.7, d = 1.4, role = 'A' })
+		table.insert(boxes, { x = 0, y = 4.8, z = 3.4, w = 0.7, h = 1.0, d = 0.6, role = 'A' })
+	elseif kind == 'bunny' then
+		table.insert(boxes, { x = -0.85, y = 7.4, z = -1.7, w = 0.8, h = 2.4, d = 0.7, role = 'A' })
+		table.insert(boxes, { x = 0.85, y = 7.4, z = -1.7, w = 0.8, h = 2.4, d = 0.7, role = 'A' })
+		table.insert(boxes, { x = 0, y = 3.0, z = 3.0, w = 1.0, h = 1.0, d = 1.0, role = 'W' })
+		headTop = 9.8
+	else
+		table.insert(boxes, { x = -1.25, y = 7.2, z = -1.8, w = 1.0, h = 1.0, d = 0.9, role = 'A' })
+		table.insert(boxes, { x = 1.25, y = 7.2, z = -1.8, w = 1.0, h = 1.0, d = 0.9, role = 'A' })
+		table.insert(boxes, { x = 0, y = 2.9, z = 2.9, w = 0.9, h = 0.9, d = 0.7, role = 'A' })
+	end
+	return { boxes = boxes, headTop = headTop, headY = 6.0, wingY = 3.4 }
+end
+
+local function chick(): Spec
+	return {
+		boxes = {
+			{ x = 0, y = 0.8, z = 0, w = 3.2, h = 3.0, d = 3.2, role = 'B' },
+			{ x = 0, y = 3.8, z = -0.3, w = 2.6, h = 2.4, d = 2.6, role = 'B' },
+			{ x = 0, y = 4.4, z = -2.1, w = 0.9, h = 0.6, d = 0.9, role = 'G' },
+			{ x = -0.8, y = 5.3, z = -1.65, w = 0.5, h = 0.6, d = 0.2, role = 'E' },
+			{ x = 0.8, y = 5.3, z = -1.65, w = 0.5, h = 0.6, d = 0.2, role = 'E' },
+			{ x = 0, y = 6.2, z = -0.2, w = 0.7, h = 0.9, d = 0.7, role = 'A' },
+			{ x = -1.8, y = 1.6, z = 0.2, w = 0.45, h = 1.8, d = 2.0, role = 'A' },
+			{ x = 1.8, y = 1.6, z = 0.2, w = 0.45, h = 1.8, d = 2.0, role = 'A' },
+			{ x = -0.9, y = 0, z = -0.3, w = 0.9, h = 0.7, d = 1.2, role = 'G' },
+			{ x = 0.9, y = 0, z = -0.3, w = 0.9, h = 0.7, d = 1.2, role = 'G' },
+		},
+		headTop = 7.1,
+		headY = 5.0,
+		wingY = 2.6,
+	}
+end
+
+local function frog(): Spec
+	return {
+		boxes = {
+			{ x = 0, y = 0.6, z = 0, w = 4.2, h = 2.2, d = 3.4, role = 'B' },
+			{ x = -1.3, y = 2.8, z = -0.7, w = 1.3, h = 1.3, d = 1.3, role = 'B' },
+			{ x = 1.3, y = 2.8, z = -0.7, w = 1.3, h = 1.3, d = 1.3, role = 'B' },
+			{ x = -1.3, y = 3.4, z = -1.42, w = 0.55, h = 0.65, d = 0.2, role = 'E' },
+			{ x = 1.3, y = 3.4, z = -1.42, w = 0.55, h = 0.65, d = 0.2, role = 'E' },
+			{ x = 0, y = 1.4, z = -1.76, w = 3.2, h = 0.35, d = 0.2, role = 'D' },
+			{ x = 0, y = 0.65, z = -1.74, w = 2.4, h = 0.9, d = 0.15, role = 'W' },
+			{ x = -1.6, y = 2.8, z = 0.9, w = 0.8, h = 0.4, d = 0.8, role = 'A' },
+			{ x = 1.6, y = 2.8, z = 0.9, w = 0.8, h = 0.4, d = 0.8, role = 'A' },
+			{ x = -2.2, y = 0, z = 0.4, w = 1.0, h = 1.0, d = 2.2, role = 'A' },
+			{ x = 2.2, y = 0, z = 0.4, w = 1.0, h = 1.0, d = 2.2, role = 'A' },
+		},
+		headTop = 4.1,
+		headY = 3.3,
+		wingY = 1.6,
+	}
+end
+
+local function slime(): Spec
+	return {
+		boxes = {
+			{ x = 0, y = 0, z = 0, w = 3.8, h = 2.0, d = 3.4, role = 'B' },
+			{ x = 0, y = 2.0, z = 0, w = 2.8, h = 1.1, d = 2.6, role = 'B' },
+			{ x = 0, y = 3.1, z = 0, w = 1.6, h = 0.6, d = 1.6, role = 'B' },
+			{ x = -0.85, y = 1.15, z = -1.72, w = 0.55, h = 0.75, d = 0.2, role = 'E' },
+			{ x = 0.85, y = 1.15, z = -1.72, w = 0.55, h = 0.75, d = 0.2, role = 'E' },
+			{ x = 0, y = 0.5, z = -1.72, w = 0.9, h = 0.3, d = 0.2, role = 'D' },
+			{ x = -1.0, y = 2.45, z = -1.35, w = 0.6, h = 0.25, d = 0.15, role = 'W' },
+		},
+		headTop = 3.7,
+		headY = 2.4,
+		wingY = 1.2,
+	}
+end
+
+local builders: { [string]: () -> Spec } = {
+	cat = function()
+		return quadruped('cat')
+	end,
+	dog = function()
+		return quadruped('dog')
+	end,
+	bunny = function()
+		return quadruped('bunny')
+	end,
+	bear = function()
+		return quadruped('bear')
+	end,
+	chick = chick,
+	frog = frog,
+	slime = slime,
 }
 
-local function makeGlowHost(name: string, position: Vector3, parent: Instance): Part
+local TEMPLATE_ORDER = { 'cat', 'dog', 'bunny', 'bear', 'chick', 'frog', 'slime' }
+
+local function makeHost(name: string, position: Vector3, parent: Instance): Part
 	local p = Instance.new('Part')
 	p.Name = name
 	p.Size = Vector3.new(0.2, 0.2, 0.2)
@@ -150,12 +176,8 @@ function PetFactory.build(petId: string, mutation: string?): Model
 	local def = Pets.byId[petId]
 	assert(def, 'unknown pet ' .. tostring(petId))
 	local rarity = Rarities.defs[def.rarity]
-	local scale = 0.74 + 0.07 * (rarity.index - 1)
-	local cell = 0.3 * scale
-	local depth = cell * 2.4
-	local rows = 11
-	local gh = rows + 2
-	local height = gh * cell
+	local scale = 0.72 + 0.05 * (rarity.index - 1)
+	local cell = 0.6 * scale
 
 	local hash = 0
 	for i = 1, #def.id do
@@ -172,39 +194,46 @@ function PetFactory.build(petId: string, mutation: string?): Model
 	end
 	bodyColor = bodyColor:Lerp(rarity.color, 0.12)
 
-	local bellyColor = bodyColor:Lerp(Color3.fromRGB(255, 255, 255), 0.58)
-	local outlineColor = bodyColor:Lerp(Color3.fromRGB(18, 14, 28), 0.66)
+	local kind = TEMPLATE_ORDER[(hash % #TEMPLATE_ORDER) + 1]
+	local spec = builders[kind]()
 
-	local template = templates[(hash % #templates) + 1]
-	local model = PixelArt.build({
+	local model = PixelArt.buildBoxes({
 		name = 'Pet_' .. def.id,
-		template = template,
 		cell = cell,
-		depth = depth,
+		boxes = spec.boxes,
 		colors = {
 			B = { color = bodyColor, material = Enum.Material.SmoothPlastic, shadow = true },
-			W = { color = bellyColor, material = Enum.Material.SmoothPlastic },
+			W = { color = bodyColor:Lerp(Color3.fromRGB(255, 255, 255), 0.58), material = Enum.Material.SmoothPlastic },
 			A = { color = accentColor, material = Enum.Material.SmoothPlastic },
 			E = { color = Color3.fromRGB(18, 22, 34), material = Enum.Material.SmoothPlastic },
 			D = { color = Color3.fromRGB(46, 34, 50), material = Enum.Material.SmoothPlastic },
 			P = { color = Color3.fromRGB(255, 150, 176), material = Enum.Material.SmoothPlastic },
 			G = { color = Color3.fromRGB(255, 190, 70), material = Enum.Material.SmoothPlastic },
 		},
-		outline = { color = outlineColor, material = Enum.Material.SmoothPlastic },
 	})
 
-	local head = makeGlowHost('Head', Vector3.new(0, (gh - 4.4) * cell, 0), model)
+	local root = makeHost('Root', Vector3.new(0, 0, 0), model)
+	model.PrimaryPart = root
+	local head = makeHost('Head', Vector3.new(0, spec.headY * cell, -cell), model)
 
 	if rarity.index >= 5 then
 		for _, side in { -1, 1 } do
-			extraBlock('Wing', rarity.color, Enum.Material.Neon, Vector3.new(cell * 2.4, cell * 2.6, depth * 0.5), CFrame.new(side * (gh / 2 * cell + cell * 0.8), (gh - 7.6) * cell, depth * 0.3) * CFrame.Angles(0, math.rad(side * 22), math.rad(side * 26)), model, 0.2)
+			extraBlock(
+				'Wing',
+				rarity.color,
+				Enum.Material.Neon,
+				Vector3.new(cell * 1.5, cell * 2.3, cell * 0.5),
+				CFrame.new(side * cell * 2.3, (spec.wingY + 1.1) * cell, cell * 1.1) * CFrame.Angles(0, math.rad(side * 20), math.rad(side * 24)),
+				model,
+				0.2
+			)
 		end
 	end
 	if rarity.index >= 7 then
 		local gold = Color3.fromRGB(255, 197, 61)
-		extraBlock('Crown', gold, Enum.Material.Neon, Vector3.new(cell * 5, cell * 0.9, depth * 0.8), CFrame.new(0, height + cell * 0.45, 0), model)
+		extraBlock('Crown', gold, Enum.Material.Neon, Vector3.new(cell * 2.2, cell * 0.7, cell * 1.6), CFrame.new(0, (spec.headTop + 0.35) * cell, -cell * 1.8), model)
 		for _, side in { -1, 1 } do
-			extraBlock('Crown', gold, Enum.Material.Neon, Vector3.new(cell * 0.9, cell * 0.9, depth * 0.8), CFrame.new(side * cell * 1.7, height + cell * 1.25, 0), model)
+			extraBlock('Crown', gold, Enum.Material.Neon, Vector3.new(cell * 0.6, cell * 0.7, cell * 1.6), CFrame.new(side * cell * 0.8, (spec.headTop + 1.0) * cell, -cell * 1.8), model)
 		end
 	end
 

@@ -24,7 +24,6 @@ local LaunchFx = {}
 local queue: { any } = {}
 local running = false
 local remoteBusy: { [number]: boolean } = {}
-local revealToken = 0
 local revealGui: ScreenGui? = nil
 local revealCard: any = nil
 local revealRarity: any = nil
@@ -32,8 +31,17 @@ local revealName: any = nil
 local revealStatus: any = nil
 local revealScale: any = nil
 local revealStroke: any = nil
+local choicesFrame: any = nil
+local placeButton: any = nil
+local sellButton: any = nil
+local cardActive: any = nil
+local cardQueue: { any } = {}
+local cardToken = 0
+local submitChoice: (string) -> ()
+local displayCard: (any) -> ()
 
 local PAD_TIME = 0.085
+local Remotes: any = ReplicatedStorage:WaitForChild('Remotes')
 
 local function getRevealGui(): ScreenGui
 	if not revealGui or not revealGui.Parent then
@@ -47,7 +55,7 @@ local function getRevealGui(): ScreenGui
 		revealGui = g
 		local card = Ui.new('CanvasGroup', {
 			Name = 'RevealCard',
-			Size = UDim2.fromOffset(360, 104),
+			Size = UDim2.fromOffset(360, 146),
 			Position = UDim2.new(0.5, 0, 0.3, 0),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			BackgroundColor3 = Theme.ink,
@@ -65,25 +73,103 @@ local function getRevealGui(): ScreenGui
 		revealRarity = Ui.label(card, { text = '', size = UDim2.new(1, -24, 0, 18), position = UDim2.fromOffset(12, 8), textSize = 15, font = Theme.fontDisplay, color = Theme.gold, alignX = Enum.TextXAlignment.Center })
 		revealName = Ui.label(card, { text = '', size = UDim2.new(1, -24, 0, 42), position = UDim2.fromOffset(12, 24), textSize = 32, font = Theme.fontDisplay, color = Theme.white, alignX = Enum.TextXAlignment.Center })
 		revealStatus = Ui.label(card, { text = '', size = UDim2.new(1, -24, 0, 20), position = UDim2.fromOffset(12, 70), textSize = 13, font = Theme.fontBold, color = Theme.white, alignX = Enum.TextXAlignment.Center })
+		choicesFrame = Ui.new('Frame', { Name = 'Choices', Size = UDim2.new(1, -24, 0, 42), Position = UDim2.fromOffset(12, 94), BackgroundTransparency = 1, Visible = false, Parent = card })
+		placeButton = Ui.button(choicesFrame, {
+			name = 'Place',
+			text = 'Place in pen',
+			size = UDim2.new(0.5, -5, 1, 0),
+			position = UDim2.fromOffset(0, 0),
+			color = Theme.green,
+			textSize = 15,
+			font = Theme.fontDisplay,
+			corner = 13,
+			z = 5,
+			onClick = function()
+				submitChoice('place')
+			end,
+		})
+		sellButton = Ui.button(choicesFrame, {
+			name = 'Sell',
+			text = 'Sell',
+			size = UDim2.new(0.5, -5, 1, 0),
+			position = UDim2.new(1, 5, 0, 0),
+			anchor = Vector2.new(1, 0),
+			color = Theme.gold,
+			textColor = Theme.ink,
+			textSize = 15,
+			font = Theme.fontDisplay,
+			corner = 13,
+			z = 5,
+			onClick = function()
+				submitChoice('sell')
+			end,
+		})
 		revealCard = card
 	end
 	return revealGui :: ScreenGui
 end
 
-local function showReveal(payload: any, bonus: boolean)
+local function closeCard()
+	local token = cardToken + 1
+	cardToken = token
+	cardActive = nil
+	if not revealCard then
+		return
+	end
+	if Client.reducedMotion() then
+		revealCard.Visible = false
+		revealCard.GroupTransparency = 1
+	else
+		TweenService:Create(revealCard, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { GroupTransparency = 1 }):Play()
+		task.delay(0.24, function()
+			if cardToken == token and revealCard and cardActive == nil then
+				revealCard.Visible = false
+			end
+		end)
+	end
+	if #cardQueue > 0 then
+		task.delay(0.1, function()
+			if cardActive == nil and #cardQueue > 0 then
+				displayCard(table.remove(cardQueue, 1))
+			end
+		end)
+	end
+end
+
+submitChoice = function(action: string)
+	local desc = cardActive
+	if not desc or desc.submitted then
+		return
+	end
+	local payload = desc.payload
+	if type(payload.pendingId) ~= 'number' then
+		return
+	end
+	desc.submitted = action
+	Ui.setButtonEnabled(placeButton, false)
+	Ui.setButtonEnabled(sellButton, false)
+	if revealStatus then
+		revealStatus.Text = if action == 'sell' then 'Selling...' else 'Placing in pen...'
+		revealStatus.TextColor3 = Theme.white
+	end
+	Remotes.HatchChoice:FireServer(payload.pendingId, desc.index, action)
+end
+
+displayCard = function(desc: any)
 	local g = getRevealGui()
 	if not revealCard or not revealRarity or not revealName or not revealStatus or not revealScale or not revealStroke then
 		return
 	end
-	revealToken += 1
-	local token = revealToken
+	cardToken += 1
+	cardActive = desc
+	local payload = desc.payload
 	local rarityDef = Rarities.defs[payload.rarity] or Rarities.defs.Common
 	local mutationDef = payload.mutation and Mutations.defs[payload.mutation] or nil
 	local title = string.upper(payload.rarity or '')
 	if mutationDef then
 		title ..= ' - ' .. string.upper(payload.mutation)
 	end
-	if bonus then
+	if desc.bonus then
 		title = 'BONUS - ' .. title
 	end
 	revealRarity.Text = title
@@ -91,24 +177,37 @@ local function showReveal(payload: any, bonus: boolean)
 	revealStroke.Color = rarityDef.color
 	revealName.Text = payload.petName or payload.petId or '???'
 	revealName.TextColor3 = Theme.white
-	local statusText = ''
-	local statusColor = Theme.gold
-	if payload.status == 'new' then
-		statusText = 'NEW PET!'
-		statusColor = Theme.green
-	elseif payload.status == 'dup' then
-		statusText = 'x' .. tostring(payload.count or 1) .. ' in your collection'
-		statusColor = Theme.gold
-	elseif payload.status == 'sold' then
-		statusText = 'Sold for +' .. Format.num(payload.coins or 0) .. ' coins'
-		statusColor = Theme.gold
+	local hasChoice = type(payload.pendingId) == 'number' and type(payload.sellValue) == 'number'
+	local cardW = math.clamp(g.AbsoluteSize.X - 32, 250, 430)
+	if hasChoice then
+		revealCard.Size = UDim2.fromOffset(cardW, 146)
+		choicesFrame.Visible = true
+		Ui.setButtonEnabled(placeButton, true)
+		Ui.setButtonEnabled(sellButton, true)
+		placeButton.Text = 'Place in pen'
+		sellButton.Text = 'Sell +' .. Format.num(payload.sellValue)
+		if mutationDef then
+			revealStatus.Text = mutationDef.name .. ' mutation  -  keep it or sell it?'
+		else
+			revealStatus.Text = 'Keep it or sell it?'
+		end
+		revealStatus.TextColor3 = Theme.white
+	else
+		revealCard.Size = UDim2.fromOffset(cardW, 104)
+		choicesFrame.Visible = false
+		local statusText = ''
+		local statusColor = Theme.gold
+		if payload.status == 'new' then
+			statusText = 'NEW PET!'
+			statusColor = Theme.green
+		elseif payload.status == 'dup' then
+			statusText = 'x' .. tostring(payload.count or 1) .. ' in your collection'
+		elseif payload.status == 'sold' then
+			statusText = 'Sold for +' .. Format.num(payload.coins or 0) .. ' coins'
+		end
+		revealStatus.Text = statusText
+		revealStatus.TextColor3 = statusColor
 	end
-	if mutationDef then
-		statusText = (if statusText ~= '' then statusText .. '  |  ' else '') .. mutationDef.name .. ' mutation'
-	end
-	revealStatus.Text = statusText
-	revealStatus.TextColor3 = statusColor
-	revealCard.Size = UDim2.fromOffset(math.clamp(g.AbsoluteSize.X - 32, 240, 420), 104)
 	revealCard.Visible = true
 	local reduced = Client.reducedMotion()
 	if reduced then
@@ -120,20 +219,65 @@ local function showReveal(payload: any, bonus: boolean)
 		TweenService:Create(revealCard, TweenInfo.new(0.16), { GroupTransparency = 0 }):Play()
 		TweenService:Create(revealScale, TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	end
-	task.delay(1.45, function()
-		if token ~= revealToken or not revealCard then
-			return
-		end
-		if reduced then
-			revealCard.Visible = false
-			return
-		end
-		TweenService:Create(revealCard, TweenInfo.new(0.25), { GroupTransparency = 1 }):Play()
-		task.delay(0.28, function()
-			if token == revealToken and revealCard then
-				revealCard.Visible = false
+	if hasChoice then
+		task.delay(36, function()
+			if cardActive == desc and not desc.submitted then
+				desc.submitted = 'place'
+				Ui.setButtonEnabled(placeButton, false)
+				Ui.setButtonEnabled(sellButton, false)
+				Remotes.HatchChoice:FireServer(payload.pendingId, desc.index, 'place')
 			end
 		end)
+	else
+		task.delay(1.45, function()
+			if cardActive == desc then
+				closeCard()
+			end
+		end)
+	end
+end
+
+local function enqueueCard(payload: any, bonus: boolean, index: number)
+	local desc = { payload = payload, bonus = bonus, index = index, submitted = nil :: string? }
+	if cardActive then
+		table.insert(cardQueue, desc)
+	else
+		displayCard(desc)
+	end
+end
+
+function LaunchFx.onHatchResult(payload: any)
+	if type(payload) ~= 'table' then
+		return
+	end
+	local desc = cardActive
+	if not desc or desc.payload.pendingId ~= payload.pendingId or desc.index ~= payload.index then
+		return
+	end
+	if revealStatus then
+		local status = payload.status
+		local coins = payload.coins or 0
+		if status == 'sold' and payload.choice == 'sell' then
+			revealStatus.Text = 'Sold for +' .. Format.num(coins) .. ' coins'
+			revealStatus.TextColor3 = Theme.gold
+		elseif status == 'sold' then
+			revealStatus.Text = 'Pen full - sold for +' .. Format.num(coins) .. ' coins'
+			revealStatus.TextColor3 = Theme.gold
+		elseif status == 'dup' then
+			revealStatus.Text = 'Added to your pen (x' .. tostring(payload.count or 1) .. ')'
+			revealStatus.TextColor3 = Theme.green
+		else
+			revealStatus.Text = 'Placed in your pen!'
+			revealStatus.TextColor3 = Theme.green
+		end
+	end
+	Ui.setButtonEnabled(placeButton, false)
+	Ui.setButtonEnabled(sellButton, false)
+	local active = desc
+	task.delay(1.2, function()
+		if cardActive == active then
+			closeCard()
+		end
 	end)
 end
 
@@ -551,7 +695,7 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 	Client.playSound('capsulePop', 0.8)
 	Client.playSound('petPop', 0.75)
 
-	showReveal(payload, bonus)
+	enqueueCard(payload, bonus, if bonus then 2 else 1)
 
 	local ok, pet = pcall(PetFactory.build, payload.petId, payload.mutation)
 	if not ok or not pet then

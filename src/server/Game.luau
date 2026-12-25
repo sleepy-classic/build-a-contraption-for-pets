@@ -213,11 +213,14 @@ function Game.grantPart(player: Player, state: any, partId: string)
 	state.coins += def.cost
 end
 
-function Game.addPet(player: Player, petId: string, rarity: string, mutation: string?): any
+function Game.resolveHatch(player: Player, entry: any, choice: string): any
 	local state = Data.get(player)
 	if not state then
 		return { status = 'none' }
 	end
+	local petId = entry.petId
+	local rarity = entry.rarity
+	local mutation = entry.mutation
 	state.index[petId] = state.index[petId] or { count = 0, mutated = false }
 	local idx = state.index[petId]
 	idx.count += 1
@@ -245,27 +248,35 @@ function Game.addPet(player: Player, petId: string, rarity: string, mutation: st
 		Game.bumpQuest(state, 'mutated', 1)
 	end
 
-	for _, entry in state.pets do
-		if entry.petId == petId and entry.mutation == mutation then
-			if entry.count - 1 < 20 then
-				entry.count += 1
-				return { status = 'dup', count = entry.count }
+	local value = Formula.sellValue(rarity, mutation)
+	if choice == 'sell' then
+		state.coins += value
+		return { status = 'sold', coins = value, count = 0 }
+	end
+
+	for _, existing in state.pets do
+		if existing.petId == petId and existing.mutation == mutation then
+			if existing.count <= 20 then
+				existing.count += 1
+				return { status = 'dup', count = existing.count }
 			end
-			local coins = Formula.sellValue(rarity, mutation)
-			state.coins += coins
-			return { status = 'sold', coins = coins }
+			state.coins += value
+			return { status = 'sold', coins = value, count = 0 }
 		end
 	end
 
 	if #state.pets >= Formula.penCapacity(state) then
-		local coins = Formula.sellValue(rarity, mutation)
-		state.coins += coins
-		Game.toast(player, 'Pen full, sold for ' .. Format.num(coins) .. ' coins', 'info')
-		return { status = 'sold', coins = coins }
+		state.coins += value
+		Game.toast(player, 'Pen full, sold for ' .. Format.num(value) .. ' coins', 'info')
+		return { status = 'sold', coins = value, full = true, count = 0 }
 	end
 
 	table.insert(state.pets, { petId = petId, rarity = rarity, mutation = mutation, count = 1 })
 	return { status = 'new', count = 1 }
+end
+
+function Game.addPet(player: Player, petId: string, rarity: string, mutation: string?): any
+	return Game.resolveHatch(player, { petId = petId, rarity = rarity, mutation = mutation }, 'place')
 end
 
 function Game.start()

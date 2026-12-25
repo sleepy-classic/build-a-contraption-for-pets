@@ -8,6 +8,8 @@ local LIST = {
 	'LaunchRequest',
 	'LaunchResult',
 	'LaunchBroadcast',
+	'HatchChoice',
+	'HatchResult',
 	'UpgradeRequest',
 	'PartRequest',
 	'OverclockRequest',

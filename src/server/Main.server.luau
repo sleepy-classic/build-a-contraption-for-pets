@@ -23,6 +23,7 @@ World.setup()
 Live.startLoop()
 Social.startLoop()
 Game.start()
+Launch.start()
 
 local slotByUser: { [number]: number } = {}
 
@@ -82,6 +83,10 @@ end
 remotes.LaunchRequest.OnServerEvent:Connect(safe(function(player: Player)
 	Launch.handle(player)
 end, 'LaunchRequest'))
+
+remotes.HatchChoice.OnServerEvent:Connect(safe(function(player: Player, pendingId: any, index: any, choice: any)
+	Launch.handleChoice(player, pendingId, index, choice)
+end, 'HatchChoice'))
 
 remotes.UpgradeRequest.OnServerEvent:Connect(safe(function(player: Player, stat: any)
 	Contraption.handleUpgrade(player, stat)
@@ -148,6 +153,7 @@ for _, player in Players:GetPlayers() do
 end
 
 Players.PlayerRemoving:Connect(function(player: Player)
+	Launch.resolvePending(player, 'place')
 	slotByUser[player.UserId] = nil
 	World.removeBase(player.UserId)
 	Data.release(player)

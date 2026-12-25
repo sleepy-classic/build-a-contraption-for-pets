@@ -1,16 +1,16 @@
 --!strict
 
 local World = {
-	baseSpacing = 320,
+	baseSpacing = 400,
 	baseHeight = 420,
-	islandSize = 120,
+	islandSize = 150,
 	launcherPos = Vector3.new(-40, 8, 0),
 	catcherPos = Vector3.new(38, 8, 0),
-	penCenter = Vector3.new(30, 0, 24),
-	penSize = 26,
-	spawnPos = Vector3.new(-6, 4, 28),
-	pedestalPositions = { Vector3.new(-34, 0, 30), Vector3.new(-24, 0, 30), Vector3.new(-14, 0, 30) },
-	skyBoardPos = Vector3.new(-42, 4, 26),
+	penCenter = Vector3.new(32, 0, 30),
+	penSize = 32,
+	spawnPos = Vector3.new(-6, 4, 40),
+	pedestalPositions = { Vector3.new(-44, 0, 40), Vector3.new(-30, 0, 42), Vector3.new(-16, 0, 40) },
+	skyBoardPos = Vector3.new(-54, 4, 34),
 	padCount = 8,
 	padStartX = -25.2,
 	padSpacing = 7.2,

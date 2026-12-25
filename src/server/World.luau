@@ -320,23 +320,23 @@ function World.createBase(slot: number, userId: number): Folder
 	local island = skinPart(flatDisc('Island', WorldCfg.islandSize, 4, skin.grass, Enum.Material.Grass, origin + Vector3.new(0, -2, 0), base, true), 'grass')
 	island.CastShadow = true
 	skinPart(flatDisc('IslandRim', WorldCfg.islandSize - 2, 5, skin.cliff, Enum.Material.Slate, origin + Vector3.new(0, -5.8, 0), base), 'cliff').CastShadow = true
-	skinPart(sphere('IslandRock', 74, skin.cliff, Enum.Material.Slate, origin + Vector3.new(0, -34, 0), base), 'cliff')
-	skinPart(sphere('IslandRock', 30, skin.cliff, Enum.Material.Slate, origin + Vector3.new(28, -44, -16), base), 'cliff')
-	skinPart(sphere('IslandRock', 24, skin.cliff, Enum.Material.Slate, origin + Vector3.new(-30, -40, 18), base), 'cliff')
+	skinPart(sphere('IslandRock', 96, skin.cliff, Enum.Material.Slate, origin + Vector3.new(0, -42, 0), base), 'cliff')
+	skinPart(sphere('IslandRock', 38, skin.cliff, Enum.Material.Slate, origin + Vector3.new(36, -54, -20), base), 'cliff')
+	skinPart(sphere('IslandRock', 30, skin.cliff, Enum.Material.Slate, origin + Vector3.new(-40, -50, 22), base), 'cliff')
 
 	for i = 1, 4 do
 		local angle = (i / 4) * math.pi * 2 + 0.6
-		sphere('Cloud', 22, Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, origin + Vector3.new(math.cos(angle) * 86, -12 + (i % 2) * 7, math.sin(angle) * 86), base, 0.45)
+		sphere('Cloud', 26, Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, origin + Vector3.new(math.cos(angle) * 102, -14 + (i % 2) * 7, math.sin(angle) * 102), base, 0.45)
 	end
 
-	local plaza = skinPart(block('Plaza', Vector3.new(96, 0.5, 22), skin.deck, Enum.Material.Concrete, CFrame.new(origin + Vector3.new(-1, 0.25, 0)), base, true), 'deck')
+	local plaza = skinPart(block('Plaza', Vector3.new(104, 0.5, 28), skin.deck, Enum.Material.Concrete, CFrame.new(origin + Vector3.new(-1, 0.25, 0)), base, true), 'deck')
 	plaza.CastShadow = true
-	for _, z in { -11, 11 } do
-		local trim = skinPart(block('PlazaTrim', Vector3.new(96, 0.2, 0.5), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(-1, 0.56, z)), base), 'accent')
+	for _, z in { -14, 14 } do
+		local trim = skinPart(block('PlazaTrim', Vector3.new(104, 0.2, 0.5), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(-1, 0.56, z)), base), 'accent')
 		trim.Transparency = 0.3
 	end
-	for _, x in { -49, 47 } do
-		local trim = skinPart(block('PlazaTrim', Vector3.new(0.5, 0.2, 22), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(x, 0.56, 0)), base), 'accent')
+	for _, x in { -53, 51 } do
+		local trim = skinPart(block('PlazaTrim', Vector3.new(0.5, 0.2, 28), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(x, 0.56, 0)), base), 'accent')
 		trim.Transparency = 0.3
 	end
 
@@ -498,7 +498,7 @@ function World.createBase(slot: number, userId: number): Folder
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = skyBoard
 
-	flatDisc('SpawnPad', 8.4, 0.35, Color3.fromRGB(240, 244, 252), Enum.Material.Marble, origin + Vector3.new(-6, 0.2, 28), base, true)
+	flatDisc('SpawnPad', 8.4, 0.35, Color3.fromRGB(240, 244, 252), Enum.Material.Marble, origin + Vector3.new(WorldCfg.spawnPos.X, 0.2, WorldCfg.spawnPos.Z), base, true)
 	local spawn = Instance.new('SpawnLocation')
 	spawn.Name = 'Spawn'
 	spawn.Size = Vector3.new(6, 1, 6)
@@ -513,32 +513,34 @@ function World.createBase(slot: number, userId: number): Folder
 	local decor = Instance.new('Folder')
 	decor.Name = 'Decor'
 	decor.Parent = base
-	for _, t in { { -49, -28, 1.0 }, { -50, 8, 0.9 }, { -40, -40, 1.1 }, { -20, -48, 0.95 }, { 10, -50, 1.05 }, { 38, -42, 0.9 }, { 54, -18, 1.0 }, { 52, 16, 0.85 }, { 34, 46, 1.0 }, { 8, 52, 1.1 }, { -18, 50, 0.9 }, { -40, 38, 0.95 } } do
+	for _, t in { { -64, -24, 1.0 }, { -66, 8, 0.9 }, { -52, -46, 1.1 }, { -28, -62, 0.95 }, { 10, -68, 1.05 }, { 44, -52, 0.9 }, { 64, -26, 1.0 }, { 66, 14, 0.85 }, { 58, 38, 1.0 }, { 28, 62, 1.1 }, { -12, 64, 0.9 }, { -40, 52, 0.95 } } do
 		addTree(origin, Vector3.new(t[1], 0, t[2]), t[3], decor)
 	end
-	for _, b in { { -34, -40, 1.0 }, { 26, -42, 1.1 }, { 46, 30, 0.9 }, { -14, 42, 1.0 }, { 6, -30, 0.85 } } do
+	for _, b in { { -48, -34, 1.0 }, { 30, -56, 1.1 }, { 58, 48, 0.9 }, { -16, 56, 1.0 }, { 8, -40, 0.85 } } do
 		addBush(origin, Vector3.new(b[1], 0, b[2]), b[3], decor)
 	end
-	for _, r in { { -28, -28, 1.2 }, { 20, -36, 0.9 }, { 50, 2, 1.0 }, { -46, 20, 0.8 } } do
+	for _, r in { { -34, -30, 1.2 }, { 34, -44, 0.9 }, { 62, 2, 1.0 }, { -58, 26, 0.8 } } do
 		addRock(origin, Vector3.new(r[1], 0, r[2]), r[3], decor)
 	end
 	local flowerColors = { Color3.fromRGB(255, 138, 160), Color3.fromRGB(255, 214, 102), Color3.fromRGB(160, 190, 255), Color3.fromRGB(255, 255, 255) }
-	for i = 1, 14 do
+	for i = 1, 18 do
 		local angle = i * 2.35
-		local radius = 34 + (i % 4) * 5
+		local radius = 44 + (i % 4) * 6
 		local pos = Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius * 0.85 - 4)
-		if math.abs(pos.Z) > 12 or math.abs(pos.X) > 50 then
+		local inPlaza = math.abs(pos.Z) < 15 and pos.X > -54 and pos.X < 52
+		local inPen = pos.X > 14 and pos.X < 50 and pos.Z > 12 and pos.Z < 48
+		if not inPlaza and not inPen then
 			addFlower(origin, pos, flowerColors[(i % 4) + 1], decor)
 		end
 	end
-	addLamp(origin, Vector3.new(-12, 0, -13.5), skin.accent, decor)
-	addLamp(origin, Vector3.new(13, 0, 16), skin.accent, decor)
+	addLamp(origin, Vector3.new(-14, 0, -17), skin.accent, decor)
+	addLamp(origin, Vector3.new(13, 0, 20), skin.accent, decor)
 
 	skinPart(flatDisc('Stage', 27, 0.22, Color3.fromRGB(232, 238, 250), Enum.Material.Marble, origin + Vector3.new(0, 0.63, 0), base), 'deck')
 	skinPart(flatDisc('StageRing', 30, 0.18, skin.accent, Enum.Material.Neon, origin + Vector3.new(0, 0.58, 0), base), 'accent').Transparency = 0.35
 	flatDisc('StageCore', 11, 0.26, Color3.fromRGB(255, 197, 61), Enum.Material.Neon, origin + Vector3.new(0, 0.66, 0), base).Transparency = 0.35
 
-	local pondPos = origin + Vector3.new(-26, 0, -30)
+	local pondPos = origin + Vector3.new(-38, 0, -42)
 	flatDisc('PondRim', 18, 0.5, STONE, Enum.Material.Slate, pondPos + Vector3.new(0, 0.1, 0), base)
 	flatDisc('PondWater', 15, 0.2, Color3.fromRGB(70, 172, 236), Enum.Material.Glass, pondPos + Vector3.new(0, 0.3, 0), base).Transparency = 0.25
 	for i, off in { Vector3.new(-2.5, 0, 1.5), Vector3.new(2.8, 0, -2.2), Vector3.new(0.6, 0, 3.6) } do
@@ -567,7 +569,7 @@ function World.createBase(slot: number, userId: number): Folder
 	end
 	uprightCyl('HayBale', 1.5, 1.4, Color3.fromRGB(228, 196, 108), Enum.Material.Fabric, origin + Vector3.new(43, 1.2, 9.2), base)
 
-	local barnPos = origin + Vector3.new(30, 0, 45)
+	local barnPos = origin + Vector3.new(32, 0, 55)
 	block('BarnFloor', Vector3.new(9, 0.4, 7), Color3.fromRGB(196, 170, 128), Enum.Material.WoodPlanks, CFrame.new(barnPos + Vector3.new(0, 0.2, 0)), base, true)
 	for _, off in { Vector3.new(-4, 0, -3), Vector3.new(4, 0, -3), Vector3.new(-4, 0, 3), Vector3.new(4, 0, 3) } do
 		block('BarnPost', Vector3.new(0.5, 4.6, 0.5), Color3.fromRGB(168, 126, 86), Enum.Material.Wood, CFrame.new(barnPos + off + Vector3.new(0, 2.5, 0)), base)
@@ -581,20 +583,20 @@ function World.createBase(slot: number, userId: number): Folder
 	uprightCyl('HayBale', 1.4, 1.3, Color3.fromRGB(228, 196, 108), Enum.Material.Fabric, barnPos + Vector3.new(-2.6, 0.95, -1.4), base)
 
 	for _, side in { -1, 1 } do
-		uprightCyl('ArchPost', 1.0, 7.2, WOOD, Enum.Material.Wood, origin + Vector3.new(-6 + side * 5.0, 3.6, 24.5), base)
+		uprightCyl('ArchPost', 1.0, 7.2, WOOD, Enum.Material.Wood, origin + Vector3.new(-6 + side * 5.0, 3.6, 36), base)
 	end
-	block('ArchBeam', Vector3.new(12.4, 1.1, 1.1), Color3.fromRGB(178, 134, 92), Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(-6, 7.4, 24.5)), base)
-	skinPart(block('ArchGlow', Vector3.new(9.6, 0.22, 0.3), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(-6, 6.75, 24.5)), base), 'accent')
-	for i, sp in { Vector3.new(-6, 0.12, 23.4), Vector3.new(-7.2, 0.12, 20), Vector3.new(-5.4, 0.12, 16.5), Vector3.new(-6.6, 0.12, 13.2) } do
+	block('ArchBeam', Vector3.new(12.4, 1.1, 1.1), Color3.fromRGB(178, 134, 92), Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(-6, 7.4, 36)), base)
+	skinPart(block('ArchGlow', Vector3.new(9.6, 0.22, 0.3), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(-6, 6.75, 36)), base), 'accent')
+	for i, sp in { Vector3.new(-6, 0.12, 34.4), Vector3.new(-7.4, 0.12, 30.2), Vector3.new(-5.6, 0.12, 26), Vector3.new(-6.8, 0.12, 21.8), Vector3.new(-5.4, 0.12, 17.6) } do
 		flatDisc('Stone', 2.6 + (i % 2) * 0.5, 0.22, STONE, Enum.Material.Slate, origin + sp, base)
 	end
 
-	for _, mp in { Vector3.new(-46, 0, -16), Vector3.new(44, 0, -8), Vector3.new(-10, 0, -44), Vector3.new(46, 0, 30) } do
+	for _, mp in { Vector3.new(-58, 0, -14), Vector3.new(56, 0, -12), Vector3.new(-12, 0, -58), Vector3.new(58, 0, 32) } do
 		uprightCyl('MushroomStem', 0.7, 1.2, Color3.fromRGB(240, 234, 220), Enum.Material.SmoothPlastic, origin + mp + Vector3.new(0, 0.6, 0), base)
 		sphere('MushroomCap', 2.0, Color3.fromRGB(232, 78, 86), Enum.Material.SmoothPlastic, origin + mp + Vector3.new(0, 1.5, 0), base)
 	end
 
-	for i, bp in { Vector3.new(-22, 0, -18), Vector3.new(14, 0, -22), Vector3.new(-38, 0, 20), Vector3.new(10, 0, 34) } do
+	for i, bp in { Vector3.new(-28, 0, -24), Vector3.new(16, 0, -30), Vector3.new(-48, 0, 30), Vector3.new(8, 0, 52) } do
 		local basePos = origin + bp
 		uprightCyl('BalloonString', 0.08, 7.4, Color3.fromRGB(90, 98, 116), Enum.Material.SmoothPlastic, basePos + Vector3.new(0, 3.7, 0), base)
 		local balloon = sphere('Balloon', 2.4, flowerColors[(i % #flowerColors) + 1], Enum.Material.SmoothPlastic, basePos + Vector3.new(0, 8.3, 0), base)
@@ -603,7 +605,7 @@ function World.createBase(slot: number, userId: number): Folder
 		CollectionService:AddTag(balloon, 'BobPart')
 	end
 
-	for i, fp in { Vector3.new(-190, -30, -170), Vector3.new(200, 10, -140), Vector3.new(-120, 40, 210), Vector3.new(170, 70, 180) } do
+	for i, fp in { Vector3.new(-250, -30, -220), Vector3.new(255, 10, -180), Vector3.new(-155, 40, 270), Vector3.new(220, 70, 235) } do
 		local sky = Instance.new('Model')
 		sky.Name = 'SkyIsland'
 		sky.Parent = base
@@ -619,7 +621,7 @@ function World.createBase(slot: number, userId: number): Folder
 	end
 	for i = 1, 4 do
 		local angle = i * 1.35 + 0.4
-		local cloud = sphere('CloudHigh', 30 + (i % 2) * 12, Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, origin + Vector3.new(math.cos(angle) * 150, 46 + i * 9, math.sin(angle) * 150), base, 0.35)
+		local cloud = sphere('CloudHigh', 30 + (i % 2) * 12, Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, origin + Vector3.new(math.cos(angle) * 190, 50 + i * 10, math.sin(angle) * 190), base, 0.35)
 		cloud:SetAttribute('BobAmp', 2.5)
 		cloud:SetAttribute('BobSpeed', 0.3)
 		CollectionService:AddTag(cloud, 'BobPart')
@@ -789,9 +791,9 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 			local entry = sorted[i]
 			local ok, model = pcall(PetFactory.build, entry.petId, entry.mutation)
 			if ok and model then
-				local col = (i - 1) % 8
-				local row = math.floor((i - 1) / 8)
-				local pos = origin + Vector3.new(WorldCfg.penCenter.X - 11.5 + col * 3.2, 0.45, WorldCfg.penCenter.Z - 11 + row * 3.6)
+				local col = (i - 1) % 10
+				local row = math.floor((i - 1) / 10)
+				local pos = origin + Vector3.new(WorldCfg.penCenter.X - 14.4 + col * 3.2, 0.45, WorldCfg.penCenter.Z - 3.6 + row * 3.6)
 				model:PivotTo(CFrame.new(pos) * CFrame.Angles(0, (i * 0.7) % (math.pi * 2), 0))
 				model:SetAttribute('BaseUserId', userId)
 				model:SetAttribute('Phase', i * 0.37)

@@ -58,6 +58,13 @@ remotes.LaunchResult.OnClientEvent:Connect(function(payload: any)
 	LaunchFx.playOwn(payload)
 end)
 
+remotes.HatchResult.OnClientEvent:Connect(function(payload: any)
+	if type(payload) ~= 'table' then
+		return
+	end
+	LaunchFx.onHatchResult(payload)
+end)
+
 remotes.LaunchBroadcast.OnClientEvent:Connect(function(payload: any)
 	if type(payload) ~= 'table' then
 		return

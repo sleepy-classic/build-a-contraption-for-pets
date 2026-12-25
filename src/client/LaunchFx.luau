@@ -813,7 +813,7 @@ local function popCapsuleAndReveal(origin: Vector3, base: Instance, payload: any
 	Client.playSound('capsuleRattle', 0.5)
 	local orbiters: { Part } = {}
 	if not lowFx then
-		for i = 1, 2 do
+		for _ = 1, 2 do
 			local orbiter = newPart(Enum.PartType.Ball, Vector3.new(0.5, 0.5, 0.5), rarityDef.glow, Enum.Material.Neon, CFrame.new(hoverPos))
 			orbiter.Parent = Workspace
 			table.insert(orbiters, orbiter)

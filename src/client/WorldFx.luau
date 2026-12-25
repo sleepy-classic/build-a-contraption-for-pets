@@ -215,19 +215,20 @@ local function updateCompanions(dt: number, t: number)
 				model.Parent = Workspace
 				entry.model = model
 				entry.key = attr
-				entry.pos = root.Position
+				entry.pos = (root :: BasePart).Position
 			end
 		elseif entry.model then
-			local desired = (root.CFrame * CFrame.new(2.4, 0, 3.6)).Position
-			local flatDesired = Vector3.new(desired.X, root.Position.Y, desired.Z)
-			local current = if entry.pos then entry.pos else root.Position
+			local charRoot = root :: BasePart
+			local desired = (charRoot.CFrame * CFrame.new(2.4, 0, 3.6)).Position
+			local flatDesired = Vector3.new(desired.X, charRoot.Position.Y, desired.Z)
+			local current = if entry.pos then entry.pos else charRoot.Position
 			local newPos = current:Lerp(flatDesired, math.min(1, dt * 5))
 			entry.pos = newPos
 			local dir = flatDesired - newPos
 			local moving = dir.Magnitude > 0.35
 			local hop = math.abs(math.sin(t * 6)) * (if moving then 0.5 else 0.16)
 			local yaw = if moving then math.atan2(-dir.X, -dir.Z) else 0
-			entry.model:PivotTo(CFrame.new(newPos.X, root.Position.Y - 2.9 + hop, newPos.Z) * CFrame.Angles(0, yaw, 0))
+			entry.model:PivotTo(CFrame.new(newPos.X, charRoot.Position.Y - 2.9 + hop, newPos.Z) * CFrame.Angles(0, yaw, 0))
 		end
 	end
 	for player, entry in companions do

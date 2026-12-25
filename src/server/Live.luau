@@ -301,7 +301,7 @@ function Live.handleClaim(player: Player, claimId: string): boolean
 		if not need then
 			return false
 		end
-		local reward = nil
+		local reward: any = nil
 		for _, entry in Extras.indexRewards do
 			if entry.need == need then
 				reward = entry

@@ -1,0 +1,54 @@
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the new version live (off saves a version without publishing)"
+        type: boolean
+        default: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check repository secrets
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ROBLOX_PLACE_ID: ${{ secrets.ROBLOX_PLACE_ID }}
+        run: |
+          missing=0
+          if [ -z "$ROBLOX_API_KEY" ]; then
+            echo "::error::Missing repository secret ROBLOX_API_KEY: create a key at https://create.roblox.com/dashboard/credentials with the universe API and the publish operation (universe:publish) on your experience"
+            missing=1
+          fi
+          if [ -z "$ROBLOX_PLACE_ID" ]; then
+            echo "::error::Missing repository secret ROBLOX_PLACE_ID: the number in create.roblox.com/dashboard/creations/experiences/<universeId>/places/<placeId>/configure"
+            missing=1
+          fi
+          exit "$missing"
+
+      - name: Install Rojo
+        run: |
+          curl -fsSL -o rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.8.1/rojo-7.8.1-linux-x86_64.zip
+          unzip -q rojo.zip -d rojo
+          sudo install rojo/rojo /usr/local/bin/rojo
+          rojo --version
+
+      - name: Build place file
+        run: rojo build default.project.json --output build/BuildAContraptionForPets.rbxl
+
+      - name: Publish to Roblox
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ROBLOX_PLACE_ID: ${{ secrets.ROBLOX_PLACE_ID }}
+          ROBLOX_UNIVERSE_ID: ${{ secrets.ROBLOX_UNIVERSE_ID }}
+          SAVE_ONLY: ${{ inputs.publish && '0' || '1' }}
+        run: bash scripts/publish.sh
+
+      - name: Summary
+        env:
+          ROBLOX_PLACE_ID: ${{ secrets.ROBLOX_PLACE_ID }}
+        run: echo "Place ${ROBLOX_PLACE_ID} updated from commit ${GITHUB_SHA}." >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rojo, Luau and Selene
+        run: |
+          set -euo pipefail
+          curl -fsSL -o rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.8.1/rojo-7.8.1-linux-x86_64.zip
+          unzip -q rojo.zip -d rojo
+          sudo install rojo/rojo /usr/local/bin/rojo
+          curl -fsSL -o luau.zip https://github.com/luau-lang/luau/releases/download/0.751/luau-ubuntu.zip
+          unzip -q luau.zip -d luau
+          chmod +x luau/luau
+          sudo install luau/luau /usr/local/bin/luau
+          curl -fsSL -o selene.zip https://github.com/Kampfkarren/selene/releases/download/0.33.0/selene-0.33.0-linux.zip
+          unzip -q selene.zip -d selene
+          sudo install selene/selene /usr/local/bin/selene
+          rojo --version
+          selene --version
+
+      - name: Lint
+        run: |
+          selene src
+          shellcheck scripts/publish.sh
+
+      - name: Unit tests
+        run: |
+          python3 tests/gen_tests.py
+          luau build/tests.lua
+
+      - name: Build place file
+        run: rojo build default.project.json --output build/BuildAContraptionForPets.rbxl
+
+      - name: Upload place file
+        uses: actions/upload-artifact@v4
+        with:
+          name: BuildAContraptionForPets.rbxl
+          path: build/BuildAContraptionForPets.rbxl

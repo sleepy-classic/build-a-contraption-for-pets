@@ -38,7 +38,23 @@ luau build/tests.lua
 
 ## Publishing
 
-`Places_CreatePlaceVersionApiKey` (Open Cloud: POST /universes/v1/{universeId}/places/{placeId}/versions?versionType=Published) with an API key that has universe.place:read/write and universe read. Upload the built `build/BuildAContraptionForPets.rbxl` to the existing universe and place.
+Pushing to `main` runs CI (`.github/workflows/ci.yml`): selene lint, shellcheck, the headless unit tests, then a Rojo build whose `.rbxl` is attached to the run as the `BuildAContraptionForPets.rbxl` artifact.
+
+To publish a version to Roblox from GitHub, add these repository secrets (Settings -> Secrets and variables -> Actions) and run the **Publish** workflow (Actions -> Publish -> Run workflow):
+
+| Secret | What it is |
+| --- | --- |
+| `ROBLOX_API_KEY` | A key made under your user account at create.roblox.com/dashboard/credentials: API `universe`, operation `publish` (`universe:publish`), on the experience. For a save without publishing, `universe-places` / `write` instead. |
+| `ROBLOX_PLACE_ID` | Creator Dashboard -> Creations -> your place; the number in `.../places/<placeId>/configure`. |
+| `ROBLOX_UNIVERSE_ID` (optional) | Creator Dashboard -> Creations -> your experience; the number in `.../experiences/<universeId>`. Tried only as a fallback on the Places v1 endpoint. |
+
+The workflow runs `scripts/publish.sh`, which uploads the built place with the Open Cloud Assets API (`PATCH /assets/v1/assets/{placeId}`, falling back to `POST /universes/v1/{universeId}/places/{placeId}/versions`). The same script works locally:
+
+```
+ROBLOX_API_KEY=... ROBLOX_PLACE_ID=... ./scripts/publish.sh
+```
+
+Add `SAVE_ONLY=1` to save a version without publishing it.
 
 ## Not in v1
 

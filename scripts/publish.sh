@@ -66,7 +66,7 @@ if [ "$status" = "200" ] || [ "$status" = "202" ]; then
 	for _ in $(seq 1 60); do
 		op=$(mktemp)
 		curl -sS -o "$op" "https://apis.roblox.com/assets/v1/${path}" -H "x-api-key: ${ROBLOX_API_KEY}"
-		if [ "$(json_get "$op" done)" = "true" ]; then
+		if [ "$(json_get "$op" 'done')" = "true" ]; then
 			cat "$op"
 			echo
 			if [ -n "$(json_get "$op" error.code)" ]; then

@@ -51,7 +51,7 @@ To publish a version to Roblox from GitHub, add these repository secrets (Settin
 The workflow runs `scripts/publish.sh`, which uploads the built place with the Open Cloud Assets API (`PATCH /assets/v1/assets/{placeId}`, falling back to `POST /universes/v1/{universeId}/places/{placeId}/versions`). The same script works locally:
 
 ```
-ROBLOX_API_KEY=... ROBLOX_PLACE_ID=... ./scripts/publish.sh
+ROBLOX_API_KEY=... ROBLOX_PLACE_ID=... bash scripts/publish.sh
 ```
 
 Add `SAVE_ONLY=1` to save a version without publishing it.

@@ -209,7 +209,9 @@ local function updateCompanions(dt: number, t: number)
 				entry.model = nil
 			end
 			local petId, mutation = string.match(attr, '^(.-)|(.*)$')
-			local ok, model = pcall(PetFactory.build, if petId then petId else attr, if mutation and mutation ~= '' then mutation else nil)
+			local chosenId = if petId then petId else attr
+			local chosenMutation = if mutation and mutation ~= '' then mutation else nil
+			local ok, model = pcall(PetFactory.build, chosenId, chosenMutation, nil)
 			if ok and model then
 				model.Name = 'CompanionPet'
 				model.Parent = Workspace

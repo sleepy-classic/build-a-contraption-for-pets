@@ -213,9 +213,9 @@ local function update()
 	for light, info in flickerLights do
 		if not light.Parent then
 			flickerLights[light] = nil
-		elseif (light.Parent :: Instance).IsA('BasePart') then
-			local host = light.Parent :: BasePart
-			if (host.Position - camPos).Magnitude < 200 then
+		else
+			local host = light.Parent
+			if host and host:IsA('BasePart') and (host.Position - camPos).Magnitude < 200 then
 				light.Brightness = info.base * (0.86 + 0.14 * math.sin(t * 7 + info.phase))
 			end
 		end

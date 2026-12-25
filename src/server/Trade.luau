@@ -257,7 +257,7 @@ function Trade.request(player: Player, targetUserId: any)
 	sync(trade, 'pending')
 end
 
-function Trade.handle(player: Player, action: any, a: any, b: any, c: any)
+function Trade.handle(player: Player, action: any, a: any, b: any, _c: any)
 	if type(action) ~= 'string' then
 		return
 	end

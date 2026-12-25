@@ -197,7 +197,7 @@ local function updateCompanions(dt: number, t: number)
 		local character = player.Character
 		local root = character and character:FindFirstChild('HumanoidRootPart')
 		local attr = if character then character:GetAttribute('Companion') else nil
-		if not character or not root or type(attr) ~= 'string' or attr == '' then
+		if not character or not root or not root:IsA('BasePart') or type(attr) ~= 'string' or attr == '' then
 			if entry.model then
 				entry.model:Destroy()
 				entry.model = nil
@@ -217,7 +217,7 @@ local function updateCompanions(dt: number, t: number)
 				entry.key = attr
 				entry.pos = root.Position
 			end
-		elseif entry.model and root:IsA('BasePart') then
+		elseif entry.model then
 			local desired = (root.CFrame * CFrame.new(2.4, 0, 3.6)).Position
 			local flatDesired = Vector3.new(desired.X, root.Position.Y, desired.Z)
 			local current = if entry.pos then entry.pos else root.Position
@@ -226,7 +226,7 @@ local function updateCompanions(dt: number, t: number)
 			local dir = flatDesired - newPos
 			local moving = dir.Magnitude > 0.35
 			local hop = math.abs(math.sin(t * 6)) * (if moving then 0.5 else 0.16)
-			local yaw = if moving then math.atan2(-dir.X, -dir.Z) else (root.CFrame.LookVector.X * 0)
+			local yaw = if moving then math.atan2(-dir.X, -dir.Z) else 0
 			entry.model:PivotTo(CFrame.new(newPos.X, root.Position.Y - 2.9 + hop, newPos.Z) * CFrame.Angles(0, yaw, 0))
 		end
 	end

@@ -1697,11 +1697,7 @@ function Panels.setTrade(payload: any)
 			Hud.toast('Trade request sent', 'info')
 		end
 	end
-	if currentName == 'trade' then
-		show('trade')
-	else
-		show('trade')
-	end
+	show('trade')
 	Client.playSound('uiOpen', 0.4)
 end
 

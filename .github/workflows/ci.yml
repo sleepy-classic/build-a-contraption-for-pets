@@ -10,7 +10,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install Rojo, Luau and Selene
         run: |
@@ -28,10 +28,11 @@ jobs:
           rojo --version
           selene --version
 
-      - name: Lint
-        run: |
-          selene src
-          shellcheck scripts/publish.sh
+      - name: Lint Luau
+        run: selene src
+
+      - name: Lint shell
+        run: shellcheck scripts/publish.sh
 
       - name: Unit tests
         run: |

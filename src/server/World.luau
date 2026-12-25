@@ -773,7 +773,7 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 
 	local pen = base:FindFirstChild('Pen')
 	local penPets = pen and pen:FindFirstChild('PenPets')
-	local shown = math.min(#sorted, 40)
+	local shown = math.min(#sorted, 30)
 	local penSigParts: { string } = {}
 	for i = 1, shown do
 		local entry = sorted[i]

@@ -694,7 +694,7 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 			if ok and model then
 				local col = (i - 1) % 8
 				local row = math.floor((i - 1) / 8)
-				local pos = origin + Vector3.new(WorldCfg.penCenter.X - 11.5 + col * 3.2, 1.55, WorldCfg.penCenter.Z - 11 + row * 3.6)
+				local pos = origin + Vector3.new(WorldCfg.penCenter.X - 11.5 + col * 3.2, 0.45, WorldCfg.penCenter.Z - 11 + row * 3.6)
 				model:PivotTo(CFrame.new(pos) * CFrame.Angles(0, (i * 0.7) % (math.pi * 2), 0))
 				model:SetAttribute('BaseUserId', userId)
 				model:SetAttribute('Phase', i * 0.37)
@@ -720,7 +720,7 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 			if ok and model then
 				local offset = WorldCfg.pedestalPositions[i]
 				model.Name = 'ShowPet_' .. i
-				model:PivotTo(CFrame.new(origin + offset + Vector3.new(0, 2.9, 0)))
+				model:PivotTo(CFrame.new(origin + offset + Vector3.new(0, 1.82, 0)))
 				model:SetAttribute('BaseUserId', userId)
 				model:SetAttribute('Phase', i * 1.1)
 				model.Parent = base

@@ -15,54 +15,144 @@ local tierPalettes = {
 	{ Color3.fromRGB(120, 150, 255), Color3.fromRGB(255, 200, 240), Color3.fromRGB(255, 240, 180) },
 }
 
-local function makePart(
-	name: string,
-	shape: Enum.PartType,
-	color: Color3,
-	material: Enum.Material,
-	size: Vector3,
-	cframe: CFrame,
-	parent: Instance,
-	shadow: boolean?
-): Part
-	local part = Instance.new('Part')
-	part.Name = name
-	part.Shape = shape
-	part.Size = size
-	part.Color = color
-	part.Material = material
-	part.CFrame = cframe
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = shadow == true
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	part.Parent = parent
-	return part
+local GRID_WIDTH = 11
+
+local templates: { { string } } = {
+	{
+		'.A.......A.',
+		'.AA.....AA.',
+		'..BBBBBBB..',
+		'.BBBBBBBBB.',
+		'.BBEBBBEBB.',
+		'.BPBBDBBPB.',
+		'..BWWWWWB..',
+		'.BBBWWWBBB.',
+		'.BBWWWWWBB.',
+		'.BBWWWWWBB.',
+		'..BB...BB..',
+	},
+	{
+		'..AA...AA..',
+		'.AAA...AAA.',
+		'..BBBBBBB..',
+		'.BBBBBBBBB.',
+		'.BBEBBBEBB.',
+		'.BBBBDBBBB.',
+		'..BWWWWWB..',
+		'.BBBWWWBBB.',
+		'.BBWWWWWBB.',
+		'.BBWWWWWBB.',
+		'..BB...BB..',
+	},
+	{
+		'..AA...AA..',
+		'..AA...AA..',
+		'..AA...AA..',
+		'..BBBBBBB..',
+		'.BBBBBBBBB.',
+		'.BBEBBBEBB.',
+		'.BPBBDBBPB.',
+		'..BWWWWWB..',
+		'.BBBWWWBBB.',
+		'.BBWWWWWBB.',
+		'..BB...BB..',
+	},
+	{
+		'....AAA....',
+		'...BBBBB...',
+		'..BBBBBBB..',
+		'..BEBBBEB..',
+		'..BBGGGBB..',
+		'..BBWWWBB..',
+		'..BWWWWWB..',
+		'..BBWWWBB..',
+		'...BBBBB...',
+		'...GG.GG...',
+		'....G.G....',
+	},
+	{
+		'.A.......A.',
+		'.AA.....AA.',
+		'..BBBBBBB..',
+		'.BBBBBBBBB.',
+		'.BBEBBBEBB.',
+		'.BBBBDBBBB.',
+		'..BWWWWWB..',
+		'.BBWWWWWBB.',
+		'ABWWWWWWWBA',
+		'.ABWWWWWBA.',
+		'..BB...BB..',
+	},
+}
+
+type Rect = { row: number, col: number, w: number, h: number, role: string }
+
+local function buildRects(template: { string }): { Rect }
+	local rows = #template
+	local visited: { [number]: { [number]: boolean } } = {}
+	for r = 1, rows do
+		visited[r] = {}
+		for c = 1, GRID_WIDTH do
+			visited[r][c] = false
+		end
+	end
+	local rects: { Rect } = {}
+	for r = 1, rows do
+		local line = template[r]
+		for c = 1, GRID_WIDTH do
+			local ch = string.sub(line, c, c)
+			if ch ~= '.' and not visited[r][c] then
+				local w = 0
+				while c + w <= GRID_WIDTH and not visited[r][c + w] and string.sub(line, c + w, c + w) == ch do
+					w += 1
+				end
+				local h = 1
+				while r + h <= rows do
+					local nextLine = template[r + h]
+					local fits = true
+					for cc = c, c + w - 1 do
+						if visited[r + h][cc] or string.sub(nextLine, cc, cc) ~= ch then
+							fits = false
+							break
+						end
+					end
+					if not fits then
+						break
+					end
+					h += 1
+				end
+				for rr = r, r + h - 1 do
+					for cc = c, c + w - 1 do
+						visited[rr][cc] = true
+					end
+				end
+				table.insert(rects, { row = r, col = c, w = w, h = h, role = ch })
+			end
+		end
+	end
+	return rects
 end
 
-local function makeWedge(
-	name: string,
-	color: Color3,
-	size: Vector3,
-	cframe: CFrame,
-	parent: Instance
-): WedgePart
-	local wedge = Instance.new('WedgePart')
-	wedge.Name = name
-	wedge.Size = size
-	wedge.Color = color
-	wedge.Material = Enum.Material.SmoothPlastic
-	wedge.Anchored = true
-	wedge.CanCollide = false
-	wedge.CanQuery = false
-	wedge.CanTouch = false
-	wedge.CastShadow = false
-	wedge.CFrame = cframe
-	wedge.Parent = parent
-	return wedge
+local function makeBlock(name: string, color: Color3, material: Enum.Material, size: Vector3, cf: CFrame, parent: Instance, shadow: boolean?, transparency: number?): Part
+	local p = Instance.new('Part')
+	p.Name = name
+	p.Shape = Enum.PartType.Block
+	p.Size = size
+	p.Color = color
+	p.Material = material
+	p.CFrame = cf
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = shadow == true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if transparency then
+		p.Transparency = transparency
+	end
+	p.Parent = parent
+	return p
 end
 
 function PetFactory.build(petId: string, mutation: string?): Model
@@ -70,7 +160,8 @@ function PetFactory.build(petId: string, mutation: string?): Model
 	assert(def, 'unknown pet ' .. tostring(petId))
 	local rarity = Rarities.defs[def.rarity]
 	local size = 0.78 + 0.1 * (rarity.index - 1)
-	local r = 1.35 * size
+	local cell = 0.34 * size
+	local depth = cell * 2.6
 
 	local hash = 0
 	for i = 1, #def.id do
@@ -85,72 +176,56 @@ function PetFactory.build(petId: string, mutation: string?): Model
 		bodyColor = bodyColor:Lerp(mutationDef.color, 0.42)
 		accentColor = accentColor:Lerp(mutationDef.color, 0.5)
 	end
-	bodyColor = bodyColor:Lerp(rarity.color, 0.12)
-	local bellyColor = bodyColor:Lerp(Color3.fromRGB(255, 255, 255), 0.55)
-	local darkColor = Color3.fromRGB(22, 26, 38)
+	bodyColor = bodyColor:Lerp(rarity.color, 0.1)
+
+	local roleColors: { [string]: { color: Color3, material: Enum.Material } } = {
+		B = { color = bodyColor, material = Enum.Material.SmoothPlastic },
+		W = { color = bodyColor:Lerp(Color3.fromRGB(255, 255, 255), 0.55), material = Enum.Material.SmoothPlastic },
+		A = { color = accentColor, material = Enum.Material.SmoothPlastic },
+		E = { color = Color3.fromRGB(20, 24, 36), material = Enum.Material.SmoothPlastic },
+		D = { color = Color3.fromRGB(46, 34, 50), material = Enum.Material.SmoothPlastic },
+		P = { color = Color3.fromRGB(255, 150, 176), material = Enum.Material.SmoothPlastic },
+		G = { color = Color3.fromRGB(255, 190, 70), material = Enum.Material.SmoothPlastic },
+	}
+
+	local template = templates[(hash % #templates) + 1]
+	local rects = buildRects(template)
+	local rows = #template
+	local height = rows * cell
 
 	local model = Instance.new('Model')
 	model.Name = 'Pet_' .. def.id
 
-	local body = makePart('Body', Enum.PartType.Ball, bodyColor, Enum.Material.SmoothPlastic, Vector3.new(r * 1.9, r * 2.05, r * 1.75), CFrame.new(0, r * 0.98, 0), model, true)
-	makePart('Belly', Enum.PartType.Ball, bellyColor, Enum.Material.SmoothPlastic, Vector3.new(r * 1.15, r * 1.25, r * 0.9), CFrame.new(0, r * 0.9, -r * 0.42), model)
-
-	local headR = r * 0.68
-	local headY = r * 1.86 + headR * 0.35
-	local headZ = -r * 0.12
-	local head = makePart('Head', Enum.PartType.Ball, bodyColor, Enum.Material.SmoothPlastic, Vector3.new(headR * 2, headR * 2, headR * 2), CFrame.new(0, headY, headZ), model, true)
-
-	local eyeSize = Vector3.new(headR * 0.44, headR * 0.5, headR * 0.3)
-	for _, side in { -1, 1 } do
-		makePart('Eye', Enum.PartType.Ball, darkColor, Enum.Material.SmoothPlastic, eyeSize, CFrame.new(side * headR * 0.42, headY + headR * 0.12, headZ - headR * 0.84), model)
-		makePart('EyeShine', Enum.PartType.Ball, Color3.fromRGB(255, 255, 255), Enum.Material.Neon, eyeSize * 0.4, CFrame.new(side * headR * 0.34, headY + headR * 0.3, headZ - headR * 0.98), model)
-		makePart('Cheek', Enum.PartType.Ball, Color3.fromRGB(255, 150, 176), Enum.Material.SmoothPlastic, Vector3.new(headR * 0.34, headR * 0.24, headR * 0.2), CFrame.new(side * headR * 0.74, headY - headR * 0.24, headZ - headR * 0.62), model)
+	for _, rect in rects do
+		local role = roleColors[rect.role] or roleColors.B
+		local blockSize = Vector3.new(rect.w * cell, rect.h * cell, depth)
+		local cx = ((rect.col - 1) + rect.w / 2 - (GRID_WIDTH + 1) / 2) * cell
+		local cy = (rows - (rect.row - 1) - rect.h / 2) * cell
+		local name = 'Pixel'
+		if rect.role == 'E' then
+			name = 'Eye'
+		elseif rect.role == 'W' then
+			name = 'Belly'
+		end
+		makeBlock(name, role.color, role.material, blockSize, CFrame.new(cx, cy, 0), model, rect.role == 'B')
 	end
 
-	local earType = math.floor(hash / 3) % 5
-	if earType == 0 then
-		for _, side in { -1, 1 } do
-			makeWedge('Ear', accentColor, Vector3.new(headR * 0.5, headR * 1.25, headR * 0.4), CFrame.new(side * headR * 0.52, headY + headR * 1.12, headZ) * CFrame.Angles(0, 0, math.rad(side * -18)), model)
-		end
-	elseif earType == 1 then
-		for _, side in { -1, 1 } do
-			makePart('Ear', Enum.PartType.Ball, accentColor, Enum.Material.SmoothPlastic, Vector3.new(headR * 0.82, headR * 0.82, headR * 0.5), CFrame.new(side * headR * 0.82, headY + headR * 0.72, headZ), model)
-		end
-	elseif earType == 2 then
-		for _, side in { -1, 1 } do
-			makePart('Ear', Enum.PartType.Block, accentColor, Enum.Material.SmoothPlastic, Vector3.new(headR * 0.3, headR * 1.7, headR * 0.34), CFrame.new(side * headR * 0.4, headY + headR * 1.42, headZ) * CFrame.Angles(0, 0, math.rad(side * 8)), model)
-		end
-	elseif earType == 3 then
-		for _, side in { -1, 1 } do
-			makeWedge('Horn', accentColor, Vector3.new(headR * 0.42, headR * 1.05, headR * 0.42), CFrame.new(side * headR * 0.5, headY + headR * 1.0, headZ) * CFrame.Angles(0, 0, math.rad(side * -14)), model)
-		end
-	else
-		makePart('Ear', Enum.PartType.Block, accentColor, Enum.Material.SmoothPlastic, Vector3.new(headR * 0.18, headR * 1.05, headR * 0.18), CFrame.new(0, headY + headR * 1.4, headZ), model)
-		makePart('Ear', Enum.PartType.Ball, accentColor, Enum.Material.Neon, Vector3.new(headR * 0.56, headR * 0.56, headR * 0.56), CFrame.new(0, headY + headR * 2.1, headZ), model)
-	end
-
-	local tailType = math.floor(hash / 5) % 3
-	if tailType == 0 then
-		makePart('Tail', Enum.PartType.Ball, accentColor, Enum.Material.SmoothPlastic, Vector3.new(r * 0.8, r * 0.8, r * 0.8), CFrame.new(0, r * 1.0, r * 1.05), model)
-	elseif tailType == 1 then
-		makePart('Tail', Enum.PartType.Ball, accentColor, Enum.Material.SmoothPlastic, Vector3.new(r * 1.15, r * 0.7, r * 0.7), CFrame.new(0, r * 0.75, r * 1.1) * CFrame.Angles(math.rad(-24), 0, 0), model)
-	else
-		makePart('Tail', Enum.PartType.Block, accentColor, Enum.Material.SmoothPlastic, Vector3.new(r * 0.36, r * 1.2, r * 0.36), CFrame.new(0, r * 1.2, r * 1.0) * CFrame.Angles(math.rad(-28), 0, 0), model)
-	end
-
-	if hash % 3 == 0 then
-		for i = 1, 2 do
-			makePart('Spot', Enum.PartType.Ball, accentColor, Enum.Material.SmoothPlastic, Vector3.new(r * 0.42, r * 0.42, r * 0.2), CFrame.new((i - 1.5) * r * 0.7, r * 1.45, -r * 0.78), model)
-		end
-	end
+	local root = makeBlock('Root', Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, Vector3.new(0.2, 0.2, 0.2), CFrame.new(0, 0, 0), model, false, 1)
+	model.PrimaryPart = root
+	makeBlock('Head', Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, Vector3.new(0.2, 0.2, 0.2), CFrame.new(0, (rows - 4.5) * cell, 0), model, false, 1)
+	local head = model:FindFirstChild('Head') :: Part
 
 	if rarity.index >= 5 then
 		for _, side in { -1, 1 } do
-			makePart('Wing', Enum.PartType.Block, rarity.color, Enum.Material.Neon, Vector3.new(r * 1.1, r * 0.12, r * 0.55), CFrame.new(side * r * 0.95, r * 1.35, r * 0.35) * CFrame.Angles(0, math.rad(side * 24), math.rad(side * 28)), model).Transparency = 0.25
+			makeBlock('Wing', rarity.color, Enum.Material.Neon, Vector3.new(cell * 2.2, cell * 2.6, depth * 0.5), CFrame.new(side * (GRID_WIDTH / 2 * cell + cell * 0.9), (rows - 7.5) * cell, depth * 0.3) * CFrame.Angles(0, math.rad(side * 22), math.rad(side * 24)), model, false, 0.25)
 		end
 	end
 	if rarity.index >= 7 then
-		makePart('Crown', Enum.PartType.Cylinder, Color3.fromRGB(255, 197, 61), Enum.Material.Neon, Vector3.new(headR * 0.16, headR * 1.1, headR * 1.1), CFrame.new(0, headY + headR * 1.08, headZ) * CFrame.Angles(0, 0, math.rad(90)), model)
+		local gold = Color3.fromRGB(255, 197, 61)
+		makeBlock('Crown', gold, Enum.Material.Neon, Vector3.new(cell * 5, cell * 0.9, depth * 0.8), CFrame.new(0, height + cell * 0.5, 0), model, false, 0)
+		for _, side in { -1, 1 } do
+			makeBlock('Crown', gold, Enum.Material.Neon, Vector3.new(cell * 0.9, cell * 0.9, depth * 0.8), CFrame.new(side * cell * 1.7, height + cell * 1.3, 0), model, false, 0)
+		end
 	end
 
 	if rarity.index >= 3 then
@@ -195,7 +270,6 @@ function PetFactory.build(petId: string, mutation: string?): Model
 		emitter.Parent = head
 	end
 
-	model.PrimaryPart = body
 	return model
 end
 

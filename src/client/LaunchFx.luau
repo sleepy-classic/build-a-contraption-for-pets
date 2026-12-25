@@ -539,7 +539,7 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 		task.wait()
 	end
 
-	local penTarget = origin + Vector3.new(WorldCfg.penCenter.X, 1.4, WorldCfg.penCenter.Z - WorldCfg.penSize / 2 + 2)
+	local penTarget = origin + Vector3.new(WorldCfg.penCenter.X, 0.5, WorldCfg.penCenter.Z - WorldCfg.penSize / 2 + 2)
 	local runFrom = basePivot.Position
 	local runStart = os.clock()
 	Client.playSound('petRun', 0.4)

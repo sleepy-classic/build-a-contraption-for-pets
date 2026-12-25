@@ -9,6 +9,8 @@ local Formula = require(Shared:WaitForChild('Formula'))
 local Format = require(Shared:WaitForChild('Format'))
 local Rarities = require(Config:WaitForChild('Rarities'))
 local LiveConfig = require(Config:WaitForChild('Live'))
+local Extras = require(Config:WaitForChild('Extras'))
+local ExtrasAny: any = Extras
 local Parts = require(Config:WaitForChild('Parts'))
 local WorldCfg = require(Config:WaitForChild('World'))
 
@@ -213,6 +215,22 @@ function Game.grantPart(player: Player, state: any, partId: string)
 	state.coins += def.cost
 end
 
+function Game.rollTrait(): string?
+	if math.random() >= ExtrasAny.traits.chance then
+		return nil
+	end
+	local order = ExtrasAny.traits.order
+	return order[math.random(1, #order)]
+end
+
+function Game.addSeasonXp(state: any, amount: number)
+	local idx = Formula.seasonIndex()
+	if not state.season or state.season.id ~= idx then
+		state.season = { id = idx, xp = 0, claimed = {}, premium = false }
+	end
+	state.season.xp += amount
+end
+
 function Game.resolveHatch(player: Player, entry: any, choice: string): any
 	local state = Data.get(player)
 	if not state then
@@ -263,15 +281,22 @@ function Game.resolveHatch(player: Player, entry: any, choice: string): any
 	for _, existing in state.pets do
 		if existing.petId == petId and existing.mutation == mutation then
 			existing.count += 1
-			return { status = 'dup', count = existing.count }
+			return { status = 'dup', count = existing.count, trait = existing.trait }
 		end
 	end
 
-	table.insert(state.pets, { petId = petId, rarity = rarity, mutation = mutation, count = 1, grow = 0 })
-	return { status = 'new', count = 1 }
+	local trait = entry.trait
+	if trait == nil then
+		trait = Game.rollTrait()
+	end
+	if trait == false then
+		trait = nil
+	end
+	table.insert(state.pets, { petId = petId, rarity = rarity, mutation = mutation, count = 1, grow = 0, trait = trait })
+	return { status = 'new', count = 1, trait = trait }
 end
 
-function Game.grantPet(state: any, petId: string, rarity: string, mutation: string?, grow: number?): string
+function Game.grantPet(state: any, petId: string, rarity: string, mutation: string?, grow: number?, trait: any?): string
 	state.index[petId] = state.index[petId] or { count = 0, mutated = false }
 	local idx = state.index[petId]
 	idx.count += 1
@@ -288,7 +313,8 @@ function Game.grantPet(state: any, petId: string, rarity: string, mutation: stri
 		end
 	end
 	if Formula.penUsed(state) < Formula.penCapacity(state) then
-		table.insert(state.pets, { petId = petId, rarity = rarity, mutation = mutation, count = 1, grow = grow or 0 })
+		local chosen = if trait == nil then Game.rollTrait() elseif trait == false then nil else trait
+		table.insert(state.pets, { petId = petId, rarity = rarity, mutation = mutation, count = 1, grow = grow or 0, trait = chosen })
 		return 'new'
 	end
 	state.coins += Formula.sellValue(rarity, mutation)
@@ -321,6 +347,25 @@ function Game.start()
 			if ticks % 30 == 0 then
 				for _, player in Players:GetPlayers() do
 					Data.save(player)
+				end
+			end
+			if ticks % 40 == 0 then
+				for _, player in Players:GetPlayers() do
+					local state = Data.get(player)
+					if state and state.buildings and (state.buildings.feeder or 0) > 0 then
+						local picked = nil
+						for _, pet in state.pets do
+							if (pet.grow or 0) < Extras.grow.max and (picked == nil or (pet.grow or 0) < (picked.grow or 0)) then
+								picked = pet
+							end
+						end
+						if picked then
+							picked.grow = (picked.grow or 0) + 1
+							state.stats.feeds += 1
+							World.updateBase(player.UserId, state)
+							Game.sync(player)
+						end
+					end
 				end
 			end
 		end

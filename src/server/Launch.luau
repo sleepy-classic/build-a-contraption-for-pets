@@ -8,6 +8,8 @@ local Config = Shared:WaitForChild('Config')
 local Formula = require(Shared:WaitForChild('Formula'))
 local Rarities = require(Config:WaitForChild('Rarities'))
 local LiveConfig = require(Config:WaitForChild('Live'))
+local Extras = require(Config:WaitForChild('Extras'))
+local ExtrasAny: any = Extras
 
 local Data = require(script.Parent.Data)
 local Game = require(script.Parent.Game)
@@ -26,17 +28,33 @@ local function rollOne(state: any, luck: number, forcedRarity: string?, forcedPi
 	local rarity = forcedRarity or Formula.rollRarity(luck, forcedPity, nextRandom)
 	local pet = Formula.pickPet(rarity, state.unlockedTiers, nextRandom)
 	local mutation = Formula.rollMutation(nextRandom)
-	return { petId = pet.id, petName = pet.name, rarity = rarity, mutation = mutation }
+	return { petId = pet.id, petName = pet.name, rarity = rarity, mutation = mutation, trait = Game.rollTrait() }
 end
 
-local function makeEntry(rolled: any, pendingId: number): any
+local function makeEntry(rolled: any, pendingId: number, bonus: boolean): any
 	return {
 		petId = rolled.petId,
 		petName = rolled.petName,
 		rarity = rolled.rarity,
 		mutation = rolled.mutation,
+		trait = rolled.trait,
 		sellValue = Formula.sellValue(rolled.rarity, rolled.mutation),
 		pendingId = pendingId,
+		bonus = bonus,
+	}
+end
+
+local function toRoll(entry: any, index: number): any
+	return {
+		petId = entry.petId,
+		petName = entry.petName,
+		rarity = entry.rarity,
+		mutation = entry.mutation,
+		trait = entry.trait,
+		sellValue = entry.sellValue,
+		pendingId = entry.pendingId,
+		bonus = entry.bonus,
+		index = index,
 	}
 end
 
@@ -133,6 +151,39 @@ function Launch.start()
 	end)
 end
 
+function Launch.grantPetOffer(player: Player, state: any, rolled: any)
+	local session = Data.session(player)
+	if not session then
+		return
+	end
+	if session.pending then
+		Launch.resolvePending(player, 'place')
+	end
+	pendingCounter += 1
+	local pending: any = {
+		id = pendingCounter,
+		items = { makeEntry(rolled, pendingCounter, false) },
+		resolved = {},
+		expiresAt = os.clock() + PENDING_TIMEOUT,
+	}
+	session.pending = pending
+	local entry = pending.items[1]
+	if Game.remotes then
+		Game.remotes.LaunchResult:FireClient(player, {
+			ok = true,
+			wild = true,
+			petId = entry.petId,
+			petName = entry.petName,
+			rarity = entry.rarity,
+			mutation = entry.mutation,
+			sellValue = entry.sellValue,
+			pendingId = pending.id,
+			rolls = { toRoll(entry, 1) },
+		})
+	end
+	Game.sync(player)
+end
+
 function Launch.handle(player: Player)
 	local state = Data.get(player)
 	local session = Data.session(player)
@@ -190,50 +241,52 @@ function Launch.handle(player: Player)
 		Game.bumpQuest(state, 'eventLaunches', 1)
 	end
 	Game.bumpQuest(state, 'launches', 1)
+	Game.addSeasonXp(state, ExtrasAny.season.xp.launch)
 
+	local extraRolls: { any } = {}
+	local count = Formula.multiLaunches(state)
+	for _ = 2, count do
+		table.insert(extraRolls, rollOne(state, luck, nil, false))
+	end
 	local bonus = nil
 	if eventActive and ev.def.stormEvery and state.stats.launches % ev.def.stormEvery == 0 then
 		bonus = rollOne(state, luck, nil, false)
 	end
 
-	local cooldown = Formula.cooldown(state.launcher)
+	local cooldown = Formula.cooldown(state.launcher, state)
 	session.nextLaunchAt = nowClock + cooldown
 
 	pendingCounter += 1
 	local pending: any = {
 		id = pendingCounter,
-		items = { makeEntry(result, pendingCounter) },
+		items = { makeEntry(result, pendingCounter, false) },
 		resolved = {},
 		expiresAt = nowClock + PENDING_TIMEOUT,
 	}
+	for _, extra in extraRolls do
+		table.insert(pending.items, makeEntry(extra, pendingCounter, false))
+	end
 	if bonus then
-		table.insert(pending.items, makeEntry(bonus, pendingCounter))
+		table.insert(pending.items, makeEntry(bonus, pendingCounter, true))
 	end
 	session.pending = pending
 
-	local mainEntry = pending.items[1]
-	local bonusOut = nil
-	if pending.items[2] then
-		local extra = pending.items[2]
-		bonusOut = {
-			petId = extra.petId,
-			petName = extra.petName,
-			rarity = extra.rarity,
-			mutation = extra.mutation,
-			sellValue = extra.sellValue,
-			pendingId = pending.id,
-		}
+	local rolls = {}
+	for index, entry in pending.items do
+		rolls[index] = toRoll(entry, index)
 	end
 
+	local mainEntry = pending.items[1]
 	local out = {
 		ok = true,
 		petId = result.petId,
 		petName = result.petName,
 		rarity = result.rarity,
 		mutation = result.mutation,
+		trait = mainEntry.trait,
 		sellValue = mainEntry.sellValue,
 		pendingId = pending.id,
-		bonus = bonusOut,
+		rolls = rolls,
 		forced = forcedPity and forcedRarity == nil,
 		lucky = lucky,
 		luck = luck,

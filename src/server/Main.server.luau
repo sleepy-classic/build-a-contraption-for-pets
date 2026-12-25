@@ -16,6 +16,14 @@ local Social = require(script.Parent.Social)
 local PetOps = require(script.Parent.PetOps)
 local Trade = require(script.Parent.Trade)
 local Market = require(script.Parent.Market)
+local Meta = require(script.Parent.Meta)
+local Guild = require(script.Parent.Guild)
+local Wild = require(script.Parent.Wild)
+
+local Shared = game:GetService('ReplicatedStorage'):WaitForChild('Shared')
+local Formula = require(Shared:WaitForChild('Formula'))
+local Format = require(Shared:WaitForChild('Format'))
+local Extras = require(Shared:WaitForChild('Config'):WaitForChild('Extras'))
 
 math.randomseed(os.time())
 
@@ -29,6 +37,7 @@ Game.start()
 Launch.start()
 Trade.start()
 Market.start()
+Wild.start()
 
 local slotByUser: { [number]: number } = {}
 
@@ -47,13 +56,31 @@ local function claimSlot(userId: number): number
 	return 1
 end
 
+local function applyOffline(player: Player, state: any)
+	local now = os.time()
+	local last = tonumber(state.flags.lastSeen) or now
+	local elapsed = math.max(0, now - last)
+	if elapsed >= Extras.offline.minSeconds then
+		local cap = Formula.offlineCapSeconds(state)
+		local cps = Formula.cps(state, Game.env(player))
+		local offer = math.floor(cps * math.min(elapsed, cap) * Extras.offline.rate)
+		if offer > 0 then
+			state.flags.offlineOffer = offer
+			Game.toast(player, 'Welcome back! Collect ' .. Format.num(offer) .. ' offline coins in Rewards', 'good')
+		end
+	end
+	state.flags.lastSeen = now
+end
+
 local function onPlayerAdded(player: Player)
 	local state = Data.load(player)
 	local slot = claimSlot(player.UserId)
 	World.createBase(slot, player.UserId)
 	Game.ensureQuests(state, player.UserId)
 	Market.collectMailbox(player)
+	applyOffline(player, state)
 	World.updateBase(player.UserId, state)
+	Guild.sendState(player)
 
 	player.CharacterAdded:Connect(function()
 		task.wait(0.15)
@@ -107,6 +134,10 @@ end, 'TradeAction'))
 remotes.MarketAction.OnServerEvent:Connect(safe(function(player: Player, action: any, a: any, b: any)
 	Market.handle(player, action, a, b)
 end, 'MarketAction'))
+
+remotes.MetaAction.OnServerEvent:Connect(safe(function(player: Player, action: any, a: any, b: any)
+	Meta.handle(player, action, a, b)
+end, 'MetaAction'))
 
 remotes.UpgradeRequest.OnServerEvent:Connect(safe(function(player: Player, stat: any)
 	Contraption.handleUpgrade(player, stat)
@@ -173,6 +204,10 @@ for _, player in Players:GetPlayers() do
 end
 
 Players.PlayerRemoving:Connect(function(player: Player)
+	local state = Data.get(player)
+	if state then
+		state.flags.lastSeen = os.time()
+	end
 	Launch.resolvePending(player, 'place')
 	Trade.onPlayerLeave(player)
 	slotByUser[player.UserId] = nil

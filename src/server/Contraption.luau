@@ -102,6 +102,44 @@ function Contraption.handleUpgrade(player: Player, stat: any)
 		Game.sync(player)
 		return
 	end
+
+	if stat == 'multi' then
+		local cost = Formula.multiLaunchCost(state)
+		if not cost then
+			Game.toast(player, 'Multi-Launch is maxed out')
+			return
+		end
+		if state.coins < cost then
+			Game.toast(player, 'Not enough coins', 'warn')
+			return
+		end
+		state.coins -= cost
+		state.multiLvl = (state.multiLvl or 0) + 1
+		state.stats.upgrades += 1
+		Game.bumpQuest(state, 'upgrades', 1)
+		Game.toast(player, 'Multi-Launch: ' .. tostring(Formula.multiLaunches(state)) .. ' pets per launch!', 'good')
+		Game.sync(player)
+		return
+	end
+
+	if stat == 'offline' then
+		local cost = Formula.offlineUpgradeCost(state)
+		if not cost then
+			Game.toast(player, 'Offline earnings are maxed out')
+			return
+		end
+		if state.coins < cost then
+			Game.toast(player, 'Not enough coins', 'warn')
+			return
+		end
+		state.coins -= cost
+		state.offlineLvl = (state.offlineLvl or 0) + 1
+		state.stats.upgrades += 1
+		Game.bumpQuest(state, 'upgrades', 1)
+		Game.toast(player, 'Offline earnings: up to ' .. tostring(Formula.offlineCapSeconds(state) / 3600) .. ' hours', 'good')
+		Game.sync(player)
+		return
+	end
 end
 
 function Contraption.handlePart(player: Player, payload: any)

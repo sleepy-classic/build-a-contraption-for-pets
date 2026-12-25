@@ -15,6 +15,8 @@ local LIST = {
 	'TradeSync',
 	'MarketAction',
 	'MarketSync',
+	'MetaAction',
+	'GuildSync',
 	'UpgradeRequest',
 	'PartRequest',
 	'OverclockRequest',

@@ -59,6 +59,7 @@ local function displayOffer(state: any, offer: any): any
 				name = if petDef then petDef.name else tostring(entry.petId),
 				rarity = entry.rarity,
 				mutation = entry.mutation,
+				trait = entry.trait,
 				count = count,
 				grow = entry.grow or 0,
 			})
@@ -127,7 +128,7 @@ local function collect(offer: any, state: any): { any }
 	for key, count in offer.pets do
 		local entry = findEntry(state, key)
 		if entry then
-			table.insert(list, { petId = entry.petId, rarity = entry.rarity, mutation = entry.mutation, count = count, grow = entry.grow or 0 })
+			table.insert(list, { petId = entry.petId, rarity = entry.rarity, mutation = entry.mutation, trait = entry.trait, count = count, grow = entry.grow or 0 })
 		end
 	end
 	return list
@@ -157,7 +158,7 @@ local function directGrant(state: any, pet: any)
 			return
 		end
 	end
-	table.insert(state.pets, { petId = pet.petId, rarity = pet.rarity, mutation = pet.mutation, count = pet.count, grow = pet.grow or 0 })
+	table.insert(state.pets, { petId = pet.petId, rarity = pet.rarity, mutation = pet.mutation, trait = pet.trait, count = pet.count, grow = pet.grow or 0 })
 end
 
 local function execute(trade: any)
@@ -195,6 +196,10 @@ local function execute(trade: any)
 	for _, pet in giveA do
 		directGrant(stateB, pet)
 	end
+	stateA.stats.trades += 1
+	stateB.stats.trades += 1
+	Game.addSeasonXp(stateA, Extras.season.xp.trade)
+	Game.addSeasonXp(stateB, Extras.season.xp.trade)
 	local id = trade.id
 	trades[id] = nil
 	byUser[trade.a] = nil

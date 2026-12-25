@@ -13,6 +13,8 @@ local PartsCfg = require(Config:WaitForChild('Parts'))
 local Rarities = require(Config:WaitForChild('Rarities'))
 local Mutations = require(Config:WaitForChild('Mutations'))
 local Theme = require(Config:WaitForChild('Theme'))
+local Extras = require(Config:WaitForChild('Extras'))
+local ExtrasAny: any = Extras
 local Format = require(Shared:WaitForChild('Format'))
 local PetFactory = require(Shared:WaitForChild('PetFactory'))
 
@@ -186,11 +188,15 @@ displayCard = function(desc: any)
 		Ui.setButtonEnabled(sellButton, true)
 		placeButton.Text = 'Place in pen'
 		sellButton.Text = 'Sell +' .. Format.num(payload.sellValue)
+		local traitDef = if payload.trait then ExtrasAny.traits.defs[payload.trait] else nil
+		local notes: { string } = {}
 		if mutationDef then
-			revealStatus.Text = mutationDef.name .. ' mutation  -  keep it or sell it?'
-		else
-			revealStatus.Text = 'Keep it or sell it?'
+			table.insert(notes, mutationDef.name .. ' mutation')
 		end
+		if traitDef then
+			table.insert(notes, 'Trait: ' .. traitDef.name)
+		end
+		revealStatus.Text = if #notes > 0 then table.concat(notes, '  -  ') .. '  |  keep or sell?' else 'Keep it or sell it?'
 		revealStatus.TextColor3 = Theme.white
 	else
 		revealCard.Size = UDim2.fromOffset(cardW, 104)
@@ -696,9 +702,9 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 	Client.playSound('capsulePop', 0.8)
 	Client.playSound('petPop', 0.75)
 
-	enqueueCard(payload, bonus, if bonus then 2 else 1)
+	enqueueCard(payload, bonus, if type(payload.index) == 'number' then payload.index else 1)
 
-	local ok, pet = pcall(PetFactory.build, payload.petId, payload.mutation)
+	local ok, pet = pcall(PetFactory.build, payload.petId, payload.mutation, nil, nil)
 	if not ok or not pet then
 		task.wait(0.8)
 		return
@@ -856,8 +862,30 @@ local function playOwnSequence(base: Instance, payload: any)
 	local settings = Client.state and Client.state.settings
 	local lowFx = settings ~= nil and settings.lowFx == true
 	local shakeOn = settings == nil or settings.shake ~= false
-	local rarityDef = Rarities.defs[payload.rarity] or Rarities.defs.Common
+	local rolls = if type(payload.rolls) == 'table' and #payload.rolls > 0 then payload.rolls else { payload }
+	local main = rolls[1]
+	local rarityDef = Rarities.defs[main.rarity] or Rarities.defs.Common
 	local color = rarityDef.glow
+
+	if payload.wild then
+		local cam: any = nil
+		if not reduced then
+			cam = beginCamera(60)
+		end
+		local ok, err = pcall(function()
+			for index, roll in rolls do
+				if index > 1 then
+					task.wait(0.25)
+				end
+				popCapsuleAndReveal(origin, base, roll, roll.bonus == true, cam, lowFx, shakeOn)
+			end
+		end)
+		endCamera(cam)
+		if not ok then
+			warn('[LaunchFx] ' .. tostring(err))
+		end
+		return
+	end
 
 	local launcher = base:FindFirstChild('Launcher')
 	local door = launcher and launcher:FindFirstChild('Door')
@@ -932,11 +960,11 @@ local function playOwnSequence(base: Instance, payload: any)
 		ringPuff(origin + WorldCfg.catcherMouth, color, lowFx)
 		orb:Destroy()
 
-		popCapsuleAndReveal(origin, base, payload, false, cam, lowFx, shakeOn)
-
-		if payload.bonus then
-			task.wait(0.25)
-			popCapsuleAndReveal(origin, base, payload.bonus, true, cam, lowFx, shakeOn)
+		for index, roll in rolls do
+			if index > 1 then
+				task.wait(0.25)
+			end
+			popCapsuleAndReveal(origin, base, roll, roll.bonus == true, cam, lowFx, shakeOn)
 		end
 	end)
 	if orb.Parent then

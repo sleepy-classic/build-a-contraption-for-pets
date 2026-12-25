@@ -172,7 +172,35 @@ local function extraBlock(name: string, color: Color3, material: Enum.Material, 
 	return p
 end
 
-function PetFactory.build(petId: string, mutation: string?, scaleFactor: number?): Model
+local function addHat(model: Model, hatId: string, spec: Spec, cell: number)
+	local z = -cell * 1.8
+	local top = spec.headTop * cell
+	if hatId == 'top' then
+		extraBlock('HatBrim', Color3.fromRGB(24, 26, 40), Enum.Material.SmoothPlastic, Vector3.new(cell * 3.0, cell * 0.28, cell * 3.0), CFrame.new(0, top + cell * 0.2, z), model)
+		extraBlock('HatCrown', Color3.fromRGB(24, 26, 40), Enum.Material.SmoothPlastic, Vector3.new(cell * 2.0, cell * 1.5, cell * 2.0), CFrame.new(0, top + cell * 1.05, z), model)
+		extraBlock('HatBand', Color3.fromRGB(255, 92, 200), Enum.Material.Neon, Vector3.new(cell * 2.08, cell * 0.28, cell * 2.08), CFrame.new(0, top + cell * 0.55, z), model)
+	elseif hatId == 'crown' then
+		local gold = Color3.fromRGB(255, 208, 70)
+		extraBlock('HatCrown', gold, Enum.Material.Neon, Vector3.new(cell * 2.4, cell * 0.5, cell * 2.2), CFrame.new(0, top + cell * 0.25, z), model)
+		for i = -1, 1 do
+			extraBlock('HatSpike', gold, Enum.Material.Neon, Vector3.new(cell * 0.5, cell * 0.8, cell * 0.4), CFrame.new(i * cell * 0.8, top + cell * 0.85, z), model)
+		end
+	elseif hatId == 'wizard' then
+		local violet = Color3.fromRGB(150, 112, 255)
+		extraBlock('HatBrim', violet, Enum.Material.SmoothPlastic, Vector3.new(cell * 3.0, cell * 0.28, cell * 3.0), CFrame.new(0, top + cell * 0.2, z), model)
+		extraBlock('HatCone', violet, Enum.Material.SmoothPlastic, Vector3.new(cell * 2.0, cell * 0.85, cell * 2.0), CFrame.new(0, top + cell * 0.72, z), model)
+		extraBlock('HatCone', violet, Enum.Material.SmoothPlastic, Vector3.new(cell * 1.25, cell * 0.75, cell * 1.25), CFrame.new(0, top + cell * 1.5, z), model)
+		extraBlock('HatTip', Color3.fromRGB(64, 224, 255), Enum.Material.Neon, Vector3.new(cell * 0.5, cell * 0.5, cell * 0.5), CFrame.new(0, top + cell * 2.1, z), model)
+	elseif hatId == 'halo' then
+		local gold = Color3.fromRGB(255, 232, 120)
+		for i = 0, 7 do
+			local a = (i / 8) * math.pi * 2
+			extraBlock('Halo', gold, Enum.Material.Neon, Vector3.new(cell * 0.5, cell * 0.22, cell * 0.5), CFrame.new(math.cos(a) * cell * 1.35, top + cell * 1.15, z + math.sin(a) * cell * 1.35), model)
+		end
+	end
+end
+
+function PetFactory.build(petId: string, mutation: string?, scaleFactor: number?, hatId: string?): Model
 	local def = Pets.byId[petId]
 	assert(def, 'unknown pet ' .. tostring(petId))
 	local rarity = Rarities.defs[def.rarity]
@@ -235,6 +263,10 @@ function PetFactory.build(petId: string, mutation: string?, scaleFactor: number?
 		for _, side in { -1, 1 } do
 			extraBlock('Crown', gold, Enum.Material.Neon, Vector3.new(cell * 0.6, cell * 0.7, cell * 1.6), CFrame.new(side * cell * 0.8, (spec.headTop + 1.0) * cell, -cell * 1.8), model)
 		end
+	end
+
+	if hatId then
+		addHat(model, hatId, spec, cell)
 	end
 
 	if rarity.index >= 3 then

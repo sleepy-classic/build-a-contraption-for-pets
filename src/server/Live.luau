@@ -11,6 +11,7 @@ local Formula = require(Shared:WaitForChild('Formula'))
 local Format = require(Shared:WaitForChild('Format'))
 local LiveConfig = require(Config:WaitForChild('Live'))
 local Extras = require(Config:WaitForChild('Extras'))
+local ExtrasAny: any = Extras
 
 local Data = require(script.Parent.Data)
 local Game = require(script.Parent.Game)
@@ -248,6 +249,7 @@ local function grantQuest(player: Player, state: any, questId: string)
 			end
 			item.claimed = true
 			state.coins += def.coins
+			Game.addSeasonXp(state, Extras.season.xp.quest)
 			Game.toast(player, 'Quest done! +' .. Format.num(def.coins) .. ' coins', 'good')
 			local allDone = true
 			for _, other in quests.items do
@@ -267,10 +269,79 @@ local function grantQuest(player: Player, state: any, questId: string)
 	end
 end
 
+local function spinWheel(player: Player, state: any)
+	local flags = state.flags
+	local today = os.date('!%Y-%m-%d')
+	if flags.lastWheel == today then
+		Game.toast(player, 'Already spun today. Come back tomorrow!')
+		return
+	end
+	local prizes = ExtrasAny.wheel.prizes
+	local total = 0
+	for _, prize in prizes do
+		total += prize.weight or 1
+	end
+	local roll = math.random() * total
+	local acc = 0
+	local chosen: any = prizes[1]
+	for _, prize in prizes do
+		acc += prize.weight or 1
+		if roll < acc then
+			chosen = prize
+			break
+		end
+	end
+	flags.lastWheel = today
+	local label = 'Prize'
+	if chosen.kind == 'coins' then
+		state.coins += chosen.amount
+		label = Format.num(chosen.amount) .. ' coins'
+	elseif chosen.kind == 'gears' then
+		state.gears = (state.gears or 0) + chosen.amount
+		label = tostring(chosen.amount) .. ' Gears'
+	elseif chosen.kind == 'pet' then
+		local rarity = tostring(chosen.rarity or 'Rare')
+		local pet = Formula.pickPet(rarity, state.unlockedTiers, nextRandom)
+		Game.addPet(player, pet.id, rarity, nil)
+		label = rarity .. ' ' .. pet.name
+	elseif chosen.kind == 'luck' then
+		state.boosts.luckUntil = math.max(state.boosts.luckUntil or 0, os.time()) + chosen.seconds
+		label = 'x2 Luck boost'
+	elseif chosen.kind == 'lucky' then
+		state.luckyBalls = math.min(Formula.luckyCap(state), state.luckyBalls + 1)
+		label = 'Lucky Ball'
+	end
+	state.stats.wheelSpins += 1
+	Game.addSeasonXp(state, Extras.season.xp.wheel)
+	Game.toast(player, 'Wheel prize: ' .. label, 'good')
+	World.updateBase(player.UserId, state)
+	Game.sync(player)
+end
+
+local function claimOffline(player: Player, state: any)
+	local offer = math.floor(tonumber(state.flags.offlineOffer) or 0)
+	if offer <= 0 then
+		Game.toast(player, 'Nothing to collect yet')
+		return
+	end
+	state.flags.offlineOffer = 0
+	state.coins += offer
+	Game.toast(player, 'Collected ' .. Format.num(offer) .. ' offline coins', 'good')
+	Game.sync(player)
+end
+
 function Live.handleClaim(player: Player, claimId: string): boolean
 	local state = Data.get(player)
 	if not state then
 		return false
+	end
+	if claimId == 'offline' then
+		claimOffline(player, state)
+		return true
+	end
+	if claimId == 'wheel' then
+		spinWheel(player, state)
+		return true
 	end
 	if claimId == 'tutorial' then
 		state.flags.tutorialDone = true

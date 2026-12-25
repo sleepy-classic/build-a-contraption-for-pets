@@ -70,7 +70,7 @@ function Client.cooldownDuration(): number
 	if not Client.state then
 		return 6
 	end
-	return Formula.cooldown(Client.state.launcher)
+	return Formula.cooldown(Client.state.launcher, Client.state)
 end
 
 function Client.reducedMotion(): boolean

@@ -9,6 +9,7 @@ local Shop = require(Config.Shop)
 local Mutations = require(Config.Mutations)
 local Pets = require(Config.Pets)
 local Extras = require(Config.Extras)
+local ExtrasAny: any = Extras
 
 local Formula = {}
 
@@ -109,9 +110,13 @@ function Formula.launcherLuck(launcher: any): number
 	return tier.baseLuck * (1 + Launchers.upgrade.luck.perLevel * (launcher.luckLvl - 1))
 end
 
-function Formula.cooldown(launcher: any): number
+function Formula.cooldown(launcher: any, state: any?): number
 	local up = Launchers.upgrade.speed
-	return math.max(up.floor, Launchers.baseCooldown * up.factor ^ (launcher.speedLvl - 1))
+	local base = math.max(up.floor, Launchers.baseCooldown * up.factor ^ (launcher.speedLvl - 1))
+	if state then
+		base *= 1 - Formula.traitBonus(state, 'cooldown')
+	end
+	return math.max(up.floor * 0.5, base)
 end
 
 function Formula.valueMult(launcher: any): number
@@ -233,7 +238,11 @@ function Formula.luck(state: any, env: LuckEnv?): number
 	luck *= 1 + Formula.companionBonus(state)
 	if state.flags then
 		luck *= 1 + (tonumber(state.flags.indexLuck) or 0)
+		luck *= 1 + (tonumber(state.flags.guildBonus) or 0)
 	end
+	luck *= 1 + Formula.buildingLevel(state, 'shrine') * (ExtrasAny.buildings.shrine.perLevel)
+	luck *= 1 + Formula.traitBonus(state, 'luck')
+	luck *= 1 + Formula.ascensionBonus(state)
 	local e: LuckEnv = env or {}
 	luck *= e.eventLuck or 1
 	luck *= e.extraLuck or 1
@@ -358,10 +367,105 @@ function Formula.cps(state: any, env: LuckEnv?): number
 		end
 	end
 	total *= Formula.coinMultFromPasses(state)
+	total *= 1 + Formula.buildingLevel(state, 'mint') * (ExtrasAny.buildings.mint.perLevel)
+	total *= 1 + Formula.traitBonus(state, 'coins')
+	total *= 1 + Formula.ascensionBonus(state)
 	local e: LuckEnv = env or {}
 	total *= e.eventCoins or 1
 	total *= e.extraCoins or 1
 	return total
+end
+
+function Formula.ascensionBonus(state: any): number
+	return Extras.ascension.perLevel * (state.ascension or 0)
+end
+
+function Formula.buildingLevel(state: any, id: string): number
+	local buildings = state.buildings
+	if not buildings then
+		return 0
+	end
+	return buildings[id] or 0
+end
+
+function Formula.traitBonus(state: any, field: string): number
+	local sum = 0
+	local defs: any = ExtrasAny.traits.defs
+	for _, entry in state.pets do
+		local trait = entry.trait
+		if trait then
+			local def = defs[trait]
+			local value = if def then def[field] else nil
+			if type(value) == 'number' then
+				sum += value
+			end
+		end
+	end
+	return math.min(0.5, sum)
+end
+
+function Formula.multiLaunches(state: any): number
+	return 1 + math.clamp(state.multiLvl or 0, 0, Extras.multiLaunch.maxLevel)
+end
+
+function Formula.multiLaunchCost(state: any): number?
+	local lvl = state.multiLvl or 0
+	if lvl >= Extras.multiLaunch.maxLevel then
+		return nil
+	end
+	return math.floor(Extras.multiLaunch.baseCost * Extras.multiLaunch.costScale ^ lvl)
+end
+
+function Formula.offlineCapSeconds(state: any): number
+	local lvl = math.clamp(state.offlineLvl or 0, 0, Extras.offline.maxLevel)
+	return (Extras.offline.baseHours + Extras.offline.hoursPerLevel * lvl) * 3600
+end
+
+function Formula.offlineUpgradeCost(state: any): number?
+	local lvl = state.offlineLvl or 0
+	if lvl >= Extras.offline.maxLevel then
+		return nil
+	end
+	return math.floor(Extras.offline.baseCost * Extras.offline.costScale ^ lvl)
+end
+
+function Formula.buildingCost(id: string, level: number): number?
+	local def = ExtrasAny.buildings[id]
+	if not def or level >= def.maxLevel then
+		return nil
+	end
+	return math.floor(def.baseCost * def.costScale ^ level)
+end
+
+function Formula.seasonIndex(): number
+	return math.floor(os.time() / (Extras.season.days * 86400))
+end
+
+function Formula.seasonTier(xp: number): number
+	return math.clamp(math.floor(xp / Extras.season.xpPerTier), 0, Extras.season.tiers)
+end
+
+function Formula.hatUnlocked(state: any, hatId: string): boolean
+	local defs: any = ExtrasAny.hats.defs
+	local def = defs[hatId]
+	if not def then
+		return false
+	end
+	local value = state.stats[def.needStat] or 0
+	return value >= def.need
+end
+
+function Formula.achievementValue(state: any, stat: string): number
+	if stat == 'petsOwned' then
+		return Formula.penUsed(state)
+	elseif stat == 'discoveries' then
+		return Formula.indexCount(state)
+	elseif stat == 'gears' then
+		return state.gears or 0
+	elseif stat == 'ascension' then
+		return state.ascension or 0
+	end
+	return state.stats[stat] or 0
 end
 
 function Formula.sellValue(rarity: string, mutation: string?): number

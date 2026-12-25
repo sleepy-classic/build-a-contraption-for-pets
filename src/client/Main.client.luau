@@ -52,9 +52,10 @@ remotes.LaunchResult.OnClientEvent:Connect(function(payload: any)
 	if type(payload) ~= 'table' or not payload.ok then
 		return
 	end
-	local cooldown = payload.cooldown or 6
-	Client.cooldownEnd = os.clock() + cooldown
-	Client.cooldownTotal = cooldown
+	if type(payload.cooldown) == 'number' then
+		Client.cooldownEnd = os.clock() + payload.cooldown
+		Client.cooldownTotal = payload.cooldown
+	end
 	LaunchFx.playOwn(payload)
 end)
 
@@ -77,6 +78,13 @@ remotes.MarketSync.OnClientEvent:Connect(function(payload: any)
 		return
 	end
 	Panels.setMarket(payload)
+end)
+
+remotes.GuildSync.OnClientEvent:Connect(function(payload: any)
+	if type(payload) ~= 'table' then
+		return
+	end
+	Panels.setGuild(payload)
 end)
 
 remotes.LaunchBroadcast.OnClientEvent:Connect(function(payload: any)

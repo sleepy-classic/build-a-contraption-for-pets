@@ -85,6 +85,8 @@ function Market.paySeller(sellerId: number, coins: number)
 	local state = if player then Data.get(player) else nil
 	if player and state then
 		state.coins += coins
+		state.stats.marketSales += 1
+		Game.addSeasonXp(state, Extras.season.xp.market)
 		Game.sync(player)
 		Game.toast(player, 'Market sale: +' .. Format.num(coins) .. ' coins', 'good')
 	else
@@ -98,7 +100,7 @@ function Market.returnPet(sellerId: number, listing: any)
 	local player = Players:GetPlayerByUserId(sellerId)
 	local state = if player then Data.get(player) else nil
 	if player and state then
-		local status = Game.grantPet(state, listing.petId, listing.rarity, listing.mutation, listing.grow or 0)
+		local status = Game.grantPet(state, listing.petId, listing.rarity, listing.mutation, listing.grow or 0, if listing.trait ~= nil then listing.trait else false)
 		World.updateBase(player.UserId, state)
 		Game.sync(player)
 		if status == 'sold' then
@@ -108,7 +110,7 @@ function Market.returnPet(sellerId: number, listing: any)
 		end
 	else
 		local mail = loadMail(sellerId)
-		table.insert(mail.pets, { petId = listing.petId, rarity = listing.rarity, mutation = listing.mutation, count = 1, grow = listing.grow or 0 })
+		table.insert(mail.pets, { petId = listing.petId, rarity = listing.rarity, mutation = listing.mutation, trait = listing.trait, count = 1, grow = listing.grow or 0 })
 		saveMail(sellerId, mail)
 	end
 end
@@ -132,7 +134,7 @@ function Market.collectMailbox(player: Player)
 	end
 	state.coins += mail.coins
 	for _, pet in mail.pets do
-		Game.grantPet(state, pet.petId, pet.rarity, pet.mutation, pet.grow or 0)
+		Game.grantPet(state, pet.petId, pet.rarity, pet.mutation, pet.grow or 0, if pet.trait ~= nil then pet.trait else false)
 	end
 	saveMail(player.UserId, { coins = 0, pets = {} })
 	World.updateBase(player.UserId, state)
@@ -237,6 +239,7 @@ function Market.list(player: Player, key: any, price: any)
 			petId = target.petId,
 			rarity = target.rarity,
 			mutation = target.mutation,
+			trait = target.trait,
 			grow = target.grow or 0,
 			price = priceN,
 			expires = os.time() + Extras.market.hours * 3600,
@@ -310,7 +313,7 @@ function Market.buy(player: Player, listingId: any)
 		return
 	end
 	state.coins -= found.price
-	Game.grantPet(state, found.petId, found.rarity, found.mutation, found.grow or 0)
+	Game.grantPet(state, found.petId, found.rarity, found.mutation, found.grow or 0, if found.trait ~= nil then found.trait else false)
 	local net = math.floor(found.price * (1 - Extras.market.fee))
 	Market.paySeller(found.seller, net)
 	World.updateBase(player.UserId, state)

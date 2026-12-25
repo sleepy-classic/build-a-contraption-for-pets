@@ -6,6 +6,7 @@ local Shared = ReplicatedStorage:WaitForChild('Shared')
 local Config = Shared:WaitForChild('Config')
 local Formula = require(Shared:WaitForChild('Formula'))
 local Extras = require(Config:WaitForChild('Extras'))
+local ExtrasAny: any = Extras
 local Data = require(script.Parent.Data)
 local Game = require(script.Parent.Game)
 local World = require(script.Parent.World)
@@ -32,7 +33,7 @@ function PetOps.applyCompanionAttr(player: Player, state: any?)
 	end
 	local entry = if state then Formula.companionActive(state) else nil
 	if entry then
-		character:SetAttribute('Companion', entry.petId .. '|' .. (entry.mutation or ''))
+		character:SetAttribute('Companion', entry.petId .. '|' .. (entry.mutation or '') .. '|' .. (entry.hat or ''))
 	else
 		character:SetAttribute('Companion', '')
 	end
@@ -59,6 +60,7 @@ local function feed(player: Player, petId: string, mutation: string?)
 	end
 	state.coins -= cost
 	entry.grow = grow + 1
+	state.stats.feeds += 1
 	Game.toast(player, 'Your pet grew to size ' .. tostring(grow + 1), 'good')
 	World.updateBase(player.UserId, state)
 	Game.sync(player)
@@ -124,6 +126,7 @@ local function fuse(player: Player, rarity: string)
 		mutation = Formula.rollMutationWithChance(1, nextRandom)
 	end
 	local status = Game.grantPet(state, pet.id, nextRarity, mutation, 0)
+	state.stats.fusions += 1
 	local label = 'Fused into ' .. pet.name
 	if mutation then
 		label ..= ' (' .. string.upper(mutation) .. ')'
@@ -133,6 +136,63 @@ local function fuse(player: Player, rarity: string)
 	end
 	Game.toast(player, label, 'good')
 	World.updateBase(player.UserId, state)
+	Game.sync(player)
+end
+
+local function cycleHat(player: Player, petId: string, mutation: string?)
+	local state = Data.get(player)
+	if not state then
+		return
+	end
+	local entry = findEntry(state, petId, mutation)
+	if not entry then
+		return
+	end
+	local options = { '' }
+	for _, hatId in ExtrasAny.hats.order do
+		if Formula.hatUnlocked(state, hatId) then
+			table.insert(options, hatId)
+		end
+	end
+	local current = entry.hat or ''
+	local idx = table.find(options, current) or 0
+	local nextHat = options[(idx % #options) + 1]
+	if nextHat == '' then
+		entry.hat = nil
+		Game.toast(player, 'Hat removed', 'info')
+	else
+		entry.hat = nextHat
+		local def = ExtrasAny.hats.defs[nextHat]
+		Game.toast(player, 'Equipped ' .. (if def then def.name else nextHat), 'good')
+	end
+	PetOps.applyCompanionAttr(player, state)
+	World.updateBase(player.UserId, state)
+	Game.sync(player)
+end
+
+local function rerollTrait(player: Player, petId: string, mutation: string?)
+	local state = Data.get(player)
+	if not state then
+		return
+	end
+	local entry = findEntry(state, petId, mutation)
+	if not entry then
+		return
+	end
+	local cost = ExtrasAny.traits.rerollCost
+	if state.coins < cost then
+		Game.toast(player, 'Not enough coins to reroll trait', 'warn')
+		return
+	end
+	state.coins -= cost
+	local trait = Game.rollTrait()
+	entry.trait = trait
+	if trait then
+		local def = ExtrasAny.traits.defs[trait]
+		Game.toast(player, 'New trait: ' .. (if def then def.name else trait), 'good')
+	else
+		Game.toast(player, 'Rerolled: no trait this time', 'info')
+	end
 	Game.sync(player)
 end
 
@@ -148,6 +208,10 @@ function PetOps.handle(player: Player, action: any, a: any, b: any)
 		equip(player, '', nil)
 	elseif action == 'fuse' and type(a) == 'string' then
 		fuse(player, a)
+	elseif action == 'hat' and type(a) == 'string' then
+		cycleHat(player, a, if type(b) == 'string' then b else nil)
+	elseif action == 'reroll' and type(a) == 'string' then
+		rerollTrait(player, a, if type(b) == 'string' then b else nil)
 	end
 end
 

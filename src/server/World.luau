@@ -12,6 +12,7 @@ local Launchers = require(Config:WaitForChild('Launchers'))
 local Parts = require(Config:WaitForChild('Parts'))
 local Rarities = require(Config:WaitForChild('Rarities'))
 local Extras = require(Config:WaitForChild('Extras'))
+local ExtrasAny: any = Extras
 local Formula = require(Shared:WaitForChild('Formula'))
 local PetFactory = require(Shared:WaitForChild('PetFactory'))
 local PartFactory = require(Shared:WaitForChild('PartFactory'))
@@ -682,6 +683,102 @@ local function petSortKey(entry: any): number
 	return (def and def.index or 0) * 10 + (if entry.mutation then 5 else 0)
 end
 
+local function buildBuildings(base: Folder, origin: Vector3, state: any)
+	local positions: any = {
+		feeder = Vector3.new(-18, 0, -30),
+		mint = Vector3.new(2, 0, -32),
+		shrine = Vector3.new(22, 0, -27),
+	}
+	for _, id in Extras.buildingsOrder do
+		local level = Formula.buildingLevel(state, id)
+		local offset = positions[id]
+		if level > 0 and offset then
+			local model = Instance.new('Model')
+			model.Name = 'Building_' .. id
+			model.Parent = base
+			local p: Vector3 = origin + offset
+			if id == 'feeder' then
+				block('FeederBase', Vector3.new(5.2, 0.7, 5.2), METAL, Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 0.35, 0)), model).CastShadow = true
+				uprightCyl('FeederTank', 3.0, 3.0 + level * 0.35, Color3.fromRGB(255, 170, 80), Enum.Material.Metal, p + Vector3.new(0, 2.2 + level * 0.15, 0), model)
+				sphere('FeederLid', 3.4, Color3.fromRGB(255, 196, 104), Enum.Material.SmoothPlastic, p + Vector3.new(0, 4.0 + level * 0.35, 0), model)
+				flatDisc('FeederBowl', 4.0, 0.45, Color3.fromRGB(206, 214, 226), Enum.Material.Metal, p + Vector3.new(0, 0.85, 3.1), model)
+				flatDisc('FeederFood', 2.8, 0.5, Color3.fromRGB(196, 142, 84), Enum.Material.SmoothPlastic, p + Vector3.new(0, 0.9, 3.1), model)
+			elseif id == 'mint' then
+				block('MintBase', Vector3.new(5.6, 1.0, 5.6), METAL, Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 0.5, 0)), model).CastShadow = true
+				block('MintPress', Vector3.new(4.4, 4.0 + level * 0.2, 2.4), Color3.fromRGB(72, 86, 120), Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 3.0, 0)), model)
+				block('MintSlot', Vector3.new(1.6, 0.9, 2.8), Color3.fromRGB(255, 208, 70), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 2.1, 1.4)), model)
+				local coin = faceDisc('MintCoin', 2.8, 0.4, Color3.fromRGB(255, 208, 70), Enum.Material.Neon, p + Vector3.new(0, 5.4, 0), model)
+				coin:SetAttribute('SpinSpeed', 1.8)
+				coin:SetAttribute('SpinAxis', 'y')
+				CollectionService:AddTag(coin, 'SpinPart')
+			elseif id == 'shrine' then
+				skinPart(flatDisc('ShrineBase', 7.0, 0.8, STONE, Enum.Material.Slate, p + Vector3.new(0, 0.4, 0), model), 'deck')
+				uprightCyl('ShrinePillar', 1.8, 2.8, Color3.fromRGB(120, 110, 160), Enum.Material.Metal, p + Vector3.new(0, 2.0, 0), model, true)
+				local orb = sphere('ShrineOrb', 2.0 + level * 0.14, Color3.fromRGB(150, 112, 255), Enum.Material.Neon, p + Vector3.new(0, 5.2, 0), model)
+				local light = Instance.new('PointLight')
+				light.Color = Color3.fromRGB(150, 112, 255)
+				light.Brightness = 1.4 + level * 0.1
+				light.Range = 18
+				light.Parent = orb
+				for i = 0, 3 do
+					local a = i * math.pi / 2 + 0.4
+					uprightCyl('ShrineStone', 0.7, 1.8, STONE, Enum.Material.Slate, p + Vector3.new(math.cos(a) * 3.6, 1.3, math.sin(a) * 3.6), model)
+				end
+			end
+		end
+	end
+end
+
+local function buildDecor(base: Folder, origin: Vector3, state: any)
+	local slots = if state.decor then state.decor.slots else nil
+	if not slots then
+		return
+	end
+	for slot = 1, ExtrasAny.decor.slots do
+		local itemId = slots[slot]
+		if type(itemId) == 'string' and itemId ~= '' then
+			local offset: Vector3? = ExtrasAny.decor.slotPositions[slot]
+			if offset then
+				local model = Instance.new('Model')
+				model.Name = 'Decor_' .. tostring(slot)
+				model.Parent = base
+				local p = origin + offset
+				if itemId == 'banner' then
+					block('BannerPole', Vector3.new(0.5, 6.0, 0.5), WOOD, Enum.Material.Wood, CFrame.new(p + Vector3.new(-2.8, 3.0, 0)), model, true)
+					block('BannerPole', Vector3.new(0.5, 6.0, 0.5), WOOD, Enum.Material.Wood, CFrame.new(p + Vector3.new(2.8, 3.0, 0)), model, true)
+					block('BannerBeam', Vector3.new(6.2, 0.4, 0.4), WOOD, Enum.Material.Wood, CFrame.new(p + Vector3.new(0, 5.7, 0)), model)
+					block('BannerCloth', Vector3.new(2.4, 1.6, 0.14), Color3.fromRGB(255, 150, 70), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(-1.4, 4.5, 0)), model)
+					block('BannerCloth', Vector3.new(2.4, 1.6, 0.14), Color3.fromRGB(255, 92, 200), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(1.4, 4.5, 0)), model)
+				elseif itemId == 'fountain' then
+					flatDisc('FountainRim', 7.6, 0.8, STONE, Enum.Material.Slate, p + Vector3.new(0, 0.4, 0), model)
+					flatDisc('FountainWater', 6.2, 0.3, Color3.fromRGB(64, 200, 255), Enum.Material.Glass, p + Vector3.new(0, 0.8, 0), model).Transparency = 0.25
+					uprightCyl('FountainSpire', 1.4, 3.0, STONE, Enum.Material.Slate, p + Vector3.new(0, 2.2, 0), model)
+					flatDisc('FountainBowl', 4.2, 0.5, STONE, Enum.Material.Slate, p + Vector3.new(0, 3.8, 0), model)
+					sphere('FountainOrb', 1.4, Color3.fromRGB(64, 224, 255), Enum.Material.Neon, p + Vector3.new(0, 4.9, 0), model)
+				elseif itemId == 'statue' then
+					block('StatueBase', Vector3.new(4.0, 1.8, 4.0), STONE, Enum.Material.Marble, CFrame.new(p + Vector3.new(0, 0.9, 0)), model, true)
+					block('StatueBody', Vector3.new(2.0, 2.6, 1.4), Color3.fromRGB(255, 208, 70), Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 3.1, 0)), model)
+					sphere('StatueHead', 1.6, Color3.fromRGB(255, 208, 70), Enum.Material.Metal, p + Vector3.new(0, 5.2, 0), model)
+					block('StatueArm', Vector3.new(0.6, 2.2, 0.6), Color3.fromRGB(255, 208, 70), Enum.Material.Metal, CFrame.new(p + Vector3.new(-1.4, 3.2, 0)), model)
+					block('StatueArm', Vector3.new(0.6, 2.2, 0.6), Color3.fromRGB(255, 208, 70), Enum.Material.Metal, CFrame.new(p + Vector3.new(1.4, 3.2, 0)), model)
+				elseif itemId == 'playground' then
+					block('PlayDeck', Vector3.new(4.4, 0.4, 4.4), Color3.fromRGB(255, 150, 70), Enum.Material.WoodPlanks, CFrame.new(p + Vector3.new(0, 2.8, 0)), model, true)
+					for _, off in { Vector3.new(-1.8, 0, -1.8), Vector3.new(1.8, 0, -1.8), Vector3.new(-1.8, 0, 1.8), Vector3.new(1.8, 0, 1.8) } do
+						uprightCyl('PlayLeg', 0.4, 2.8, WOOD, Enum.Material.Wood, p + off + Vector3.new(0, 1.4, 0), model)
+					end
+					block('PlaySlide', Vector3.new(1.6, 0.3, 6.0), Color3.fromRGB(255, 92, 200), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 1.4, 5.0)) * CFrame.Angles(math.rad(26), 0, 0), model)
+					block('PlayRoof', Vector3.new(4.8, 0.3, 4.8), Color3.fromRGB(255, 208, 70), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 5.0, 0)), model)
+				elseif itemId == 'arch' then
+					uprightCyl('ArchNeonPost', 0.9, 7.0, Color3.fromRGB(255, 92, 200), Enum.Material.Neon, p + Vector3.new(-3.2, 3.5, 0), model)
+					uprightCyl('ArchNeonPost', 0.9, 7.0, Color3.fromRGB(64, 224, 255), Enum.Material.Neon, p + Vector3.new(3.2, 3.5, 0), model)
+					block('ArchNeonBeam', Vector3.new(8.0, 0.8, 0.8), Color3.fromRGB(150, 112, 255), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 7.2, 0)), model)
+					sphere('ArchStar', 1.3, Color3.fromRGB(255, 208, 70), Enum.Material.Neon, p + Vector3.new(0, 8.2, 0), model)
+				end
+			end
+		end
+	end
+end
+
 function World.updateBase(userId: number, state: any, skipPets: boolean?)
 	local base = World.getBase(userId)
 	if not base then
@@ -778,6 +875,23 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 		end
 	end
 
+	local extrasSigParts: { string } = {}
+	for _, id in Extras.buildingsOrder do
+		extrasSigParts[#extrasSigParts + 1] = id .. ':' .. tostring(Formula.buildingLevel(state, id))
+	end
+	for slot = 1, ExtrasAny.decor.slots do
+		local slots = if state.decor then state.decor.slots else nil
+		extrasSigParts[#extrasSigParts + 1] = 's' .. tostring(slot) .. ':' .. tostring(if slots then slots[slot] or '' else '')
+	end
+	local extrasSig = table.concat(extrasSigParts, '|')
+	if base:GetAttribute('ExtrasSig') ~= extrasSig then
+		base:SetAttribute('ExtrasSig', extrasSig)
+		clearChildren(base, 'Building_')
+		clearChildren(base, 'Decor_')
+		buildBuildings(base, origin, state)
+		buildDecor(base, origin, state)
+	end
+
 	if skipPets then
 		return
 	end
@@ -793,7 +907,7 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 	local penSigParts: { string } = {}
 	for i = 1, shown do
 		local entry = sorted[i]
-		penSigParts[i] = tostring(entry.petId) .. ':' .. tostring(entry.mutation) .. ':' .. tostring(entry.grow or 0)
+		penSigParts[i] = tostring(entry.petId) .. ':' .. tostring(entry.mutation) .. ':' .. tostring(entry.grow or 0) .. ':' .. tostring(entry.hat or '') .. ':' .. tostring(entry.trait or '')
 	end
 	local penSig = table.concat(penSigParts, ',')
 	if penPets and base:GetAttribute('PenSig') ~= penSig then
@@ -804,7 +918,7 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 		for i = 1, shown do
 			local entry = sorted[i]
 			local scale = 1 + Extras.grow.sizePerLevel * (entry.grow or 0)
-			local ok, model = pcall(PetFactory.build, entry.petId, entry.mutation, scale)
+			local ok, model = pcall(PetFactory.build, entry.petId, entry.mutation, scale, entry.hat)
 			if ok and model then
 				local col = (i - 1) % 10
 				local row = math.floor((i - 1) / 10)
@@ -825,7 +939,7 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 	local showCount = math.min(3, #sorted)
 	for i = 1, showCount do
 		local entry = sorted[i]
-		showSigParts[i] = tostring(entry.petId) .. ':' .. tostring(entry.mutation) .. ':' .. tostring(entry.grow or 0)
+		showSigParts[i] = tostring(entry.petId) .. ':' .. tostring(entry.mutation) .. ':' .. tostring(entry.grow or 0) .. ':' .. tostring(entry.hat or '') .. ':' .. tostring(entry.trait or '')
 	end
 	local showSig = table.concat(showSigParts, ',')
 	if base:GetAttribute('ShowSig') ~= showSig then
@@ -834,7 +948,7 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 		for i = 1, showCount do
 			local entry = sorted[i]
 			local scale = 1 + Extras.grow.sizePerLevel * (entry.grow or 0)
-			local ok, model = pcall(PetFactory.build, entry.petId, entry.mutation, scale)
+			local ok, model = pcall(PetFactory.build, entry.petId, entry.mutation, scale, entry.hat)
 			if ok and model then
 				local offset = WorldCfg.pedestalPositions[i]
 				model.Name = 'ShowPet_' .. i
@@ -846,6 +960,34 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 			end
 		end
 	end
+end
+
+function World.updateGuild(userId: number, guild: any?)
+	local base = World.getBase(userId)
+	if not base then
+		return
+	end
+	local origin = originOf(base)
+	local sig = if guild then tostring(guild.name or '') .. ':' .. tostring(guild.bank or 0) else ''
+	if base:GetAttribute('GuildSig') == sig then
+		return
+	end
+	base:SetAttribute('GuildSig', sig)
+	clearChildren(base, 'GuildStone_')
+	if not guild then
+		return
+	end
+	local model = Instance.new('Model')
+	model.Name = 'GuildStone_1'
+	model.Parent = base
+	local p = origin + Vector3.new(-30, 0, 24)
+	skinPart(flatDisc('GuildBase', 7.2, 0.7, STONE, Enum.Material.Slate, p + Vector3.new(0, 0.35, 0), model), 'deck')
+	uprightCyl('GuildPillar', 1.6, 4.2, METAL, Enum.Material.Metal, p + Vector3.new(0, 2.6, 0), model, true)
+	local board = block('GuildBoard', Vector3.new(7.0, 2.8, 0.4), Color3.fromRGB(30, 40, 68), Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 6.2, 0)), model)
+	local bank = tonumber(guild.bank) or 0
+	local level = math.clamp(math.floor(bank / Extras.guild.bankPerLevel), 0, Extras.guild.maxLevel)
+	label3D(board, string.upper(string.sub(tostring(guild.name or 'GUILD'), 1, 16)), 'Lv ' .. tostring(level) .. '  |  +' .. tostring(math.floor(level * Extras.guild.luckPerLevel * 100 + 0.5)) .. '% luck', Color3.fromRGB(150, 112, 255))
+	sphere('GuildOrb', 1.6, Color3.fromRGB(150, 112, 255), Enum.Material.Neon, p + Vector3.new(0, 8.4, 0), model)
 end
 
 return World

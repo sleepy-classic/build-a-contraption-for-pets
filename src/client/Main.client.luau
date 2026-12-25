@@ -107,7 +107,7 @@ end)
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt)
 	if prompt.Name == 'VisitPrompt' then
-		Panels.open('visit')
+		Panels.show('visit')
 	end
 end)
 

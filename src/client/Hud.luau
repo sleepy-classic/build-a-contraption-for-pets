@@ -18,22 +18,341 @@ local Ui = require(script.Parent.Ui)
 local Hud = {}
 
 local gui: ScreenGui
-local coinsLabel: TextLabel
-local luckLabel: TextLabel
-local gearsLabel: TextLabel
-local launchButton: TextButton
-local cooldownRing: any
-local pityRing: any
+local overlay: ScreenGui
+local wallet: Frame
+local walletScale: UIScale
+local topRight: Frame
+local topRightScale: UIScale
+local nav: Frame
+local navScale: UIScale
+local launchHolder: Frame
+local launchScale: UIScale
 local eventFrame: Frame
 local eventLabel: TextLabel
 local eventTimer: TextLabel
-local announceFrame: Frame
+local coinsLabel: TextLabel
+local luckLabel: TextLabel
+local gearsLabel: TextLabel
+local tierPill: TextLabel
+local launchButton: TextButton
+local cooldownRing: any
+local pityRing: any
+local navButtons: { [string]: { button: TextButton, icon: Frame, label: TextLabel, color: Color3 } } = {}
+local anchorTargets: { [string]: TextButton } = {}
+local announceFrame: any
 local announceLabel: TextLabel
+local announceScale: UIScale
+local announceToken = 0
 local toastHolder: Frame
 local coinsTarget = 0
 local coinsShown = 0
-local announceToken = 0
-local launchHint: TextLabel
+local compact = false
+local verticalNav = false
+
+local WALLET_CHIPS = {
+	{ key = 'coins', kind = 'coins', color = Theme.gold, width = 122 },
+	{ key = 'luck', kind = 'clover', color = Theme.sky, width = 92 },
+	{ key = 'gears', kind = 'gears', color = Theme.green, width = 80 },
+}
+local NAV_ITEMS = {
+	{ key = 'shop', kind = 'shop', panel = 'shop', label = 'Shop', color = Theme.sky },
+	{ key = 'build', kind = 'build', panel = 'build', label = 'Build', color = Theme.gold },
+	{ key = 'pets', kind = 'pets', panel = 'pets', label = 'Pets', color = Theme.green },
+	{ key = 'odds', kind = 'odds', panel = 'odds', label = 'Odds', color = Theme.danger },
+}
+
+local function glassCard(name: string, parent: Instance, color: Color3?, transparency: number?): Frame
+	local frame = Ui.new('Frame', {
+		Name = name,
+		BackgroundColor3 = color or Theme.glass,
+		BackgroundTransparency = transparency or Theme.glassTransparency,
+		BorderSizePixel = 0,
+		Parent = parent,
+	})
+	Ui.corner(frame, Theme.radius.card)
+	Ui.stroke(frame, Theme.glassStroke, Theme.glassStrokeTransparency, 1)
+	return frame
+end
+
+local function buildWallet(parent: Frame)
+	wallet = Ui.new('Frame', { Name = 'Wallet', Size = UDim2.fromOffset(308, 38), Position = UDim2.fromOffset(8, 8), BackgroundTransparency = 1, Parent = parent })
+	walletScale = Instance.new('UIScale')
+	walletScale.Parent = wallet
+	local x = 0
+	for _, def in WALLET_CHIPS do
+		local chip = glassCard('Chip_' .. def.key, wallet, nil, 0.2)
+		chip.Size = UDim2.fromOffset(def.width, 38)
+		chip.Position = UDim2.fromOffset(x, 0)
+		Ui.corner(chip, 19)
+		x += def.width + 6
+		local iconBox = Ui.new('Frame', { Name = 'Icon', Size = UDim2.fromOffset(26, 26), Position = UDim2.fromOffset(6, 6), BackgroundTransparency = 1, Parent = chip })
+		Ui.icon(iconBox, def.kind, 18, def.color)
+		local label = Ui.label(chip, {
+			name = 'Value',
+			text = '0',
+			position = UDim2.fromOffset(34, 0),
+			size = UDim2.new(1, -38, 1, 0),
+			textSize = Theme.text.body,
+			font = Theme.fontBold,
+			color = Theme.white,
+		})
+		if def.key == 'coins' then
+			coinsLabel = label
+		elseif def.key == 'luck' then
+			luckLabel = label
+		else
+			gearsLabel = label
+		end
+	end
+end
+
+local function buildTopRight(parent: Frame)
+	topRight = Ui.new('Frame', { Name = 'TopRight', Size = UDim2.fromOffset(94, 44), BackgroundTransparency = 1, Parent = parent })
+	topRightScale = Instance.new('UIScale')
+	topRightScale.Parent = topRight
+	local gift = Ui.iconButton(topRight, {
+		name = 'Rewards',
+		kind = 'gift',
+		size = 44,
+		position = UDim2.fromOffset(0, 0),
+		color = Theme.glass,
+		transparency = 0.2,
+		iconColor = Theme.gold,
+		iconSize = 22,
+		onClick = function()
+			if Client.openPanel then
+				Client.openPanel('rewards')
+			end
+		end,
+	})
+	local settings = Ui.iconButton(topRight, {
+		name = 'Settings',
+		kind = 'gear',
+		size = 44,
+		position = UDim2.fromOffset(50, 0),
+		color = Theme.glass,
+		transparency = 0.2,
+		iconColor = Theme.white,
+		iconSize = 22,
+		onClick = function()
+			if Client.openPanel then
+				Client.openPanel('settings')
+			end
+		end,
+	})
+	anchorTargets.gift = gift
+	anchorTargets.settings = settings
+end
+
+local function buildNav(parent: Frame)
+	nav = Ui.new('Frame', { Name = 'Nav', Size = UDim2.fromOffset(290, 58), BackgroundTransparency = 1, Parent = parent })
+	navScale = Instance.new('UIScale')
+	navScale.Parent = nav
+	for _, item in NAV_ITEMS do
+		local button = Ui.button(nav, {
+			name = 'Nav_' .. item.key,
+			color = Theme.glass,
+			transparency = 0.2,
+			corner = Theme.radius.card,
+			strokeColor = Theme.glassStroke,
+			strokeTransparency = Theme.glassStrokeTransparency,
+			onClick = function()
+				if Client.openPanel then
+					Client.openPanel(item.panel)
+				end
+			end,
+		})
+		local iconBox = Ui.new('Frame', { Name = 'Icon', Size = UDim2.fromOffset(28, 28), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), BackgroundTransparency = 1, Parent = button })
+		local label = Ui.label(button, {
+			name = 'Name',
+			text = item.label,
+			size = UDim2.new(1, 0, 0, 14),
+			position = UDim2.new(0.5, 0, 1, -4),
+			anchor = Vector2.new(0.5, 1),
+			textSize = Theme.text.tiny,
+			font = Theme.fontBold,
+			color = Theme.white,
+			alignX = Enum.TextXAlignment.Center,
+		})
+		navButtons[item.key] = { button = button, icon = iconBox, label = label, color = item.color }
+		anchorTargets[item.key] = button
+	end
+end
+
+local function buildLaunch(parent: Frame)
+	launchHolder = Ui.new('Frame', { Name = 'Launch', Size = UDim2.fromOffset(136, 164), BackgroundTransparency = 1, Parent = parent })
+	launchScale = Instance.new('UIScale')
+	launchScale.Parent = launchHolder
+	tierPill = Ui.label(launchHolder, {
+		name = 'Tier',
+		text = '',
+		size = UDim2.fromOffset(136, 24),
+		position = UDim2.fromOffset(0, 0),
+		textSize = Theme.text.small,
+		font = Theme.fontBold,
+		color = Theme.white,
+		alignX = Enum.TextXAlignment.Center,
+		z = 4,
+	})
+	tierPill.BackgroundTransparency = 0.28
+	tierPill.BackgroundColor3 = Theme.glass
+	Ui.corner(tierPill, 12)
+	tierPill.TextTruncate = Enum.TextTruncate.AtEnd
+	local rings = Ui.new('Frame', { Name = 'Rings', Size = UDim2.fromOffset(136, 136), Position = UDim2.fromOffset(0, 28), BackgroundTransparency = 1, Parent = launchHolder })
+	pityRing = Ui.ring(rings, 130, Theme.gold, 3)
+	cooldownRing = Ui.ring(rings, 114, Theme.sky, 3)
+	launchButton = Ui.button(rings, {
+		name = 'LaunchButton',
+		text = 'LAUNCH',
+		size = UDim2.fromOffset(92, 92),
+		position = UDim2.fromScale(0.5, 0.5),
+		anchor = Vector2.new(0.5, 0.5),
+		color = Theme.sky,
+		textSize = Theme.text.title,
+		corner = 999,
+		strokeTransparency = 0.5,
+		strokeThickness = 2,
+		z = 6,
+		onClick = function()
+			Client.playSound('uiPress')
+			if Client.requestLaunch then
+				Client.requestLaunch()
+			end
+		end,
+	})
+	anchorTargets.launch = launchButton
+end
+
+local function buildEvent(parent: Frame)
+	eventFrame = glassCard('EventBanner', parent, Theme.ink, 0.22)
+	eventFrame.Size = UDim2.fromOffset(280, 30)
+	eventFrame.Visible = false
+	Ui.corner(eventFrame, 15)
+	eventLabel = Ui.label(eventFrame, { text = '', position = UDim2.fromOffset(12, 0), size = UDim2.new(1, -70, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.white })
+	eventTimer = Ui.label(eventFrame, { text = '', position = UDim2.new(1, -62, 0, 0), size = UDim2.fromOffset(50, 30), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.gold, alignX = Enum.TextXAlignment.Right })
+end
+
+local function buildOverlay(playerGui: Instance)
+	overlay = Instance.new('ScreenGui')
+	overlay.Name = 'ContraptionOverlay'
+	overlay.ResetOnSpawn = false
+	overlay.IgnoreGuiInset = false
+	overlay.DisplayOrder = 45
+	overlay.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	overlay.Parent = playerGui
+
+	announceFrame = Ui.new('CanvasGroup', {
+		Name = 'Announce',
+		Size = UDim2.fromOffset(360, 44),
+		Position = UDim2.new(0.5, 0, 0, 8),
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundColor3 = Theme.ink,
+		BackgroundTransparency = 0.08,
+		BorderSizePixel = 0,
+		Visible = false,
+		GroupTransparency = 1,
+		Parent = overlay,
+	})
+	Ui.corner(announceFrame, 22)
+	Ui.stroke(announceFrame, Theme.gold, 0.5, 1.5)
+	announceScale = Instance.new('UIScale')
+	announceScale.Parent = announceFrame
+	announceLabel = Ui.label(announceFrame, {
+		text = '',
+		size = UDim2.new(1, -24, 1, 0),
+		position = UDim2.fromOffset(12, 0),
+		textSize = Theme.text.body,
+		font = Theme.fontBold,
+		color = Theme.white,
+		alignX = Enum.TextXAlignment.Center,
+		wrapped = true,
+	})
+	announceLabel.TextWrapped = true
+
+	toastHolder = Ui.new('Frame', {
+		Name = 'Toasts',
+		Size = UDim2.fromOffset(340, 0),
+		Position = UDim2.new(0.5, 0, 0, 58),
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundTransparency = 1,
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Parent = overlay,
+	})
+	local layout = Instance.new('UIListLayout')
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 6)
+	layout.Parent = toastHolder
+end
+
+function Hud.layout()
+	if not gui then
+		return
+	end
+	local size = gui.AbsoluteSize
+	local w, h = size.X, size.Y
+	if w <= 0 or h <= 0 then
+		return
+	end
+	compact = h < 480 or w < 800
+	verticalNav = w >= 980 and h >= 540
+	local scale = math.clamp(math.min(w / 860, h / 520), 0.7, 1.05)
+
+	walletScale.Scale = scale
+	topRightScale.Scale = scale
+	wallet.Position = UDim2.fromOffset(8, 8)
+	topRight.AnchorPoint = Vector2.new(1, 0)
+	topRight.Position = UDim2.new(1, -8, 0, 8)
+
+	local walletW = 308 * scale
+	local walletH = 38 * scale
+
+	navScale.Scale = scale
+	local navIconSize = if compact then 20 else 22
+	for _, item in NAV_ITEMS do
+		local entry = navButtons[item.key]
+		local button = entry.button
+		local bw = if verticalNav then 72 else 68
+		local bh = if verticalNav then 60 else 58
+		button.Size = UDim2.fromOffset(bw, bh)
+		entry.icon:ClearAllChildren()
+		Ui.icon(entry.icon, item.kind, navIconSize, entry.color)
+		entry.icon.Size = UDim2.fromOffset(navIconSize + 4, navIconSize + 4)
+		entry.icon.Position = UDim2.fromScale(0.5, 0.36)
+		entry.label.TextSize = if compact then 10 else Theme.text.tiny
+		entry.label.Position = UDim2.new(0.5, 0, 1, -4)
+	end
+	if verticalNav then
+		nav.Size = UDim2.fromOffset(72, 60 * 4 + 8 * 3)
+		nav.Position = UDim2.fromOffset(10, math.floor(8 + walletH + 14))
+		for index, item in NAV_ITEMS do
+			local entry = navButtons[item.key]
+			entry.button.Position = UDim2.fromOffset(0, (index - 1) * 68)
+		end
+	else
+		nav.Size = UDim2.fromOffset(68 * 4 + 6 * 3, 58)
+		nav.Position = UDim2.fromOffset(8, math.floor(8 + walletH + 8))
+		for index, item in NAV_ITEMS do
+			local entry = navButtons[item.key]
+			entry.button.Position = UDim2.fromOffset((index - 1) * 74, 0)
+		end
+	end
+
+	launchScale.Scale = scale
+	launchHolder.AnchorPoint = Vector2.new(0.5, 1)
+	launchHolder.Position = UDim2.new(0.5, 0, 1, -10)
+
+	local bannerTop = if verticalNav then 8 else math.floor(8 + walletH + 8 + 58 * scale + 8)
+	eventFrame.Position = UDim2.new(0.5, 0, 0, bannerTop)
+	eventFrame.AnchorPoint = Vector2.new(0.5, 0)
+	eventFrame.Size = UDim2.fromOffset(math.clamp(w - 360, 220, 320), 30)
+
+	announceFrame.Size = UDim2.fromOffset(math.clamp(w - 40, 220, 380), 44)
+	toastHolder.Size = UDim2.fromOffset(math.clamp(w - 40, 240, 360), 0)
+	if overlay then
+		toastHolder.Position = UDim2.new(0.5, 0, 0, if compact then 54 else 60)
+	end
+end
 
 function Hud.build()
 	local playerGui = Players.LocalPlayer:WaitForChild('PlayerGui')
@@ -45,193 +364,35 @@ function Hud.build()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
-	local strip = Ui.new('Frame', {
-		Name = 'TopStrip',
-		Size = UDim2.fromOffset(280, 44),
-		Position = UDim2.new(0.5, 0, 0, 4),
-		AnchorPoint = Vector2.new(0.5, 0),
-		BackgroundColor3 = Theme.white,
-		BackgroundTransparency = 0.84,
-		BorderSizePixel = 0,
-		Parent = gui,
-	})
-	Ui.corner(strip, 22)
-	Ui.stroke(strip, Theme.white, 0.55, 1)
+	local root = Ui.new('Frame', { Name = 'Root', Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })
+	buildWallet(root)
+	buildTopRight(root)
+	buildNav(root)
+	buildLaunch(root)
+	buildEvent(root)
+	buildOverlay(playerGui)
 
-	local function dot(x: number, color: Color3)
-		local d = Ui.new('Frame', {
-			Size = UDim2.fromOffset(12, 12),
-			Position = UDim2.fromOffset(x, 22),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			BackgroundColor3 = color,
-			BorderSizePixel = 0,
-			Parent = strip,
-		})
-		Ui.corner(d, 99)
-	end
-
-	dot(16, Theme.gold)
-	coinsLabel = Ui.label(strip, { text = '0', position = UDim2.fromOffset(28, 0), size = UDim2.fromOffset(88, 44), textSize = 15, font = Theme.fontBold, color = Theme.ink })
-	dot(122, Theme.sky)
-	luckLabel = Ui.label(strip, { text = '1.0x', position = UDim2.fromOffset(134, 0), size = UDim2.fromOffset(56, 44), textSize = 14, font = Theme.fontBold, color = Theme.ink })
-	dot(196, Theme.green)
-	gearsLabel = Ui.label(strip, { text = '0', position = UDim2.fromOffset(208, 0), size = UDim2.fromOffset(36, 44), textSize = 14, font = Theme.fontBold, color = Theme.ink })
-
-	local trophy = Ui.button(strip, {
-		name = 'Leaders',
-		text = '',
-		size = UDim2.fromOffset(34, 34),
-		position = UDim2.fromOffset(242, 5),
-		color = Theme.gold,
-		corner = 999,
-		textSize = 10,
-		onClick = function()
-			if Client.openPanel then
-				Client.openPanel('leaders')
-			end
-		end,
-	})
-	Ui.icon(trophy, 'trophy', 20, Theme.white)
-
-	local gift = Ui.button(gui, {
-		name = 'Rewards',
-		text = '',
-		size = UDim2.fromOffset(44, 44),
-		position = UDim2.new(0, 6, 0, 4),
-		color = Theme.green,
-		onClick = function()
-			if Client.openPanel then
-				Client.openPanel('rewards')
-			end
-		end,
-	})
-	Ui.icon(gift, 'gift', 24, Theme.white)
-
-	local settingsBtn = Ui.button(gui, {
-		name = 'Settings',
-		text = '',
-		size = UDim2.fromOffset(44, 44),
-		position = UDim2.new(1, -6, 0, 4),
-		anchor = Vector2.new(1, 0),
-		color = Theme.softInk,
-		onClick = function()
-			if Client.openPanel then
-				Client.openPanel('settings')
-			end
-		end,
-	})
-	Ui.icon(settingsBtn, 'gear', 24, Theme.white)
-
-	local sideDefs = {
-		{ kind = 'shop', panel = 'shop', color = Theme.sky },
-		{ kind = 'build', panel = 'build', color = Theme.gold },
-		{ kind = 'pets', panel = 'pets', color = Theme.green },
-		{ kind = 'odds', panel = 'odds', color = Theme.danger },
-	}
-	for index, def in sideDefs do
-		local btn = Ui.button(gui, {
-			name = 'Side_' .. def.kind,
-			text = '',
-			size = UDim2.fromOffset(46, 46),
-			position = UDim2.new(0, 8, 0.36, (index - 1) * 52),
-			color = def.color,
-			onClick = function()
-				if Client.openPanel then
-					Client.openPanel(def.panel)
-				end
-			end,
-		})
-		Ui.icon(btn, def.kind, 24, Theme.white)
-	end
-
-	local launchHolder = Ui.new('Frame', {
-		Name = 'LaunchHolder',
-		Size = UDim2.fromOffset(120, 120),
-		Position = UDim2.new(0.5, 0, 1, -26),
-		AnchorPoint = Vector2.new(0.5, 1),
-		BackgroundTransparency = 1,
-		Parent = gui,
-	})
-	pityRing = Ui.ring(launchHolder, 114, Theme.gold, 3)
-	cooldownRing = Ui.ring(launchHolder, 100, Theme.sky, 3)
-
-	launchButton = Ui.button(launchHolder, {
-		name = 'LaunchButton',
-		text = 'LAUNCH',
-		size = UDim2.fromOffset(86, 86),
-		position = UDim2.fromScale(0.5, 0.5),
-		anchor = Vector2.new(0.5, 0.5),
-		color = Theme.sky,
-		textSize = 17,
-		z = 6,
-		onClick = function()
-			Client.playSound('uiPress')
-			if Client.requestLaunch then
-				Client.requestLaunch()
-			end
-		end,
-	})
-
-	launchHint = Ui.label(gui, {
-		name = 'LaunchHint',
-		text = '',
-		size = UDim2.new(0.9, 0, 0, 20),
-		position = UDim2.new(0.5, 0, 1, -152),
-		anchor = Vector2.new(0.5, 1),
-		textSize = 13,
-		font = Theme.fontBold,
-		color = Theme.white,
-		alignX = Enum.TextXAlignment.Center,
-		stroke = true,
-		z = 6,
-	})
-
-	eventFrame = Ui.new('Frame', {
-		Name = 'EventBanner',
-		Size = UDim2.fromOffset(250, 28),
-		Position = UDim2.new(0.5, 0, 0, 52),
-		AnchorPoint = Vector2.new(0.5, 0),
-		BackgroundColor3 = Theme.ink,
-		BackgroundTransparency = 0.72,
-		BorderSizePixel = 0,
-		Visible = false,
-		Parent = gui,
-	})
-	Ui.corner(eventFrame, 14)
-	eventLabel = Ui.label(eventFrame, { text = '', position = UDim2.fromOffset(12, 0), size = UDim2.fromOffset(170, 28), textSize = 13, font = Theme.fontBold, color = Theme.white })
-	eventTimer = Ui.label(eventFrame, { text = '', position = UDim2.new(1, -58, 0, 0), size = UDim2.fromOffset(48, 28), textSize = 13, font = Theme.fontBold, color = Theme.gold, alignX = Enum.TextXAlignment.Right })
-
-	announceFrame = Ui.new('Frame', {
-		Name = 'Announce',
-		Size = UDim2.fromOffset(320, 34),
-		Position = UDim2.new(0.5, 0, 0, 88),
-		AnchorPoint = Vector2.new(0.5, 0),
-		BackgroundColor3 = Theme.ink,
-		BackgroundTransparency = 0.55,
-		BorderSizePixel = 0,
-		Visible = false,
-		Parent = gui,
-	})
-	Ui.corner(announceFrame, 17)
-	announceLabel = Ui.label(announceFrame, { text = '', size = UDim2.new(1, -20, 1, 0), position = UDim2.fromOffset(10, 0), textSize = 13, font = Theme.fontBold, color = Theme.white, alignX = Enum.TextXAlignment.Center })
-
-	toastHolder = Ui.new('Frame', {
-		Name = 'Toasts',
-		Size = UDim2.fromOffset(300, 0),
-		Position = UDim2.new(0.5, 0, 0, 48),
-		AnchorPoint = Vector2.new(0.5, 0),
-		BackgroundTransparency = 1,
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Parent = gui,
-	})
-	local layout = Instance.new('UIListLayout')
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 6)
-	layout.Parent = toastHolder
-	Ui.padding(toastHolder, 0)
-
+	gui:GetPropertyChangedSignal('AbsoluteSize'):Connect(Hud.layout)
+	Hud.layout()
 	Client.onUpdate(Hud.refresh)
+end
+
+function Hud.setModal(open: boolean)
+	if gui then
+		gui.Enabled = not open
+	end
+end
+
+function Hud.isModal(): boolean
+	return gui ~= nil and not gui.Enabled
+end
+
+function Hud.anchor(name: string): Vector2?
+	local target = anchorTargets[name]
+	if not target or not gui or not gui.Enabled or not target.Visible then
+		return nil
+	end
+	return target.AbsolutePosition + target.AbsoluteSize / 2
 end
 
 function Hud.toast(text: string, kind: string?)
@@ -243,31 +404,42 @@ function Hud.toast(text: string, kind: string?)
 		color = Theme.green
 	elseif kind == 'warn' then
 		color = Theme.danger
+	elseif kind == 'gold' then
+		color = Theme.gold
 	end
-	local frame = Ui.new('Frame', {
-		Size = UDim2.fromOffset(300, 30),
+	local card = Ui.new('CanvasGroup', {
+		Name = 'Toast',
+		Size = UDim2.fromOffset(toastHolder.AbsoluteSize.X, 34),
 		BackgroundColor3 = Theme.ink,
-		BackgroundTransparency = 0.6,
+		BackgroundTransparency = 0.06,
 		BorderSizePixel = 0,
+		GroupTransparency = 1,
 		Parent = toastHolder,
 	})
-	Ui.corner(frame, 15)
+	Ui.corner(card, 17)
+	Ui.stroke(card, color, 0.55, 1.5)
 	local bar = Ui.new('Frame', {
-		Size = UDim2.fromOffset(4, 18),
-		Position = UDim2.fromOffset(10, 6),
+		Size = UDim2.fromOffset(4, 20),
+		Position = UDim2.fromOffset(10, 7),
 		BackgroundColor3 = color,
 		BorderSizePixel = 0,
-		Parent = frame,
+		Parent = card,
 	})
 	Ui.corner(bar, 2)
-	Ui.label(frame, { text = text, position = UDim2.fromOffset(22, 0), size = UDim2.fromOffset(270, 30), textSize = 13, font = Theme.fontBold, color = Theme.white })
-	frame.Position = UDim2.new(0, 0, 0, -14)
-	TweenService:Create(frame, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0, 0, 0, 0) }):Play()
+	Ui.label(card, {
+		text = text,
+		position = UDim2.fromOffset(22, 0),
+		size = UDim2.new(1, -32, 1, 0),
+		textSize = Theme.text.small,
+		font = Theme.fontBold,
+		color = Theme.white,
+	})
+	TweenService:Create(card, TweenInfo.new(Theme.motion.base), { GroupTransparency = 0 }):Play()
 	task.delay(3, function()
-		if frame.Parent then
-			TweenService:Create(frame, TweenInfo.new(0.22), { BackgroundTransparency = 1 }):Play()
-			task.wait(0.25)
-			frame:Destroy()
+		if card.Parent then
+			TweenService:Create(card, TweenInfo.new(Theme.motion.base), { GroupTransparency = 1 }):Play()
+			task.wait(Theme.motion.base + 0.05)
+			card:Destroy()
 		end
 	end)
 end
@@ -278,21 +450,32 @@ function Hud.announce(text: string, rarity: string?)
 	end
 	announceToken += 1
 	local token = announceToken
-	local color = Theme.white
+	local color = Theme.gold
 	if rarity then
 		local def = Rarities.defs[rarity]
 		if def then
-			color = def.color
+			color = def.glow
 		end
 	end
 	announceLabel.Text = text
 	announceLabel.TextColor3 = color
+	for _, child in announceFrame:GetChildren() do
+		if child:IsA('UIStroke') then
+			child.Color = color
+		end
+	end
 	announceFrame.Visible = true
-	announceFrame.Position = UDim2.new(0.5, 0, 0, 76)
-	TweenService:Create(announceFrame, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0, 88) }):Play()
-	task.delay(4, function()
+	announceScale.Scale = 0.9
+	announceFrame.GroupTransparency = 1
+	TweenService:Create(announceFrame, TweenInfo.new(Theme.motion.base, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { GroupTransparency = 0 }):Play()
+	TweenService:Create(announceScale, TweenInfo.new(Theme.motion.slow, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	task.delay(4.4, function()
 		if token == announceToken and announceFrame then
-			announceFrame.Visible = false
+			TweenService:Create(announceFrame, TweenInfo.new(Theme.motion.base), { GroupTransparency = 1 }):Play()
+			task.wait(Theme.motion.base + 0.05)
+			if token == announceToken and announceFrame then
+				announceFrame.Visible = false
+			end
 		end
 	end)
 end
@@ -316,7 +499,7 @@ function Hud.refresh()
 
 	local tier = state.launcher and Launchers.tiers[state.launcher.tier]
 	if tier then
-		launchHint.Text = tier.name
+		tierPill.Text = tier.name
 	end
 end
 
@@ -344,8 +527,15 @@ function Hud.update(dt: number)
 	end
 	if launchButton then
 		local ready = remaining <= 0
-		launchButton.BackgroundTransparency = if ready then 0.05 else 0.3
+		launchButton.BackgroundTransparency = if ready then 0 else 0.35
 		launchButton.TextTransparency = if ready then 0 else 0.25
+	end
+	if tierPill and Client.state then
+		local tier = Launchers.tiers[Client.state.launcher.tier]
+		local text = if Client.queued then 'Launch queued' else if tier then tier.name else ''
+		if tierPill.Text ~= text then
+			tierPill.Text = text
+		end
 	end
 	if Client.queued and remaining <= 0 then
 		Client.queued = false

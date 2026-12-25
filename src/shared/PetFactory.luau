@@ -22,7 +22,8 @@ local function makePart(
 	material: Enum.Material,
 	size: Vector3,
 	cframe: CFrame,
-	parent: Instance
+	parent: Instance,
+	shadow: boolean?
 ): Part
 	local part = Instance.new('Part')
 	part.Name = name
@@ -35,18 +36,41 @@ local function makePart(
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
+	part.CastShadow = shadow == true
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Parent = parent
 	return part
 end
 
+local function makeWedge(
+	name: string,
+	color: Color3,
+	size: Vector3,
+	cframe: CFrame,
+	parent: Instance
+): WedgePart
+	local wedge = Instance.new('WedgePart')
+	wedge.Name = name
+	wedge.Size = size
+	wedge.Color = color
+	wedge.Material = Enum.Material.SmoothPlastic
+	wedge.Anchored = true
+	wedge.CanCollide = false
+	wedge.CanQuery = false
+	wedge.CanTouch = false
+	wedge.CastShadow = false
+	wedge.CFrame = cframe
+	wedge.Parent = parent
+	return wedge
+end
+
 function PetFactory.build(petId: string, mutation: string?): Model
 	local def = Pets.byId[petId]
 	assert(def, 'unknown pet ' .. tostring(petId))
 	local rarity = Rarities.defs[def.rarity]
-	local size = 0.8 + 0.11 * (rarity.index - 1)
-	local r = 1.5 * size
+	local size = 0.78 + 0.1 * (rarity.index - 1)
+	local r = 1.35 * size
 
 	local hash = 0
 	for i = 1, #def.id do
@@ -58,60 +82,83 @@ function PetFactory.build(petId: string, mutation: string?): Model
 	local accentColor = palette[(math.floor(hash / 7) % #palette) + 1]
 	local mutationDef = mutation and Mutations.defs[mutation] or nil
 	if mutationDef then
-		bodyColor = bodyColor:Lerp(mutationDef.color, 0.45)
+		bodyColor = bodyColor:Lerp(mutationDef.color, 0.42)
+		accentColor = accentColor:Lerp(mutationDef.color, 0.5)
 	end
+	bodyColor = bodyColor:Lerp(rarity.color, 0.12)
+	local bellyColor = bodyColor:Lerp(Color3.fromRGB(255, 255, 255), 0.55)
+	local darkColor = Color3.fromRGB(22, 26, 38)
 
 	local model = Instance.new('Model')
 	model.Name = 'Pet_' .. def.id
 
-	local isBlock = hash % 3 == 0
-	local bodySize = if isBlock then Vector3.new(r * 2, r * 1.6, r * 1.9) else Vector3.new(r * 2, r * 2, r * 2)
-	local body = makePart('Body', if isBlock then Enum.PartType.Block else Enum.PartType.Ball, bodyColor, Enum.Material.SmoothPlastic, bodySize, CFrame.new(0, r, 0), model)
+	local body = makePart('Body', Enum.PartType.Ball, bodyColor, Enum.Material.SmoothPlastic, Vector3.new(r * 1.9, r * 2.05, r * 1.75), CFrame.new(0, r * 0.98, 0), model, true)
+	makePart('Belly', Enum.PartType.Ball, bellyColor, Enum.Material.SmoothPlastic, Vector3.new(r * 1.15, r * 1.25, r * 0.9), CFrame.new(0, r * 0.9, -r * 0.42), model)
 
-	local headR = r * 0.72
-	local headY = r * 1.75 + headR * 0.45
-	local head = makePart('Head', Enum.PartType.Ball, bodyColor, Enum.Material.SmoothPlastic, Vector3.new(headR * 2, headR * 2, headR * 2), CFrame.new(0, headY, -r * 0.25), model)
+	local headR = r * 0.68
+	local headY = r * 1.86 + headR * 0.35
+	local headZ = -r * 0.12
+	local head = makePart('Head', Enum.PartType.Ball, bodyColor, Enum.Material.SmoothPlastic, Vector3.new(headR * 2, headR * 2, headR * 2), CFrame.new(0, headY, headZ), model, true)
 
-	local eyeSize = Vector3.new(headR * 0.42, headR * 0.42, headR * 0.42)
+	local eyeSize = Vector3.new(headR * 0.44, headR * 0.5, headR * 0.3)
 	for _, side in { -1, 1 } do
-		makePart('Eye', Enum.PartType.Ball, Color3.fromRGB(20, 24, 34), Enum.Material.SmoothPlastic, eyeSize, CFrame.new(side * headR * 0.42, headY + headR * 0.16, -r * 0.25 - headR * 0.8), model)
+		makePart('Eye', Enum.PartType.Ball, darkColor, Enum.Material.SmoothPlastic, eyeSize, CFrame.new(side * headR * 0.42, headY + headR * 0.12, headZ - headR * 0.84), model)
+		makePart('EyeShine', Enum.PartType.Ball, Color3.fromRGB(255, 255, 255), Enum.Material.Neon, eyeSize * 0.4, CFrame.new(side * headR * 0.34, headY + headR * 0.3, headZ - headR * 0.98), model)
+		makePart('Cheek', Enum.PartType.Ball, Color3.fromRGB(255, 150, 176), Enum.Material.SmoothPlastic, Vector3.new(headR * 0.34, headR * 0.24, headR * 0.2), CFrame.new(side * headR * 0.74, headY - headR * 0.24, headZ - headR * 0.62), model)
 	end
 
-	local earType = math.floor(hash / 3) % 4
+	local earType = math.floor(hash / 3) % 5
 	if earType == 0 then
 		for _, side in { -1, 1 } do
-			makePart('Ear', Enum.PartType.Block, accentColor, Enum.Material.SmoothPlastic, Vector3.new(headR * 0.34, headR * 1.5, headR * 0.3), CFrame.new(side * headR * 0.45, headY + headR * 1.25, -r * 0.25), model)
+			makeWedge('Ear', accentColor, Vector3.new(headR * 0.5, headR * 1.25, headR * 0.4), CFrame.new(side * headR * 0.52, headY + headR * 1.12, headZ) * CFrame.Angles(0, 0, math.rad(side * -18)), model)
 		end
 	elseif earType == 1 then
 		for _, side in { -1, 1 } do
-			makePart('Ear', Enum.PartType.Ball, accentColor, Enum.Material.SmoothPlastic, Vector3.new(headR * 0.8, headR * 0.8, headR * 0.8), CFrame.new(side * headR * 0.85, headY + headR * 0.75, -r * 0.25), model)
+			makePart('Ear', Enum.PartType.Ball, accentColor, Enum.Material.SmoothPlastic, Vector3.new(headR * 0.82, headR * 0.82, headR * 0.5), CFrame.new(side * headR * 0.82, headY + headR * 0.72, headZ), model)
 		end
 	elseif earType == 2 then
 		for _, side in { -1, 1 } do
-			local horn = Instance.new('WedgePart')
-			horn.Name = 'Horn'
-			horn.Size = Vector3.new(headR * 0.4, headR * 1.1, headR * 0.4)
-			horn.Color = accentColor
-			horn.Anchored = true
-			horn.CanCollide = false
-			horn.CanQuery = false
-			horn.CanTouch = false
-			horn.CFrame = CFrame.new(side * headR * 0.5, headY + headR * 1.05, -r * 0.25) * CFrame.Angles(0, 0, math.rad(side * -12))
-			horn.Parent = model
+			makePart('Ear', Enum.PartType.Block, accentColor, Enum.Material.SmoothPlastic, Vector3.new(headR * 0.3, headR * 1.7, headR * 0.34), CFrame.new(side * headR * 0.4, headY + headR * 1.42, headZ) * CFrame.Angles(0, 0, math.rad(side * 8)), model)
+		end
+	elseif earType == 3 then
+		for _, side in { -1, 1 } do
+			makeWedge('Horn', accentColor, Vector3.new(headR * 0.42, headR * 1.05, headR * 0.42), CFrame.new(side * headR * 0.5, headY + headR * 1.0, headZ) * CFrame.Angles(0, 0, math.rad(side * -14)), model)
 		end
 	else
-		makePart('Ear', Enum.PartType.Block, accentColor, Enum.Material.SmoothPlastic, Vector3.new(headR * 0.16, headR * 1.1, headR * 0.16), CFrame.new(0, headY + headR * 1.4, -r * 0.25), model)
-		makePart('Ear', Enum.PartType.Ball, accentColor, Enum.Material.Neon, Vector3.new(headR * 0.55, headR * 0.55, headR * 0.55), CFrame.new(0, headY + headR * 2.05, -r * 0.25), model)
+		makePart('Ear', Enum.PartType.Block, accentColor, Enum.Material.SmoothPlastic, Vector3.new(headR * 0.18, headR * 1.05, headR * 0.18), CFrame.new(0, headY + headR * 1.4, headZ), model)
+		makePart('Ear', Enum.PartType.Ball, accentColor, Enum.Material.Neon, Vector3.new(headR * 0.56, headR * 0.56, headR * 0.56), CFrame.new(0, headY + headR * 2.1, headZ), model)
 	end
 
-	makePart('Tail', Enum.PartType.Ball, accentColor, Enum.Material.SmoothPlastic, Vector3.new(r * 0.8, r * 0.8, r * 0.8), CFrame.new(0, r * 1.05, r * 1.05), model)
+	local tailType = math.floor(hash / 5) % 3
+	if tailType == 0 then
+		makePart('Tail', Enum.PartType.Ball, accentColor, Enum.Material.SmoothPlastic, Vector3.new(r * 0.8, r * 0.8, r * 0.8), CFrame.new(0, r * 1.0, r * 1.05), model)
+	elseif tailType == 1 then
+		makePart('Tail', Enum.PartType.Ball, accentColor, Enum.Material.SmoothPlastic, Vector3.new(r * 1.15, r * 0.7, r * 0.7), CFrame.new(0, r * 0.75, r * 1.1) * CFrame.Angles(math.rad(-24), 0, 0), model)
+	else
+		makePart('Tail', Enum.PartType.Block, accentColor, Enum.Material.SmoothPlastic, Vector3.new(r * 0.36, r * 1.2, r * 0.36), CFrame.new(0, r * 1.2, r * 1.0) * CFrame.Angles(math.rad(-28), 0, 0), model)
+	end
+
+	if hash % 3 == 0 then
+		for i = 1, 2 do
+			makePart('Spot', Enum.PartType.Ball, accentColor, Enum.Material.SmoothPlastic, Vector3.new(r * 0.42, r * 0.42, r * 0.2), CFrame.new((i - 1.5) * r * 0.7, r * 1.45, -r * 0.78), model)
+		end
+	end
+
+	if rarity.index >= 5 then
+		for _, side in { -1, 1 } do
+			makePart('Wing', Enum.PartType.Block, rarity.color, Enum.Material.Neon, Vector3.new(r * 1.1, r * 0.12, r * 0.55), CFrame.new(side * r * 0.95, r * 1.35, r * 0.35) * CFrame.Angles(0, math.rad(side * 24), math.rad(side * 28)), model).Transparency = 0.25
+		end
+	end
+	if rarity.index >= 7 then
+		makePart('Crown', Enum.PartType.Cylinder, Color3.fromRGB(255, 197, 61), Enum.Material.Neon, Vector3.new(headR * 0.16, headR * 1.1, headR * 1.1), CFrame.new(0, headY + headR * 1.08, headZ) * CFrame.Angles(0, 0, math.rad(90)), model)
+	end
 
 	if rarity.index >= 3 then
 		local glow = Instance.new('PointLight')
 		glow.Name = 'Glow'
 		glow.Color = rarity.color
-		glow.Brightness = 1 + 0.3 * (rarity.index - 3)
-		glow.Range = 6 + size * 2
+		glow.Brightness = 1.1 + 0.35 * (rarity.index - 3)
+		glow.Range = 6 + size * 3
 		glow.Parent = head
 	end
 
@@ -119,11 +166,11 @@ function PetFactory.build(petId: string, mutation: string?): Model
 		local emitter = Instance.new('ParticleEmitter')
 		emitter.Name = 'Sparkle'
 		emitter.Texture = 'rbxasset://textures/particles/sparkles_main.dds'
-		emitter.Rate = if rarity.index == 7 then 26 else 14
+		emitter.Rate = if rarity.index == 7 then 24 else 12
 		emitter.Lifetime = NumberRange.new(0.5, 1.1)
-		emitter.Speed = NumberRange.new(1, 2.5)
+		emitter.Speed = NumberRange.new(0.8, 2.2)
 		emitter.SpreadAngle = Vector2.new(180, 180)
-		emitter.Size = NumberSequence.new(0.5)
+		emitter.Size = NumberSequence.new(0.45)
 		emitter.Color = ColorSequence.new(rarity.glow)
 		emitter.Parent = head
 	end
@@ -138,11 +185,11 @@ function PetFactory.build(petId: string, mutation: string?): Model
 		local emitter = Instance.new('ParticleEmitter')
 		emitter.Name = 'MutationBurst'
 		emitter.Texture = 'rbxasset://textures/particles/sparkles_main.dds'
-		emitter.Rate = 16
+		emitter.Rate = 15
 		emitter.Lifetime = NumberRange.new(0.4, 0.9)
 		emitter.Speed = NumberRange.new(0.8, 2)
 		emitter.SpreadAngle = Vector2.new(180, 180)
-		emitter.Size = NumberSequence.new(0.4)
+		emitter.Size = NumberSequence.new(0.38)
 		local mutationColor: Color3 = mutationDef.color
 		emitter.Color = ColorSequence.new(mutationColor)
 		emitter.Parent = head

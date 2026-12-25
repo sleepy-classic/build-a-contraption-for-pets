@@ -28,11 +28,26 @@ jobs:
           rojo --version
           selene --version
 
+      - name: Install luau-lsp
+        run: |
+          set -euo pipefail
+          curl -fsSL -o lsp.zip https://github.com/JohnnyMorganz/luau-lsp/releases/download/1.71.0/luau-lsp-linux-x86_64.zip
+          unzip -q lsp.zip -d lsp
+          chmod +x lsp/luau-lsp
+          sudo install lsp/luau-lsp /usr/local/bin/luau-lsp
+          curl -fsSL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
+          ls -la globalTypes.d.luau
+
       - name: Lint Luau
         run: selene src
 
       - name: Lint shell
         run: shellcheck scripts/publish.sh
+
+      - name: Type check
+        run: |
+          rojo sourcemap default.project.json --output sourcemap.json
+          luau-lsp analyze --sourcemap=sourcemap.json --definitions=globalTypes.d.luau src
 
       - name: Unit tests
         run: |

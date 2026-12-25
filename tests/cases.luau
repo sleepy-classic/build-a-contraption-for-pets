@@ -165,6 +165,18 @@ end)())
 check('quests table has 8 quests', #Live.quests == 8, #Live.quests)
 check('daily has 7 days', #Live.daily == 7)
 
+local Extras = __CONFIG.Extras
+check('penUsed sums counts', Formula.penUsed({ pets = { { count = 3 }, { count = 2 } } }) == 5)
+check('penUsed empty', Formula.penUsed({ pets = {} }) == 0)
+check('feedCost scales', (Formula.feedCost('Rare', 1) or 0) > (Formula.feedCost('Rare', 0) or 0))
+check('feedCost nil at max', Formula.feedCost('Rare', Extras.grow.max) == nil)
+check('fuse Mythic to Secret', Formula.fuseNextRarity('Mythic') == 'Secret')
+check('fuse Secret stays Secret', Formula.fuseNextRarity('Secret') == 'Secret')
+check('companion bonus none', Formula.companionBonus({ pets = {}, flags = {} }) == 0)
+check('companion bonus equipped', Formula.companionBonus({ pets = { { petId = 'p', rarity = 'Rare', mutation = nil } }, flags = { companion = { petId = 'p', mutation = '' } } }) > 0)
+check('index count', Formula.indexCount({ index = { a = 1, b = 2, c = 3 } }) == 3)
+check('grow luck bonus', Formula.petGrowBonus({ pets = { { grow = 4 } } }) > 0)
+
 if failures > 0 then
 	error('TESTS FAILED: ' .. tostring(failures))
 end

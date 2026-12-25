@@ -13,6 +13,7 @@ modules = [
     ('Config.Live', 'Config/Live.luau'),
     ('Config.Theme', 'Config/Theme.luau'),
     ('Config.Audio', 'Config/Audio.luau'),
+    ('Config.Extras', 'Config/Extras.luau'),
     ('Format', 'Format.luau'),
     ('Formula', 'Formula.luau'),
 ]

@@ -10,6 +10,7 @@ local Config = Shared:WaitForChild('Config')
 local Formula = require(Shared:WaitForChild('Formula'))
 local Format = require(Shared:WaitForChild('Format'))
 local LiveConfig = require(Config:WaitForChild('Live'))
+local Extras = require(Config:WaitForChild('Extras'))
 
 local Data = require(script.Parent.Data)
 local Game = require(script.Parent.Game)
@@ -292,6 +293,42 @@ function Live.handleClaim(player: Player, claimId: string): boolean
 		state.luckyBalls -= 1
 		state.flags.luckyReady = true
 		Game.toast(player, 'Lucky ball armed! Next launch has 5x Luck', 'good')
+		Game.sync(player)
+		return true
+	end
+	if string.sub(claimId, 1, 6) == 'index:' then
+		local need = tonumber(string.sub(claimId, 7))
+		if not need then
+			return false
+		end
+		local reward = nil
+		for _, entry in Extras.indexRewards do
+			if entry.need == need then
+				reward = entry
+			end
+		end
+		if not reward then
+			return false
+		end
+		state.flags.indexClaimed = state.flags.indexClaimed or {}
+		if state.flags.indexClaimed[need] then
+			return true
+		end
+		if Formula.indexCount(state) < need then
+			Game.toast(player, 'Discover ' .. tostring(need) .. ' pets first', 'warn')
+			return true
+		end
+		state.flags.indexClaimed[need] = true
+		if reward.coins then
+			state.coins += reward.coins
+		end
+		if reward.gears then
+			state.gears = (state.gears or 0) + reward.gears
+		end
+		if reward.luck then
+			state.flags.indexLuck = (state.flags.indexLuck or 0) + reward.luck
+		end
+		Game.toast(player, 'Index reward claimed!', 'good')
 		Game.sync(player)
 		return true
 	end

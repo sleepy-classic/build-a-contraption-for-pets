@@ -47,6 +47,9 @@ local function defaultState(): any
 			skin = '',
 			quests = nil,
 			likedBases = {},
+			indexClaimed = {},
+			indexLuck = 0,
+			companion = { petId = '', mutation = '' },
 		},
 		stats = {
 			launches = 0,

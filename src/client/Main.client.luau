@@ -65,6 +65,20 @@ remotes.HatchResult.OnClientEvent:Connect(function(payload: any)
 	LaunchFx.onHatchResult(payload)
 end)
 
+remotes.TradeSync.OnClientEvent:Connect(function(payload: any)
+	if type(payload) ~= 'table' then
+		return
+	end
+	Panels.setTrade(payload)
+end)
+
+remotes.MarketSync.OnClientEvent:Connect(function(payload: any)
+	if type(payload) ~= 'table' then
+		return
+	end
+	Panels.setMarket(payload)
+end)
+
 remotes.LaunchBroadcast.OnClientEvent:Connect(function(payload: any)
 	if type(payload) ~= 'table' then
 		return

@@ -53,7 +53,7 @@ local function getRevealGui(): ScreenGui
 		g.DisplayOrder = 26
 		g.Parent = playerGui
 		revealGui = g
-		local card = Ui.new('CanvasGroup', {
+		local card = Ui.new('Frame', {
 			Name = 'RevealCard',
 			Size = UDim2.fromOffset(360, 146),
 			Position = UDim2.new(0.5, 0, 0.3, 0),
@@ -62,7 +62,6 @@ local function getRevealGui(): ScreenGui
 			BackgroundTransparency = 0.06,
 			BorderSizePixel = 0,
 			Visible = false,
-			GroupTransparency = 1,
 			ZIndex = 2,
 			Parent = g,
 		})
@@ -119,12 +118,12 @@ local function closeCard()
 	end
 	if Client.reducedMotion() then
 		revealCard.Visible = false
-		revealCard.GroupTransparency = 1
 	else
-		TweenService:Create(revealCard, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { GroupTransparency = 1 }):Play()
-		task.delay(0.24, function()
+		TweenService:Create(revealScale, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.85 }):Play()
+		task.delay(0.18, function()
 			if cardToken == token and revealCard and cardActive == nil then
 				revealCard.Visible = false
+				revealScale.Scale = 1
 			end
 		end)
 	end
@@ -212,12 +211,9 @@ displayCard = function(desc: any)
 	revealCard.Visible = true
 	local reduced = Client.reducedMotion()
 	if reduced then
-		revealCard.GroupTransparency = 0
 		revealScale.Scale = 1
 	else
-		revealCard.GroupTransparency = 1
 		revealScale.Scale = 0.7
-		TweenService:Create(revealCard, TweenInfo.new(0.16), { GroupTransparency = 0 }):Play()
 		TweenService:Create(revealScale, TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	end
 	if hasChoice then

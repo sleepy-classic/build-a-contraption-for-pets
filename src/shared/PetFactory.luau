@@ -172,7 +172,7 @@ local function extraBlock(name: string, color: Color3, material: Enum.Material, 
 	return p
 end
 
-function PetFactory.build(petId: string, mutation: string?): Model
+function PetFactory.build(petId: string, mutation: string?, scaleFactor: number?): Model
 	local def = Pets.byId[petId]
 	assert(def, 'unknown pet ' .. tostring(petId))
 	local rarity = Rarities.defs[def.rarity]
@@ -277,6 +277,16 @@ function PetFactory.build(petId: string, mutation: string?): Model
 		local mutationColor: Color3 = mutationDef.color
 		emitter.Color = ColorSequence.new(mutationColor)
 		emitter.Parent = head
+	end
+
+	if scaleFactor and scaleFactor ~= 1 then
+		for _, desc in model:GetDescendants() do
+			if desc:IsA('BasePart') then
+				desc.Size = desc.Size * scaleFactor
+				local cf = desc.CFrame
+				desc.CFrame = CFrame.new(cf.Position * scaleFactor) * cf.Rotation
+			end
+		end
 	end
 
 	return model

@@ -16,6 +16,7 @@ local Pets = require(Config:WaitForChild('Pets'))
 local Rarities = require(Config:WaitForChild('Rarities'))
 local ShopCfg = require(Config:WaitForChild('Shop'))
 local LiveCfg = require(Config:WaitForChild('Live'))
+local Extras = require(Config:WaitForChild('Extras'))
 
 local Client = require(script.Parent.Client)
 local Ui = require(script.Parent.Ui)
@@ -27,7 +28,8 @@ local Panels = {}
 
 local gui: ScreenGui
 local scrim: TextButton
-local sheet: CanvasGroup
+local sheet: Frame
+local sheetScale: UIScale
 local badge: Frame
 local badgeIcon: Frame
 local titleLabel: TextLabel
@@ -44,15 +46,21 @@ local sheetWidth = 480
 local builtWidth = 0
 local animToken = 0
 local slideTween: Tween? = nil
+local marketData: any = nil
+local marketTab = 'Buy'
+local marketPrices: { [string]: number } = {}
+local tradeData: any = nil
 
 local PANEL_META: { [string]: { title: string, kind: string, color: Color3 } } = {
 	shop = { title = 'Shop', kind = 'shop', color = Theme.sky },
 	build = { title = 'Build', kind = 'build', color = Theme.gold },
-	pets = { title = 'Pet Index', kind = 'pets', color = Theme.green },
+	pets = { title = 'Pets', kind = 'pets', color = Theme.green },
 	odds = { title = 'Odds', kind = 'odds', color = Theme.danger },
 	rewards = { title = 'Rewards', kind = 'gift', color = Theme.gold },
 	settings = { title = 'Settings', kind = 'gear', color = Theme.softInk },
 	visit = { title = 'Sky Board', kind = 'trophy', color = Theme.sky },
+	market = { title = 'Market', kind = 'market', color = Theme.orange },
+	trade = { title = 'Trade', kind = 'shop', color = Theme.violet },
 }
 
 local function contrastText(color: Color3): Color3
@@ -449,6 +457,7 @@ local function buildPartsTab()
 end
 
 local function buildLauncherTab()
+	section('Launcher tier')
 	local top = card(100)
 	local title = Ui.label(top, { text = '', position = UDim2.fromOffset(14, 10), size = UDim2.new(1, -28, 0, 22), textSize = Theme.text.title, font = Theme.fontBold, color = Theme.ink })
 	local stats = Ui.label(top, { text = '', position = UDim2.fromOffset(14, 34), size = UDim2.new(1, -28, 0, 18), textSize = Theme.text.tiny, color = Theme.softInk })
@@ -481,6 +490,7 @@ local function buildLauncherTab()
 	end)
 	addRow(top)
 
+	section('Launcher upgrades')
 	local statNames: { [string]: string } = { luck = 'Luck', speed = 'Speed', value = 'Value' }
 	local statColors: { [string]: Color3 } = { luck = Theme.sky, speed = Theme.violet, value = Theme.green }
 	for _, stat in { 'luck', 'speed', 'value' } do
@@ -630,38 +640,111 @@ local function petCard(pet: any, cellW: number): Frame
 	return frame
 end
 
-local function buildPets()
-	local tab = panelTab.pets or 'Collection'
-	tabs({ 'Collection', 'Leaders' }, tab, function(name)
-		panelTab.pets = name
-		show('pets')
-	end)
-	if tab == 'Leaders' then
-		local sections = { { key = 'luck', title = 'Luckiest Contraption' }, { key = 'rarest', title = 'Rarest Pet' }, { key = 'pets', title = 'Top Collectors' }, { key = 'overclocks', title = 'Top Overclockers' } }
-		for _, sec in sections do
-			section(sec.title)
-			local rows: { TextLabel } = {}
-			for i = 1, 5 do
-				local row = card(34)
-				local label = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -28, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink })
-				rows[i] = label
-				addRow(row)
-			end
-			onRefresh(function()
-				local board = Client.leaderboard
-				local list = board and board[sec.key] or {}
-				for i = 1, 5 do
-					local entry = list[i]
-					if entry then
-						rows[i].Text = tostring(i) .. '. ' .. entry.name .. '  -  ' .. (entry.label or '')
-					else
-						rows[i].Text = tostring(i) .. '.  -'
-					end
-				end
-			end)
-		end
-		return
+local function petDisplayName(petId: string): string
+	local def = Pets.byId[petId]
+	return if def then def.name else tostring(petId)
+end
+
+local function entryKeyOf(entry: any): string
+	return tostring(entry.petId) .. '|' .. tostring(entry.mutation or '')
+end
+
+local function rarityColor(rarity: string): Color3
+	local def = Rarities.defs[rarity]
+	return if def then def.color else Theme.softInk
+end
+
+local function penSignature(state: any): string
+	local keys: { string } = {}
+	for _, entry in state.pets do
+		keys[#keys + 1] = entryKeyOf(entry) .. ':' .. tostring(entry.count or 1) .. ':' .. tostring(entry.grow or 0)
 	end
+	table.sort(keys)
+	return table.concat(keys, ',')
+end
+
+local function buildRanks()
+	local sections = { { key = 'luck', title = 'Luckiest Contraption' }, { key = 'rarest', title = 'Rarest Pet' }, { key = 'pets', title = 'Top Collectors' }, { key = 'overclocks', title = 'Top Overclockers' } }
+	for _, sec in sections do
+		section(sec.title)
+		local rows: { TextLabel } = {}
+		for i = 1, 5 do
+			local row = card(34)
+			local label = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -28, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink })
+			rows[i] = label
+			addRow(row)
+		end
+		onRefresh(function()
+			local board = Client.leaderboard
+			local list = board and board[sec.key] or {}
+			for i = 1, 5 do
+				local entry = list[i]
+				if entry then
+					rows[i].Text = tostring(i) .. '. ' .. entry.name .. '  -  ' .. (entry.label or '')
+				else
+					rows[i].Text = tostring(i) .. '.  -'
+				end
+			end
+		end)
+	end
+end
+
+local function buildIndexTab()
+	section('Index rewards - discover pets to earn them')
+	local w = bodyWidth()
+	local chipGap = 6
+	local chipW = math.floor((w - chipGap * 4) / 5)
+	local rewardRow = Ui.new('Frame', { Name = 'IndexRewards', Size = UDim2.new(1, 0, 0, 92), BackgroundTransparency = 1 })
+	for i, reward in Extras.indexRewards do
+		local chip = Ui.new('Frame', { Size = UDim2.fromOffset(chipW, 92), Position = UDim2.fromOffset((i - 1) * (chipW + chipGap), 0), BackgroundColor3 = Theme.paperAlt, BorderSizePixel = 0, Parent = rewardRow })
+		Ui.corner(chip, 12)
+		Ui.stroke(chip, Theme.line, 0.3, 1)
+		Ui.label(chip, { text = tostring(reward.need), size = UDim2.new(1, 0, 0, 26), position = UDim2.fromOffset(0, 6), textSize = 20, font = Theme.fontDisplay, color = Theme.ink, alignX = Enum.TextXAlignment.Center })
+		local parts: { string } = {}
+		if reward.coins then
+			table.insert(parts, Format.num(reward.coins))
+		end
+		if reward.gears then
+			table.insert(parts, '+' .. tostring(reward.gears) .. ' Gears')
+		end
+		if reward.luck then
+			table.insert(parts, '+' .. tostring(math.floor(reward.luck * 100 + 0.5)) .. '% Luck')
+		end
+		Ui.label(chip, { text = table.concat(parts, '\n'), size = UDim2.new(1, -6, 0, 26), position = UDim2.fromOffset(3, 32), textSize = 10, font = Theme.fontBold, color = Theme.softInk, alignX = Enum.TextXAlignment.Center, wrapped = true })
+		local button = Ui.button(chip, {
+			text = 'Locked',
+			size = UDim2.new(1, -12, 0, 24),
+			position = UDim2.new(0.5, 0, 1, -8),
+			anchor = Vector2.new(0.5, 1),
+			color = Theme.green,
+			textSize = 12,
+			onClick = function()
+				Remotes.ClaimRequest:FireServer('index:' .. tostring(reward.need))
+			end,
+		})
+		onRefresh(function()
+			local state = Client.state
+			if not state then
+				return
+			end
+			local claimed = state.flags.indexClaimed ~= nil and state.flags.indexClaimed[reward.need] == true
+			local count = Formula.indexCount(state)
+			if claimed then
+				button.Text = 'DONE'
+				Ui.setButtonEnabled(button, false)
+				chip.BackgroundColor3 = Theme.paperAlt
+			elseif count >= reward.need then
+				button.Text = 'Claim'
+				Ui.setButtonEnabled(button, true)
+				chip.BackgroundColor3 = Theme.green:Lerp(Theme.paperAlt, 0.8)
+			else
+				button.Text = tostring(reward.need - count) .. ' to go'
+				Ui.setButtonEnabled(button, false)
+				chip.BackgroundColor3 = Theme.paperAlt
+			end
+		end)
+	end
+	addRow(rewardRow)
 
 	section('Show pedestals pick the 3 rarest pets you own')
 	local gap = 6
@@ -682,6 +765,359 @@ local function buildPets()
 		petFrame.Parent = grid
 	end
 	addRow(grid)
+end
+
+local function buildPenTab()
+	local state = Client.state
+	local pets = if state then state.pets else {}
+	local builtSig = if state then penSignature(state) else ''
+	section('Your base pets - feed them to grow, equip one to follow you')
+	if #pets == 0 then
+		addRow(Ui.label(content, { text = 'No pets yet. Launch to hatch your first pet!', size = UDim2.new(1, 0, 0, 36), position = UDim2.fromOffset(4, 6), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true }))
+		return
+	end
+	for _, entry in pets do
+		local key = entryKeyOf(entry)
+		local row = card(76)
+		local title = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 8), size = UDim2.new(1, -240, 0, 22), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
+		local sub = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 32), size = UDim2.new(1, -240, 0, 32), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true })
+		local feedButton = Ui.button(row, {
+			text = 'Feed',
+			size = UDim2.fromOffset(110, 36),
+			position = UDim2.new(1, -12, 0.5, 0),
+			anchor = Vector2.new(1, 0.5),
+			color = Theme.green,
+			textSize = Theme.text.small,
+			onClick = function()
+				Remotes.PetAction:FireServer('feed', entry.petId, entry.mutation)
+			end,
+		})
+		local equipButton = Ui.button(row, {
+			text = 'Equip',
+			size = UDim2.fromOffset(100, 36),
+			position = UDim2.new(1, -128, 0.5, 0),
+			anchor = Vector2.new(1, 0.5),
+			color = Theme.sky,
+			textColor = Theme.onAccent,
+			textSize = Theme.text.small,
+			onClick = function()
+				local st = Client.state
+				local comp = st and st.flags and st.flags.companion
+				if comp and comp.petId == entry.petId and (comp.mutation or '') == (entry.mutation or '') then
+					Remotes.PetAction:FireServer('unequip')
+				else
+					Remotes.PetAction:FireServer('equip', entry.petId, entry.mutation)
+				end
+			end,
+		})
+		onRefresh(function()
+			local st = Client.state
+			if not st then
+				return
+			end
+			if penSignature(st) ~= builtSig then
+				if currentName == 'pets' and panelTab.pets == 'Pen' then
+					show('pets')
+				end
+				return
+			end
+			local live = nil
+			for _, e in st.pets do
+				if entryKeyOf(e) == key then
+					live = e
+				end
+			end
+			if not live then
+				return
+			end
+			local grow = live.grow or 0
+			local cost = Formula.feedCost(live.rarity, grow)
+			local name = petDisplayName(live.petId)
+			if live.mutation then
+				name ..= ' - ' .. string.upper(live.mutation)
+			end
+			title.Text = name .. '  x' .. tostring(live.count or 1)
+			title.TextColor3 = rarityColor(live.rarity)
+			sub.Text = 'Grow ' .. tostring(grow) .. '/' .. tostring(Extras.grow.max) .. '  |  size +' .. tostring(math.floor(grow * Extras.grow.sizePerLevel * 100 + 0.5)) .. '%  |  +' .. string.format('%.1f', grow * Extras.grow.luckPerLevel * 100) .. '% luck'
+			if cost then
+				feedButton.Text = 'Feed ' .. Format.num(cost)
+				Ui.setButtonEnabled(feedButton, st.coins >= cost)
+			else
+				feedButton.Text = 'MAX SIZE'
+				Ui.setButtonEnabled(feedButton, false)
+			end
+			local comp = st.flags and st.flags.companion
+			local equipped = comp and comp.petId == live.petId and (comp.mutation or '') == (live.mutation or '')
+			equipButton.Text = if equipped then 'Unequip' else 'Equip'
+			Ui.setButtonColor(equipButton, if equipped then Theme.violet else Theme.sky)
+			equipButton.TextColor3 = if equipped then Theme.white else Theme.onAccent
+		end)
+		addRow(row)
+	end
+end
+
+local function buildFuseTab()
+	section('Fuse 3 pets of the same rarity into the next rarity up')
+	for _, rarity in Rarities.order do
+		local nextRarity = Formula.fuseNextRarity(rarity)
+		if nextRarity then
+			local row = card(66)
+			local nameLabel = Ui.label(row, { text = rarity, position = UDim2.fromOffset(14, 8), size = UDim2.new(1, -160, 0, 20), textSize = Theme.text.body, font = Theme.fontBold, color = rarityColor(rarity) })
+			local subLabel = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 30), size = UDim2.new(1, -160, 0, 30), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true })
+			local button = Ui.button(row, {
+				text = 'Fuse 3',
+				size = UDim2.fromOffset(130, 38),
+				position = UDim2.new(1, -12, 0.5, 0),
+				anchor = Vector2.new(1, 0.5),
+				color = Theme.violet,
+				textSize = Theme.text.small,
+				onClick = function()
+					Remotes.PetAction:FireServer('fuse', rarity)
+				end,
+			})
+			onRefresh(function()
+				local st = Client.state
+				if not st then
+					return
+				end
+				local count = 0
+				for _, e in st.pets do
+					if e.rarity == rarity then
+						count += e.count
+					end
+				end
+				nameLabel.Text = rarity .. '  (' .. tostring(count) .. ')'
+				subLabel.Text = '3 ' .. rarity .. '  ->  1 ' .. nextRarity .. '  |  ' .. tostring(Extras.fuse.mutationChance) .. '% mutation chance'
+				Ui.setButtonEnabled(button, count >= 3)
+			end)
+			addRow(row)
+		end
+	end
+end
+
+local function buildPets()
+	local tab = panelTab.pets or 'Index'
+	tabs({ 'Index', 'Pen', 'Fuse', 'Ranks' }, tab, function(name)
+		panelTab.pets = name
+		show('pets')
+	end)
+	if tab == 'Ranks' then
+		buildRanks()
+	elseif tab == 'Pen' then
+		buildPenTab()
+	elseif tab == 'Fuse' then
+		buildFuseTab()
+	else
+		buildIndexTab()
+	end
+end
+
+local function buildMarket()
+	local tab = marketTab
+	tabs({ 'Buy', 'Sell' }, tab, function(name)
+		marketTab = name
+		show('market')
+	end)
+	local data = marketData
+	if data and ((data.mailCoins or 0) > 0 or (data.mailPets or 0) > 0) then
+		local mailRow = card(46)
+		Ui.label(mailRow, { text = 'Mail: ' .. Format.num(data.mailCoins or 0) .. ' coins, ' .. tostring(data.mailPets or 0) .. ' pets', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -110, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.gold })
+		Ui.button(mailRow, { text = 'Collect', size = UDim2.fromOffset(86, 32), position = UDim2.new(1, -10, 0.5, 0), anchor = Vector2.new(1, 0.5), color = Theme.gold, textColor = Theme.onAccent, textSize = Theme.text.small, onClick = function()
+			Remotes.MarketAction:FireServer('collect')
+		end })
+		addRow(mailRow)
+	end
+	if tab == 'Buy' then
+		local listings = if data then data.listings else {}
+		if #listings == 0 then
+			addRow(Ui.label(content, { text = 'No listings right now. Put a pet up on the Sell tab!', size = UDim2.new(1, 0, 0, 36), position = UDim2.fromOffset(4, 6), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true }))
+		end
+		for _, item in listings do
+			local row = card(64)
+			local name = petDisplayName(item.petId)
+			if item.mutation then
+				name ..= ' - ' .. string.upper(item.mutation)
+			end
+			Ui.label(row, { text = name, position = UDim2.fromOffset(14, 8), size = UDim2.new(1, -140, 0, 20), textSize = Theme.text.body, font = Theme.fontBold, color = rarityColor(item.rarity) })
+			Ui.label(row, { text = 'Grow ' .. tostring(item.grow or 0) .. '  |  by ' .. tostring(item.sellerName), position = UDim2.fromOffset(14, 30), size = UDim2.new(1, -140, 0, 20), textSize = Theme.text.tiny, color = Theme.softInk })
+			local button = Ui.button(row, { text = 'Buy ' .. Format.num(item.price), size = UDim2.fromOffset(112, 36), position = UDim2.new(1, -12, 0.5, 0), anchor = Vector2.new(1, 0.5), color = Theme.gold, textColor = Theme.onAccent, textSize = Theme.text.small, onClick = function()
+				Remotes.MarketAction:FireServer('buy', item.id)
+			end })
+			if item.mine then
+				button.Text = 'Yours'
+				Ui.setButtonEnabled(button, false)
+			end
+			addRow(row)
+		end
+		if data then
+			local pageRow = Ui.new('Frame', { Name = 'Pager', Size = UDim2.new(1, 0, 0, 42), BackgroundTransparency = 1 })
+			Ui.button(pageRow, { text = 'Prev', size = UDim2.fromOffset(84, 36), position = UDim2.fromOffset(0, 3), color = Theme.paperAlt, textColor = Theme.ink, textSize = Theme.text.small, onClick = function()
+				Remotes.MarketAction:FireServer('browse', (data.page or 1) - 1)
+			end })
+			Ui.label(pageRow, { text = 'Page ' .. tostring(data.page or 1) .. ' / ' .. tostring(data.pages or 1), position = UDim2.new(0.5, 0, 0, 0), anchor = Vector2.new(0.5, 0), size = UDim2.fromOffset(140, 42), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.softInk, alignX = Enum.TextXAlignment.Center })
+			Ui.button(pageRow, { text = 'Next', size = UDim2.fromOffset(84, 36), position = UDim2.new(1, 0, 0, 3), anchor = Vector2.new(1, 0), color = Theme.paperAlt, textColor = Theme.ink, textSize = Theme.text.small, onClick = function()
+				Remotes.MarketAction:FireServer('browse', (data.page or 1) + 1)
+			end })
+			addRow(pageRow)
+		else
+			local refreshRow = Ui.new('Frame', { Size = UDim2.new(1, 0, 0, 42), BackgroundTransparency = 1 })
+			Ui.button(refreshRow, { text = 'Refresh', size = UDim2.fromOffset(120, 36), position = UDim2.fromOffset(0, 3), color = Theme.sky, textColor = Theme.onAccent, textSize = Theme.text.small, onClick = function()
+				Remotes.MarketAction:FireServer('browse', 1)
+			end })
+			addRow(refreshRow)
+		end
+	else
+		section('List a pet for sale')
+		local state = Client.state
+		local pets = if state then state.pets else {}
+		if #pets == 0 then
+			addRow(Ui.label(content, { text = 'You have no pets to list.', size = UDim2.new(1, 0, 0, 32), position = UDim2.fromOffset(4, 6), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true }))
+		end
+		for _, entry in pets do
+			local key = entryKeyOf(entry)
+			local suggested = math.floor(math.max(25, Formula.sellValue(entry.rarity, entry.mutation) * 1.8 * (1 + 0.1 * (entry.grow or 0))))
+			if marketPrices[key] == nil then
+				marketPrices[key] = suggested
+			end
+			local row = card(106)
+			local name = petDisplayName(entry.petId)
+			if entry.mutation then
+				name ..= ' - ' .. string.upper(entry.mutation)
+			end
+			Ui.label(row, { text = name .. '  x' .. tostring(entry.count or 1) .. '  |  Grow ' .. tostring(entry.grow or 0), position = UDim2.fromOffset(14, 8), size = UDim2.new(1, -20, 0, 20), textSize = Theme.text.body, font = Theme.fontBold, color = rarityColor(entry.rarity) })
+			local priceLabel = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 34), size = UDim2.new(1, -20, 0, 26), textSize = 18, font = Theme.fontDisplay, color = Theme.gold })
+			local function refreshPrice()
+				priceLabel.Text = 'Price: ' .. Format.num(marketPrices[key] or suggested)
+			end
+			refreshPrice()
+			Ui.button(row, { text = '-25%', size = UDim2.fromOffset(56, 30), position = UDim2.fromOffset(12, 66), color = Theme.paperAlt, textColor = Theme.ink, textSize = 12, onClick = function()
+				marketPrices[key] = math.max(10, math.floor((marketPrices[key] or suggested) * 0.75))
+				refreshPrice()
+			end })
+			Ui.button(row, { text = '+25%', size = UDim2.fromOffset(56, 30), position = UDim2.fromOffset(74, 66), color = Theme.paperAlt, textColor = Theme.ink, textSize = 12, onClick = function()
+				marketPrices[key] = math.min(1000000000, math.floor((marketPrices[key] or suggested) * 1.25))
+				refreshPrice()
+			end })
+			Ui.button(row, { text = 'List', size = UDim2.fromOffset(132, 32), position = UDim2.new(1, -12, 0, 64), anchor = Vector2.new(1, 0), color = Theme.gold, textColor = Theme.onAccent, textSize = Theme.text.small, onClick = function()
+				Remotes.MarketAction:FireServer('list', key, marketPrices[key] or suggested)
+			end })
+			addRow(row)
+		end
+		local own = if data then data.own else nil
+		if own and #own > 0 then
+			section('Your listings')
+			for _, item in own do
+				local row = card(56)
+				local name = petDisplayName(item.petId)
+				if item.mutation then
+					name ..= ' - ' .. string.upper(item.mutation)
+				end
+				Ui.label(row, { text = name .. '  -  ' .. Format.num(item.price) .. ' coins', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -120, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink })
+				Ui.button(row, { text = 'Cancel', size = UDim2.fromOffset(92, 34), position = UDim2.new(1, -12, 0.5, 0), anchor = Vector2.new(1, 0.5), color = Theme.danger, textSize = Theme.text.small, onClick = function()
+					Remotes.MarketAction:FireServer('cancel', item.id)
+				end })
+				addRow(row)
+			end
+		end
+	end
+end
+
+local function buildTrade()
+	local trade = tradeData
+	if not trade then
+		addRow(Ui.label(content, { text = 'No trade open. Open the Sky Board and tap Trade next to a player.', size = UDim2.new(1, 0, 0, 40), position = UDim2.fromOffset(4, 6), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true }))
+		return
+	end
+	if trade.state == 'pending' then
+		if trade.role == 'receiver' then
+			addRow(Ui.label(content, { text = tostring(trade.otherName) .. ' wants to trade with you!', size = UDim2.new(1, 0, 0, 30), position = UDim2.fromOffset(4, 6), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink }))
+			local row = Ui.new('Frame', { Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1 })
+			Ui.button(row, { text = 'Accept', size = UDim2.fromOffset(120, 38), position = UDim2.fromOffset(0, 3), color = Theme.green, textSize = Theme.text.body, onClick = function()
+				Remotes.TradeAction:FireServer('respond', true)
+			end })
+			Ui.button(row, { text = 'Decline', size = UDim2.fromOffset(120, 38), position = UDim2.fromOffset(132, 3), color = Theme.danger, textSize = Theme.text.body, onClick = function()
+				Remotes.TradeAction:FireServer('respond', false)
+			end })
+			addRow(row)
+		else
+			addRow(Ui.label(content, { text = 'Waiting for ' .. tostring(trade.otherName) .. ' to accept...', size = UDim2.new(1, 0, 0, 34), position = UDim2.fromOffset(4, 6), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.softInk }))
+			local row = Ui.new('Frame', { Size = UDim2.new(1, 0, 0, 42), BackgroundTransparency = 1 })
+			Ui.button(row, { text = 'Cancel', size = UDim2.fromOffset(120, 36), position = UDim2.fromOffset(0, 3), color = Theme.danger, textSize = Theme.text.body, onClick = function()
+				Remotes.TradeAction:FireServer('cancel')
+			end })
+			addRow(row)
+		end
+		return
+	end
+	if trade.state ~= 'open' then
+		return
+	end
+	section('Your offer')
+	if #trade.myOffer.pets == 0 and trade.myOffer.coins == 0 then
+		addRow(Ui.label(content, { text = 'Nothing offered yet.', size = UDim2.new(1, 0, 0, 26), position = UDim2.fromOffset(4, 4), textSize = Theme.text.tiny, color = Theme.softInk }))
+	end
+	for _, item in trade.myOffer.pets do
+		local row = card(46)
+		Ui.label(row, { text = item.name .. '  x' .. tostring(item.count), position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -110, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = rarityColor(item.rarity) })
+		Ui.button(row, { text = 'Remove', size = UDim2.fromOffset(86, 30), position = UDim2.new(1, -10, 0.5, 0), anchor = Vector2.new(1, 0.5), color = Theme.danger, textSize = 12, onClick = function()
+			Remotes.TradeAction:FireServer('offer', item.key, -item.count)
+		end })
+		addRow(row)
+	end
+	local coinRow = card(50)
+	Ui.label(coinRow, { text = 'Coins: ' .. Format.num(trade.myOffer.coins), position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -230, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.gold })
+	for i, delta in { -1000, -100, 100, 1000 } do
+		Ui.button(coinRow, { text = if delta > 0 then '+' .. tostring(delta) else tostring(delta), size = UDim2.fromOffset(52, 30), position = UDim2.fromOffset(116 + (i - 1) * 56, 10), color = Theme.paperAlt, textColor = Theme.ink, textSize = 11, onClick = function()
+			Remotes.TradeAction:FireServer('coins', delta)
+		end })
+	end
+	addRow(coinRow)
+	section('Add your pets')
+	local state = Client.state
+	local pets = if state then state.pets else {}
+	if #pets == 0 then
+		addRow(Ui.label(content, { text = 'No pets to offer.', size = UDim2.new(1, 0, 0, 28), position = UDim2.fromOffset(4, 4), textSize = Theme.text.tiny, color = Theme.softInk }))
+	end
+	for _, entry in pets do
+		local key = entryKeyOf(entry)
+		local offered = 0
+		for _, item in trade.myOffer.pets do
+			if item.key == key then
+				offered = item.count
+			end
+		end
+		local row = card(46)
+		local name = petDisplayName(entry.petId)
+		if entry.mutation then
+			name ..= ' - ' .. string.upper(entry.mutation)
+		end
+		Ui.label(row, { text = name .. '  x' .. tostring((entry.count or 1) - offered) .. ' left', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -96, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = rarityColor(entry.rarity) })
+		Ui.button(row, { text = 'Add', size = UDim2.fromOffset(72, 30), position = UDim2.new(1, -10, 0.5, 0), anchor = Vector2.new(1, 0.5), color = Theme.sky, textColor = Theme.onAccent, textSize = 12, enabled = (entry.count or 1) - offered > 0, onClick = function()
+			Remotes.TradeAction:FireServer('offer', key, 1)
+		end })
+		addRow(row)
+	end
+	section(tostring(trade.otherName) .. "'s offer")
+	if #trade.theirOffer.pets == 0 and trade.theirOffer.coins == 0 then
+		addRow(Ui.label(content, { text = 'Nothing offered yet.', size = UDim2.new(1, 0, 0, 26), position = UDim2.fromOffset(4, 4), textSize = Theme.text.tiny, color = Theme.softInk }))
+	end
+	for _, item in trade.theirOffer.pets do
+		local row = card(40)
+		Ui.label(row, { text = item.name .. '  x' .. tostring(item.count), position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -28, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = rarityColor(item.rarity) })
+		addRow(row)
+	end
+	if trade.theirOffer.coins > 0 then
+		addRow(Ui.label(content, { text = 'Their coins: ' .. Format.num(trade.theirOffer.coins), size = UDim2.new(1, 0, 0, 26), position = UDim2.fromOffset(4, 4), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.gold }))
+	end
+	local actionRow = Ui.new('Frame', { Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1 })
+	local confirmText = if trade.myConfirm then 'Waiting for them...' else if trade.theirConfirm then 'Confirm trade' else 'Confirm trade'
+	Ui.button(actionRow, { text = confirmText, size = UDim2.fromOffset(180, 38), position = UDim2.fromOffset(0, 4), color = Theme.green, textSize = Theme.text.body, enabled = not trade.myConfirm, onClick = function()
+		Remotes.TradeAction:FireServer('confirm')
+	end })
+	Ui.button(actionRow, { text = 'Cancel', size = UDim2.fromOffset(110, 38), position = UDim2.fromOffset(190, 4), color = Theme.danger, textSize = Theme.text.body, onClick = function()
+		Remotes.TradeAction:FireServer('cancel')
+	end })
+	addRow(actionRow)
 end
 
 local function buildOdds()
@@ -922,11 +1358,25 @@ local function buildVisit()
 		table.clear(visitRows)
 		for _, player in players do
 			local row = card(56)
-			Ui.label(row, { name = 'Name', text = player.DisplayName, position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -170, 1, 0), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
+			Ui.label(row, { name = 'Name', text = player.DisplayName, position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -220, 1, 0), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
+			Ui.button(row, {
+				text = 'Trade',
+				size = UDim2.fromOffset(60, 34),
+				position = UDim2.new(1, -188, 0.5, 0),
+				anchor = Vector2.new(1, 0.5),
+				color = Theme.violet,
+				textSize = Theme.text.small,
+				onClick = function()
+					if player.UserId ~= Client.player.UserId then
+						Remotes.TradeAction:FireServer('request', player.UserId)
+						Hud.toast('Trade request sent', 'info')
+					end
+				end,
+			})
 			Ui.button(row, {
 				text = 'Like',
-				size = UDim2.fromOffset(64, 34),
-				position = UDim2.new(1, -96, 0.5, 0),
+				size = UDim2.fromOffset(56, 34),
+				position = UDim2.new(1, -122, 0.5, 0),
 				anchor = Vector2.new(1, 0.5),
 				color = Theme.gold,
 				textColor = Theme.onAccent,
@@ -964,6 +1414,8 @@ local builders: { [string]: () -> () } = {
 	rewards = buildRewards,
 	settings = buildSettings,
 	visit = buildVisit,
+	market = buildMarket,
+	trade = buildTrade,
 }
 
 local function clearBody()
@@ -996,7 +1448,7 @@ show = function(name: string)
 		return
 	end
 	if name == 'leaders' then
-		panelTab.pets = 'Leaders'
+		panelTab.pets = 'Ranks'
 		name = 'pets'
 	end
 	local wasOpen = currentName ~= ''
@@ -1013,9 +1465,12 @@ show = function(name: string)
 	local builder = builders[name]
 	builder()
 	runRefresh()
+	if name == 'market' and marketData == nil then
+		Remotes.MarketAction:FireServer('browse', 1)
+	end
 	scroll.CanvasPosition = Vector2.new(0, 0)
 	builtWidth = bodyWidth()
-	if name == 'pets' and panelTab.pets ~= 'Leaders' then
+	if name == 'pets' and (panelTab.pets == nil or panelTab.pets == 'Index') then
 		onRefresh(function()
 			local state = Client.state
 			local total = 0
@@ -1039,16 +1494,19 @@ show = function(name: string)
 	end
 	scrim.Visible = true
 	sheet.Visible = true
-	scrim.BackgroundTransparency = 0.42
 	if Client.reducedMotion() then
-		sheet.GroupTransparency = 0
+		scrim.BackgroundTransparency = 0.42
 		sheet.Position = UDim2.fromScale(0.5, 0.5)
+		sheetScale.Scale = 1
 	else
-		sheet.GroupTransparency = 1
-		sheet.Position = UDim2.new(0.5, 0, 0.5, 26)
-		local tween = TweenService:Create(sheet, TweenInfo.new(Theme.motion.base, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { GroupTransparency = 0, Position = UDim2.fromScale(0.5, 0.5) })
+		scrim.BackgroundTransparency = 0.85
+		TweenService:Create(scrim, TweenInfo.new(Theme.motion.base), { BackgroundTransparency = 0.42 }):Play()
+		sheet.Position = UDim2.new(0.5, 0, 0.5, 22)
+		sheetScale.Scale = 0.94
+		local tween = TweenService:Create(sheet, TweenInfo.new(Theme.motion.base, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.5) })
 		slideTween = tween
 		tween:Play()
+		TweenService:Create(sheetScale, TweenInfo.new(Theme.motion.base, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 		task.delay(Theme.motion.base + 0.1, function()
 			if token == animToken and slideTween == tween then
 				slideTween = nil
@@ -1086,7 +1544,7 @@ function Panels.build()
 		Panels.close()
 	end)
 
-	sheet = Ui.new('CanvasGroup', {
+	sheet = Ui.new('Frame', {
 		Name = 'Sheet',
 		Size = UDim2.fromOffset(480, 520),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -1095,10 +1553,11 @@ function Panels.build()
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		Visible = false,
-		GroupTransparency = 0,
 		ZIndex = 2,
 		Parent = gui,
 	})
+	sheetScale = Instance.new('UIScale')
+	sheetScale.Parent = sheet
 	Ui.corner(sheet, Theme.radius.panel)
 	Ui.stroke(sheet, Theme.line, 0.15, 2)
 	Ui.gradient(sheet, Theme.paper, Color3.fromRGB(26, 32, 66), 115)
@@ -1181,9 +1640,10 @@ function Panels.close()
 		sheet.Visible = false
 		return
 	end
-	local tween = TweenService:Create(sheet, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { GroupTransparency = 1 })
+	local tween = TweenService:Create(sheet, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.new(0.5, 0, 0.5, 16) })
 	slideTween = tween
 	tween:Play()
+	TweenService:Create(sheetScale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.95 }):Play()
 	tween.Completed:Once(function()
 		if token == animToken then
 			sheet.Visible = false
@@ -1197,7 +1657,7 @@ function Panels.open(name: string)
 		return
 	end
 	if name == 'leaders' then
-		panelTab.pets = 'Leaders'
+		panelTab.pets = 'Ranks'
 		name = 'pets'
 	end
 	if currentName == name then
@@ -1205,6 +1665,44 @@ function Panels.open(name: string)
 		return
 	end
 	show(name)
+end
+
+function Panels.setMarket(payload: any)
+	marketData = payload
+	if currentName == 'market' then
+		show('market')
+	end
+end
+
+function Panels.setTrade(payload: any)
+	if type(payload) ~= 'table' then
+		return
+	end
+	if payload.state == 'closed' then
+		tradeData = nil
+		local message = payload.message
+		if type(message) == 'string' and message ~= '' then
+			Hud.toast(message, if message == 'Trade complete!' then 'good' else 'info')
+		end
+		if currentName == 'trade' then
+			Panels.close()
+		end
+		return
+	end
+	tradeData = payload
+	if payload.state == 'pending' then
+		if payload.role == 'receiver' then
+			Hud.toast(tostring(payload.otherName) .. ' wants to trade', 'info')
+		else
+			Hud.toast('Trade request sent', 'info')
+		end
+	end
+	if currentName == 'trade' then
+		show('trade')
+	else
+		show('trade')
+	end
+	Client.playSound('uiOpen', 0.4)
 end
 
 function Panels.show(name: string)

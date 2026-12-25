@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild('Shared')
 local Config = Shared:WaitForChild('Config')
 local Theme = require(Config:WaitForChild('Theme'))
 local Format = require(Shared:WaitForChild('Format'))
+local Formula = require(Shared:WaitForChild('Formula'))
 local LiveCfg = require(Config:WaitForChild('Live'))
 local Launchers = require(Config:WaitForChild('Launchers'))
 local Rarities = require(Config:WaitForChild('Rarities'))
@@ -33,6 +34,7 @@ local eventTimer: TextLabel
 local coinsLabel: TextLabel
 local luckLabel: TextLabel
 local gearsLabel: TextLabel
+local petsLabel: TextLabel
 local tierPill: TextLabel
 local launchButton: TextButton
 local cooldownRing: any
@@ -53,11 +55,13 @@ local WALLET_CHIPS = {
 	{ key = 'coins', kind = 'coins', color = Theme.gold, width = 122 },
 	{ key = 'luck', kind = 'clover', color = Theme.sky, width = 92 },
 	{ key = 'gears', kind = 'gears', color = Theme.green, width = 80 },
+	{ key = 'pets', kind = 'pets', color = Theme.violet, width = 112 },
 }
 local NAV_ITEMS = {
 	{ key = 'shop', kind = 'shop', panel = 'shop', label = 'Shop', color = Theme.sky },
 	{ key = 'build', kind = 'build', panel = 'build', label = 'Build', color = Theme.gold },
 	{ key = 'pets', kind = 'pets', panel = 'pets', label = 'Pets', color = Theme.green },
+	{ key = 'market', kind = 'market', panel = 'market', label = 'Market', color = Theme.orange },
 	{ key = 'odds', kind = 'odds', panel = 'odds', label = 'Odds', color = Theme.pink },
 }
 
@@ -100,6 +104,8 @@ local function buildWallet(parent: Frame)
 			coinsLabel = label
 		elseif def.key == 'luck' then
 			luckLabel = label
+		elseif def.key == 'pets' then
+			petsLabel = label
 		else
 			gearsLabel = label
 		end
@@ -325,14 +331,14 @@ function Hud.layout()
 		entry.label.Position = UDim2.new(0.5, 0, 1, -4)
 	end
 	if verticalNav then
-		nav.Size = UDim2.fromOffset(72, 60 * 4 + 8 * 3)
+		nav.Size = UDim2.fromOffset(72, 60 * #NAV_ITEMS + 8 * (#NAV_ITEMS - 1))
 		nav.Position = UDim2.fromOffset(10, math.floor(8 + walletH + 14))
 		for index, item in NAV_ITEMS do
 			local entry = navButtons[item.key]
 			entry.button.Position = UDim2.fromOffset(0, (index - 1) * 68)
 		end
 	else
-		nav.Size = UDim2.fromOffset(68 * 4 + 6 * 3, 58)
+		nav.Size = UDim2.fromOffset(68 * #NAV_ITEMS + 6 * (#NAV_ITEMS - 1), 58)
 		nav.Position = UDim2.fromOffset(8, math.floor(8 + walletH + 8))
 		for index, item in NAV_ITEMS do
 			local entry = navButtons[item.key]
@@ -490,6 +496,7 @@ function Hud.refresh()
 	coinsTarget = state.coins
 	luckLabel.Text = Format.luck(Client.luck())
 	gearsLabel.Text = Format.num(state.gears or 0)
+	petsLabel.Text = tostring(Formula.penUsed(state)) .. '/' .. tostring(Formula.penCapacity(state))
 
 	local event = Client.event
 	if event and event.active then

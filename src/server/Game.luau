@@ -254,25 +254,45 @@ function Game.resolveHatch(player: Player, entry: any, choice: string): any
 		return { status = 'sold', coins = value, count = 0 }
 	end
 
-	for _, existing in state.pets do
-		if existing.petId == petId and existing.mutation == mutation then
-			if existing.count <= 20 then
-				existing.count += 1
-				return { status = 'dup', count = existing.count }
-			end
-			state.coins += value
-			return { status = 'sold', coins = value, count = 0 }
-		end
-	end
-
-	if #state.pets >= Formula.penCapacity(state) then
+	if Formula.penUsed(state) >= Formula.penCapacity(state) then
 		state.coins += value
-		Game.toast(player, 'Pen full, sold for ' .. Format.num(value) .. ' coins', 'info')
+		Game.toast(player, 'Base is full, sold for ' .. Format.num(value) .. ' coins', 'info')
 		return { status = 'sold', coins = value, full = true, count = 0 }
 	end
 
-	table.insert(state.pets, { petId = petId, rarity = rarity, mutation = mutation, count = 1 })
+	for _, existing in state.pets do
+		if existing.petId == petId and existing.mutation == mutation then
+			existing.count += 1
+			return { status = 'dup', count = existing.count }
+		end
+	end
+
+	table.insert(state.pets, { petId = petId, rarity = rarity, mutation = mutation, count = 1, grow = 0 })
 	return { status = 'new', count = 1 }
+end
+
+function Game.grantPet(state: any, petId: string, rarity: string, mutation: string?, grow: number?): string
+	state.index[petId] = state.index[petId] or { count = 0, mutated = false }
+	local idx = state.index[petId]
+	idx.count += 1
+	if mutation then
+		idx.mutated = true
+	end
+	for _, entry in state.pets do
+		if entry.petId == petId and entry.mutation == mutation then
+			entry.count += 1
+			if grow and grow > (entry.grow or 0) then
+				entry.grow = grow
+			end
+			return 'dup'
+		end
+	end
+	if Formula.penUsed(state) < Formula.penCapacity(state) then
+		table.insert(state.pets, { petId = petId, rarity = rarity, mutation = mutation, count = 1, grow = grow or 0 })
+		return 'new'
+	end
+	state.coins += Formula.sellValue(rarity, mutation)
+	return 'sold'
 end
 
 function Game.addPet(player: Player, petId: string, rarity: string, mutation: string?): any

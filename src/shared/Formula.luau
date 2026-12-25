@@ -8,6 +8,7 @@ local Live = require(Config.Live)
 local Shop = require(Config.Shop)
 local Mutations = require(Config.Mutations)
 local Pets = require(Config.Pets)
+local Extras = require(Config.Extras)
 
 local Formula = {}
 
@@ -185,6 +186,41 @@ function Formula.filledPads(state: any): number
 	return filled
 end
 
+function Formula.petGrowBonus(state: any): number
+	local bonus = 0
+	for _, entry in state.pets do
+		bonus += Extras.grow.luckPerLevel * (entry.grow or 0)
+	end
+	return bonus
+end
+
+function Formula.companionActive(state: any): any?
+	local flags = state.flags
+	local companion = flags and flags.companion
+	if not companion or type(companion.petId) ~= 'string' or companion.petId == '' then
+		return nil
+	end
+	for _, entry in state.pets do
+		if entry.petId == companion.petId and (entry.mutation or '') == (companion.mutation or '') then
+			return entry
+		end
+	end
+	return nil
+end
+
+function Formula.companionBonus(state: any): number
+	local entry = Formula.companionActive(state)
+	if not entry then
+		return 0
+	end
+	local def = Rarities.defs[entry.rarity]
+	local bonus = Extras.companion.perRarity * (if def then def.index else 1)
+	if entry.mutation then
+		bonus += Extras.companion.mutation
+	end
+	return bonus
+end
+
 function Formula.luck(state: any, env: LuckEnv?): number
 	local luck = Formula.launcherLuck(state.launcher)
 	luck *= 1 + 0.01 * (state.gears or 0)
@@ -193,6 +229,11 @@ function Formula.luck(state: any, env: LuckEnv?): number
 		luck *= 1 + Parts.synergy
 	end
 	luck *= Formula.luckMultFromPasses(state)
+	luck *= 1 + Formula.petGrowBonus(state)
+	luck *= 1 + Formula.companionBonus(state)
+	if state.flags then
+		luck *= 1 + (tonumber(state.flags.indexLuck) or 0)
+	end
 	local e: LuckEnv = env or {}
 	luck *= e.eventLuck or 1
 	luck *= e.extraLuck or 1
@@ -280,6 +321,25 @@ function Formula.rollMutation(rng: () -> number): string?
 	return Mutations.order[#Mutations.order]
 end
 
+function Formula.rollMutationWithChance(chance: number, rng: () -> number): string?
+	if rng() >= chance then
+		return nil
+	end
+	local total = 0
+	for _, id in Mutations.order do
+		total += Mutations.defs[id].weight
+	end
+	local roll = rng() * total
+	local acc = 0
+	for _, id in Mutations.order do
+		acc += Mutations.defs[id].weight
+		if roll < acc then
+			return id
+		end
+	end
+	return Mutations.order[#Mutations.order]
+end
+
 function Formula.mutationMult(mutation: string?): number
 	if mutation and Mutations.defs[mutation] then
 		return Mutations.defs[mutation].mult
@@ -327,6 +387,44 @@ end
 function Formula.penCapacity(state: any): number
 	local penLvl = state.penLvl or 1
 	return Launchers.pen.base + Launchers.pen.perLevel * (penLvl - 1)
+end
+
+function Formula.penUsed(state: any): number
+	local total = 0
+	for _, entry in state.pets do
+		total += entry.count or 1
+	end
+	return total
+end
+
+function Formula.growOf(entry: any): number
+	return entry.grow or 0
+end
+
+function Formula.feedCost(rarity: string, grow: number): number?
+	local def = Rarities.defs[rarity]
+	if not def or grow >= Extras.grow.max then
+		return nil
+	end
+	return math.floor((60 + 50 * def.index) * (grow + 1) * 1.4 ^ grow)
+end
+
+function Formula.indexCount(state: any): number
+	local count = 0
+	for _ in state.index do
+		count += 1
+	end
+	return count
+end
+
+function Formula.fuseNextRarity(rarity: string): string?
+	local order = Rarities.order
+	for index, id in order do
+		if id == rarity then
+			return order[math.min(#order, index + 1)]
+		end
+	end
+	return nil
 end
 
 function Formula.overclockReady(state: any): boolean

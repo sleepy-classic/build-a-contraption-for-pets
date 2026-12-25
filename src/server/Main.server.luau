@@ -13,6 +13,9 @@ local Contraption = require(script.Parent.Contraption)
 local Shop = require(script.Parent.Shop)
 local Live = require(script.Parent.Live)
 local Social = require(script.Parent.Social)
+local PetOps = require(script.Parent.PetOps)
+local Trade = require(script.Parent.Trade)
+local Market = require(script.Parent.Market)
 
 math.randomseed(os.time())
 
@@ -24,6 +27,8 @@ Live.startLoop()
 Social.startLoop()
 Game.start()
 Launch.start()
+Trade.start()
+Market.start()
 
 local slotByUser: { [number]: number } = {}
 
@@ -47,6 +52,7 @@ local function onPlayerAdded(player: Player)
 	local slot = claimSlot(player.UserId)
 	World.createBase(slot, player.UserId)
 	Game.ensureQuests(state, player.UserId)
+	Market.collectMailbox(player)
 	World.updateBase(player.UserId, state)
 
 	player.CharacterAdded:Connect(function()
@@ -54,8 +60,10 @@ local function onPlayerAdded(player: Player)
 		if player.Character then
 			World.teleport(player, player.UserId)
 		end
+		PetOps.applyCompanionAttr(player, Data.get(player))
 	end)
 	if player.Character then
+		PetOps.applyCompanionAttr(player, state)
 		task.defer(function()
 			World.teleport(player, player.UserId)
 		end)
@@ -87,6 +95,18 @@ end, 'LaunchRequest'))
 remotes.HatchChoice.OnServerEvent:Connect(safe(function(player: Player, pendingId: any, index: any, choice: any)
 	Launch.handleChoice(player, pendingId, index, choice)
 end, 'HatchChoice'))
+
+remotes.PetAction.OnServerEvent:Connect(safe(function(player: Player, action: any, a: any, b: any)
+	PetOps.handle(player, action, a, b)
+end, 'PetAction'))
+
+remotes.TradeAction.OnServerEvent:Connect(safe(function(player: Player, action: any, a: any, b: any, c: any)
+	Trade.handle(player, action, a, b, c)
+end, 'TradeAction'))
+
+remotes.MarketAction.OnServerEvent:Connect(safe(function(player: Player, action: any, a: any, b: any)
+	Market.handle(player, action, a, b)
+end, 'MarketAction'))
 
 remotes.UpgradeRequest.OnServerEvent:Connect(safe(function(player: Player, stat: any)
 	Contraption.handleUpgrade(player, stat)
@@ -154,6 +174,7 @@ end
 
 Players.PlayerRemoving:Connect(function(player: Player)
 	Launch.resolvePending(player, 'place')
+	Trade.onPlayerLeave(player)
 	slotByUser[player.UserId] = nil
 	World.removeBase(player.UserId)
 	Data.release(player)

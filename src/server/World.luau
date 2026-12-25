@@ -11,6 +11,7 @@ local WorldCfg = require(Config:WaitForChild('World'))
 local Launchers = require(Config:WaitForChild('Launchers'))
 local Parts = require(Config:WaitForChild('Parts'))
 local Rarities = require(Config:WaitForChild('Rarities'))
+local Extras = require(Config:WaitForChild('Extras'))
 local Formula = require(Shared:WaitForChild('Formula'))
 local PetFactory = require(Shared:WaitForChild('PetFactory'))
 local PartFactory = require(Shared:WaitForChild('PartFactory'))
@@ -792,7 +793,7 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 	local penSigParts: { string } = {}
 	for i = 1, shown do
 		local entry = sorted[i]
-		penSigParts[i] = tostring(entry.petId) .. ':' .. tostring(entry.mutation)
+		penSigParts[i] = tostring(entry.petId) .. ':' .. tostring(entry.mutation) .. ':' .. tostring(entry.grow or 0)
 	end
 	local penSig = table.concat(penSigParts, ',')
 	if penPets and base:GetAttribute('PenSig') ~= penSig then
@@ -802,7 +803,8 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 		end
 		for i = 1, shown do
 			local entry = sorted[i]
-			local ok, model = pcall(PetFactory.build, entry.petId, entry.mutation)
+			local scale = 1 + Extras.grow.sizePerLevel * (entry.grow or 0)
+			local ok, model = pcall(PetFactory.build, entry.petId, entry.mutation, scale)
 			if ok and model then
 				local col = (i - 1) % 10
 				local row = math.floor((i - 1) / 10)
@@ -810,6 +812,9 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 				model:PivotTo(CFrame.new(pos) * CFrame.Angles(0, (i * 0.7) % (math.pi * 2), 0))
 				model:SetAttribute('BaseUserId', userId)
 				model:SetAttribute('Phase', i * 0.37)
+				model:SetAttribute('PenCenterX', origin.X + WorldCfg.penCenter.X)
+				model:SetAttribute('PenCenterZ', origin.Z + WorldCfg.penCenter.Z)
+				model:SetAttribute('PenRadius', WorldCfg.penSize / 2 - 2.8)
 				model.Parent = penPets
 				CollectionService:AddTag(model, 'PenPet')
 			end
@@ -820,7 +825,7 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 	local showCount = math.min(3, #sorted)
 	for i = 1, showCount do
 		local entry = sorted[i]
-		showSigParts[i] = tostring(entry.petId) .. ':' .. tostring(entry.mutation)
+		showSigParts[i] = tostring(entry.petId) .. ':' .. tostring(entry.mutation) .. ':' .. tostring(entry.grow or 0)
 	end
 	local showSig = table.concat(showSigParts, ',')
 	if base:GetAttribute('ShowSig') ~= showSig then
@@ -828,7 +833,8 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 		clearChildren(base, 'ShowPet_')
 		for i = 1, showCount do
 			local entry = sorted[i]
-			local ok, model = pcall(PetFactory.build, entry.petId, entry.mutation)
+			local scale = 1 + Extras.grow.sizePerLevel * (entry.grow or 0)
+			local ok, model = pcall(PetFactory.build, entry.petId, entry.mutation, scale)
 			if ok and model then
 				local offset = WorldCfg.pedestalPositions[i]
 				model.Name = 'ShowPet_' .. i

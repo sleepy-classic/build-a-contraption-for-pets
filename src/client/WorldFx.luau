@@ -3,6 +3,10 @@
 local CollectionService = game:GetService('CollectionService')
 local RunService = game:GetService('RunService')
 local Workspace = game:GetService('Workspace')
+local Players = game:GetService('Players')
+local ReplicatedStorage = game:GetService('ReplicatedStorage')
+
+local PetFactory = require(ReplicatedStorage:WaitForChild('Shared'):WaitForChild('PetFactory'))
 
 local WorldFx = {}
 
@@ -12,10 +16,27 @@ local idleParts: { [Instance]: any } = {}
 local bobParts: { [Instance]: any } = {}
 local spinParts: { [BasePart]: any } = {}
 local flickerLights: { [PointLight]: any } = {}
+local companions: { [Player]: any } = {}
 local ambient: Part? = nil
 
 local function addPenPet(model: Instance)
-	penPets[model] = { pivot = (model :: Model):GetPivot(), phase = model:GetAttribute('Phase') or math.random() * 6 }
+	local pivot = (model :: Model):GetPivot()
+	local cx = model:GetAttribute('PenCenterX')
+	local cz = model:GetAttribute('PenCenterZ')
+	local radius = model:GetAttribute('PenRadius')
+	penPets[model] = {
+		home = pivot,
+		center = if type(cx) == 'number' and type(cz) == 'number' then Vector3.new(cx, pivot.Position.Y, cz) else nil,
+		radius = if type(radius) == 'number' then radius else nil,
+		pos = pivot.Position,
+		from = pivot.Position,
+		target = pivot.Position,
+		moveStart = 0,
+		moveEnd = 0,
+		nextMove = os.clock() + math.random() * 3,
+		yaw = 0,
+		phase = model:GetAttribute('Phase') or math.random() * 6,
+	}
 end
 
 local function addShowPet(model: Instance)
@@ -166,7 +187,60 @@ local function ensureAmbient(): Part
 	return p
 end
 
-local function update()
+local function updateCompanions(dt: number, t: number)
+	for _, player in Players:GetPlayers() do
+		local entry = companions[player]
+		if not entry then
+			entry = { model = nil, key = '', pos = nil }
+			companions[player] = entry
+		end
+		local character = player.Character
+		local root = character and character:FindFirstChild('HumanoidRootPart')
+		local attr = if character then character:GetAttribute('Companion') else nil
+		if not character or not root or type(attr) ~= 'string' or attr == '' then
+			if entry.model then
+				entry.model:Destroy()
+				entry.model = nil
+				entry.key = ''
+			end
+		elseif entry.key ~= attr then
+			if entry.model then
+				entry.model:Destroy()
+				entry.model = nil
+			end
+			local petId, mutation = string.match(attr, '^(.-)|(.*)$')
+			local ok, model = pcall(PetFactory.build, if petId then petId else attr, if mutation and mutation ~= '' then mutation else nil)
+			if ok and model then
+				model.Name = 'CompanionPet'
+				model.Parent = Workspace
+				entry.model = model
+				entry.key = attr
+				entry.pos = root.Position
+			end
+		elseif entry.model and root:IsA('BasePart') then
+			local desired = (root.CFrame * CFrame.new(2.4, 0, 3.6)).Position
+			local flatDesired = Vector3.new(desired.X, root.Position.Y, desired.Z)
+			local current = if entry.pos then entry.pos else root.Position
+			local newPos = current:Lerp(flatDesired, math.min(1, dt * 5))
+			entry.pos = newPos
+			local dir = flatDesired - newPos
+			local moving = dir.Magnitude > 0.35
+			local hop = math.abs(math.sin(t * 6)) * (if moving then 0.5 else 0.16)
+			local yaw = if moving then math.atan2(-dir.X, -dir.Z) else (root.CFrame.LookVector.X * 0)
+			entry.model:PivotTo(CFrame.new(newPos.X, root.Position.Y - 2.9 + hop, newPos.Z) * CFrame.Angles(0, yaw, 0))
+		end
+	end
+	for player, entry in companions do
+		if not player.Parent then
+			if entry.model then
+				entry.model:Destroy()
+			end
+			companions[player] = nil
+		end
+	end
+end
+
+local function update(dt: number)
 	local t = os.clock()
 	local camera = Workspace.CurrentCamera
 	local camPos = if camera then camera.CFrame.Position else Vector3.new(0, 500, 0)
@@ -174,10 +248,37 @@ local function update()
 	for model, info in penPets do
 		if not model.Parent then
 			penPets[model] = nil
-		elseif (info.pivot.Position - camPos).Magnitude < 260 then
-			local hop = math.abs(math.sin(t * 2.2 + info.phase)) * 0.45
-			local sway = math.sin(t * 1.1 + info.phase) * 0.18
-			(model :: Model):PivotTo(info.pivot * CFrame.new(0, hop, 0) * CFrame.Angles(0, sway, 0))
+		elseif (info.home.Position - camPos).Magnitude < 260 then
+			if info.center and info.radius and info.radius > 1 then
+				if t > info.nextMove and t > info.moveEnd then
+					local angle = math.random() * math.pi * 2
+					local r = math.sqrt(math.random()) * info.radius
+					info.from = info.pos
+					info.target = info.center + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
+					info.moveStart = t
+					info.moveEnd = t + 1.1 + math.random() * 1.5
+					info.nextMove = info.moveEnd + 1.0 + math.random() * 3.5
+				end
+				if t < info.moveEnd then
+					local a = math.clamp((t - info.moveStart) / math.max(0.1, info.moveEnd - info.moveStart), 0, 1)
+					local pos = info.from:Lerp(info.target, a)
+					local d = info.target - info.from
+					if d.Magnitude > 0.05 then
+						info.yaw = math.atan2(-d.X, -d.Z)
+					end
+					info.pos = pos
+					local hop = math.abs(math.sin(a * math.pi * 3)) * 0.4
+					(model :: Model):PivotTo(CFrame.new(pos + Vector3.new(0, 0.05 + hop, 0)) * CFrame.Angles(0, info.yaw, 0))
+				else
+					local hop = math.abs(math.sin(t * 2.2 + info.phase)) * 0.3
+					local sway = math.sin(t * 1.1 + info.phase) * 0.16
+					(model :: Model):PivotTo(CFrame.new(info.pos + Vector3.new(0, 0.04 + hop, 0)) * CFrame.Angles(0, info.yaw + sway, 0))
+				end
+			else
+				local hop = math.abs(math.sin(t * 2.2 + info.phase)) * 0.45
+				local sway = math.sin(t * 1.1 + info.phase) * 0.18
+				(model :: Model):PivotTo(info.home * CFrame.new(0, hop, 0) * CFrame.Angles(0, sway, 0))
+			end
 		end
 	end
 
@@ -325,6 +426,8 @@ local function update()
 			end
 		end
 	end
+
+	updateCompanions(dt, t)
 
 	if camera then
 		local dust = ensureAmbient()

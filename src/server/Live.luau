@@ -103,11 +103,11 @@ function Live.applySky(skyName: string?)
 			addSkyPart(Vector3.new(26, 26, 26), Color3.fromRGB(180, 255, 220), CFrame.new(-1200 + i * 250, 500 + (i % 3) * 40, -600 + (i % 4) * 300), Enum.Material.Neon, 0.5)
 		end
 	else
-		Lighting.ClockTime = 15.4
-		Lighting.Brightness = 2.2
+		Lighting.ClockTime = 17.3
+		Lighting.Brightness = 2.5
 		if cc and cc:IsA('ColorCorrectionEffect') then
-			cc.TintColor = Color3.fromRGB(255, 255, 255)
-			cc.Saturation = 0.1
+			cc.TintColor = Color3.fromRGB(255, 244, 236)
+			cc.Saturation = 0.18
 		end
 	end
 end

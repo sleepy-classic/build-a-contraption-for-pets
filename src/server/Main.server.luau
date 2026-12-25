@@ -163,6 +163,9 @@ game:BindToClose(function()
 	if RunService:IsStudio() then
 		return
 	end
+	for _, player in Players:GetPlayers() do
+		Launch.resolvePending(player, 'place')
+	end
 	Data.saveAll()
 	task.wait(1)
 end)

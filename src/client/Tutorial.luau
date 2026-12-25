@@ -89,7 +89,7 @@ function Tutorial.build()
 		Size = UDim2.fromOffset(320, 52),
 		Position = UDim2.new(0.5, 0, 1, -166),
 		AnchorPoint = Vector2.new(0.5, 1),
-		BackgroundColor3 = Theme.ink,
+		BackgroundColor3 = Theme.bg,
 		BackgroundTransparency = 0.12,
 		BorderSizePixel = 0,
 		Visible = false,

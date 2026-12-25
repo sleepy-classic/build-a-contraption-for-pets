@@ -58,7 +58,7 @@ local NAV_ITEMS = {
 	{ key = 'shop', kind = 'shop', panel = 'shop', label = 'Shop', color = Theme.sky },
 	{ key = 'build', kind = 'build', panel = 'build', label = 'Build', color = Theme.gold },
 	{ key = 'pets', kind = 'pets', panel = 'pets', label = 'Pets', color = Theme.green },
-	{ key = 'odds', kind = 'odds', panel = 'odds', label = 'Odds', color = Theme.danger },
+	{ key = 'odds', kind = 'odds', panel = 'odds', label = 'Odds', color = Theme.pink },
 }
 
 local function glassCard(name: string, parent: Instance, color: Color3?, transparency: number?): Frame
@@ -208,6 +208,7 @@ local function buildLaunch(parent: Frame)
 		position = UDim2.fromScale(0.5, 0.5),
 		anchor = Vector2.new(0.5, 0.5),
 		color = Theme.sky,
+		textColor = Theme.onAccent,
 		textSize = 22,
 		font = Theme.fontDisplay,
 		corner = 999,
@@ -221,11 +222,12 @@ local function buildLaunch(parent: Frame)
 			end
 		end,
 	})
+	Ui.gradient(launchButton, Color3.fromRGB(120, 240, 255), Color3.fromRGB(110, 130, 255), 90)
 	anchorTargets.launch = launchButton
 end
 
 local function buildEvent(parent: Frame)
-	eventFrame = glassCard('EventBanner', parent, Theme.ink, 0.22)
+	eventFrame = glassCard('EventBanner', parent, Theme.glass, 0.18)
 	eventFrame.Size = UDim2.fromOffset(280, 30)
 	eventFrame.Visible = false
 	Ui.corner(eventFrame, 15)
@@ -247,7 +249,7 @@ local function buildOverlay(playerGui: Instance)
 		Size = UDim2.fromOffset(360, 44),
 		Position = UDim2.new(0.5, 0, 0, 8),
 		AnchorPoint = Vector2.new(0.5, 0),
-		BackgroundColor3 = Theme.ink,
+		BackgroundColor3 = Theme.glass,
 		BackgroundTransparency = 0.08,
 		BorderSizePixel = 0,
 		Visible = false,
@@ -410,7 +412,7 @@ function Hud.toast(text: string, kind: string?)
 	local card = Ui.new('CanvasGroup', {
 		Name = 'Toast',
 		Size = UDim2.fromOffset(toastHolder.AbsoluteSize.X, 34),
-		BackgroundColor3 = Theme.ink,
+		BackgroundColor3 = Theme.glass,
 		BackgroundTransparency = 0.06,
 		BorderSizePixel = 0,
 		GroupTransparency = 1,

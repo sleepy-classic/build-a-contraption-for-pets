@@ -55,6 +55,13 @@ local PANEL_META: { [string]: { title: string, kind: string, color: Color3 } } =
 	visit = { title = 'Sky Board', kind = 'trophy', color = Theme.sky },
 }
 
+local function contrastText(color: Color3): Color3
+	if color.R * 0.3 + color.G * 0.6 + color.B * 0.1 > 0.6 then
+		return Theme.onAccent
+	end
+	return Theme.white
+end
+
 local show: (string) -> ()
 
 local function bodyWidth(): number
@@ -85,7 +92,7 @@ local function card(height: number): Frame
 	local row = Ui.new('Frame', {
 		Name = 'Row',
 		Size = UDim2.new(1, 0, 0, height),
-		BackgroundColor3 = Theme.white,
+		BackgroundColor3 = Theme.paperAlt,
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 	})
@@ -115,8 +122,8 @@ local function tabs(names: { string }, active: string, onSelect: (string) -> ())
 			text = name,
 			size = UDim2.new(1 / #names, -4, 1, 0),
 			position = UDim2.new((i - 1) / #names, 2, 0, 0),
-			color = if isActive then Theme.ink else Theme.paperAlt,
-			textColor = if isActive then Theme.white else Theme.softInk,
+			color = if isActive then Theme.sky else Theme.paperAlt,
+			textColor = if isActive then Theme.onAccent else Theme.softInk,
 			corner = 10,
 			stroke = false,
 			textSize = 14,
@@ -183,7 +190,7 @@ local function productRow(product: any)
 		position = UDim2.new(1, -12, 0.5, 0),
 		anchor = Vector2.new(1, 0.5),
 		color = Theme.gold,
-		textColor = Theme.ink,
+		textColor = Theme.onAccent,
 		textSize = Theme.text.small,
 		onClick = function()
 			buyProduct(product)
@@ -218,7 +225,7 @@ local function codeRow()
 		position = UDim2.new(1, -8, 0.5, 0),
 		anchor = Vector2.new(1, 0.5),
 		color = Theme.gold,
-		textColor = Theme.ink,
+		textColor = Theme.onAccent,
 		textSize = Theme.text.small,
 		onClick = function()
 			local text = box.Text
@@ -274,7 +281,7 @@ local function buildPartsTab()
 			size = UDim2.fromOffset(padW, 40),
 			position = UDim2.fromOffset(10 + (pad - 1) * (padW + padGap), 9),
 			color = Theme.paperAlt,
-			textColor = Theme.ink,
+			textColor = Theme.softInk,
 			corner = 12,
 			stroke = true,
 			strokeColor = Theme.line,
@@ -307,14 +314,15 @@ local function buildPartsTab()
 			local part = byPad[pad]
 			if pad == buildSelectedPad then
 				Ui.setButtonColor(btn, Theme.gold)
-				btn.TextColor3 = Theme.ink
+				btn.TextColor3 = Theme.onAccent
 			elseif part then
 				local def = Parts.byId[part.id]
-				Ui.setButtonColor(btn, if def then def.color else Theme.green)
-				btn.TextColor3 = Theme.white
+				local color = if def then def.color else Theme.green
+				Ui.setButtonColor(btn, color)
+				btn.TextColor3 = contrastText(color)
 			else
 				Ui.setButtonColor(btn, Theme.paperAlt)
-				btn.TextColor3 = Theme.inkSoft
+				btn.TextColor3 = Theme.softInk
 			end
 		end
 	end)
@@ -390,11 +398,11 @@ local function buildPartsTab()
 		end
 		if buildMoveFrom == buildSelectedPad then
 			Ui.setButtonColor(moveButton, Theme.gold)
-			moveButton.TextColor3 = Theme.ink
+			moveButton.TextColor3 = Theme.onAccent
 			moveButton.Text = 'Cancel'
 		else
 			Ui.setButtonColor(moveButton, Theme.sky)
-			moveButton.TextColor3 = Theme.white
+			moveButton.TextColor3 = Theme.onAccent
 			moveButton.Text = 'Move'
 		end
 	end)
@@ -404,14 +412,14 @@ local function buildPartsTab()
 		local row = card(68)
 		Ui.label(row, { text = def.name, position = UDim2.fromOffset(14, 9), size = UDim2.new(1, -128, 0, 20), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
 		Ui.label(row, { text = def.desc, position = UDim2.fromOffset(14, 29), size = UDim2.new(1, -130, 0, 16), textSize = Theme.text.tiny, color = Theme.softInk })
-		Ui.label(row, { text = '+' .. tostring(math.floor(def.luck * 1000) / 10) .. '% luck per level', position = UDim2.fromOffset(14, 46), size = UDim2.new(1, -130, 0, 14), textSize = 10, font = Theme.fontBold, color = if def.color then def.color:Lerp(Theme.ink, 0.25) else Theme.green })
+		Ui.label(row, { text = '+' .. tostring(math.floor(def.luck * 1000) / 10) .. '% luck per level', position = UDim2.fromOffset(14, 46), size = UDim2.new(1, -130, 0, 14), textSize = 10, font = Theme.fontBold, color = if def.color then def.color:Lerp(Theme.white, 0.2) else Theme.green })
 		local button = Ui.button(row, {
 			text = Format.num(def.cost),
 			size = UDim2.fromOffset(98, 36),
 			position = UDim2.new(1, -12, 0.5, 0),
 			anchor = Vector2.new(1, 0.5),
 			color = def.color,
-			textColor = Theme.white,
+			textColor = contrastText(def.color),
 			textSize = Theme.text.small,
 			onClick = function()
 				Remotes.PartRequest:FireServer({ action = 'place', partId = def.id, padId = buildSelectedPad })
@@ -448,7 +456,7 @@ local function buildLauncherTab()
 		size = UDim2.fromOffset(200, 36),
 		position = UDim2.fromOffset(12, 56),
 		color = Theme.gold,
-		textColor = Theme.ink,
+		textColor = Theme.onAccent,
 		textSize = Theme.text.small,
 		onClick = function()
 			Remotes.UpgradeRequest:FireServer('tier')
@@ -484,6 +492,7 @@ local function buildLauncherTab()
 			position = UDim2.new(1, -12, 0.5, 0),
 			anchor = Vector2.new(1, 0.5),
 			color = statColors[stat],
+			textColor = contrastText(statColors[stat]),
 			textSize = Theme.text.small,
 			onClick = function()
 				Remotes.UpgradeRequest:FireServer(stat)
@@ -516,6 +525,7 @@ local function buildLauncherTab()
 		position = UDim2.new(1, -12, 0.5, 0),
 		anchor = Vector2.new(1, 0.5),
 		color = Theme.orange,
+		textColor = Theme.onAccent,
 		textSize = Theme.text.small,
 		onClick = function()
 			Remotes.UpgradeRequest:FireServer('pen')
@@ -606,7 +616,7 @@ local function petCard(pet: any, cellW: number): Frame
 		if caught then
 			frame.BackgroundColor3 = rarityDef.color
 			caption.Text = pet.name
-			caption.TextColor3 = Theme.white
+			caption.TextColor3 = contrastText(rarityDef.color)
 			count.Text = if (caught.count or 0) > 1 then 'x' .. tostring(caught.count) else ''
 			mutDot.Visible = caught.mutated == true
 		else
@@ -744,7 +754,7 @@ local function buildRewards()
 			position = UDim2.new(1, -12, 0.5, 0),
 			anchor = Vector2.new(1, 0.5),
 			color = Theme.gold,
-			textColor = Theme.ink,
+			textColor = Theme.onAccent,
 			textSize = Theme.text.small,
 			onClick = function()
 				local item = Client.state and Client.state.flags.quests and Client.state.flags.quests.items[i]
@@ -783,6 +793,7 @@ local function buildRewards()
 		position = UDim2.new(1, -12, 0.5, 0),
 		anchor = Vector2.new(1, 0.5),
 		color = Theme.sky,
+		textColor = Theme.onAccent,
 		textSize = Theme.text.small,
 		onClick = function()
 			Remotes.ClaimRequest:FireServer('lucky')
@@ -863,7 +874,7 @@ local function buildSettings()
 		onRefresh(function()
 			local state = Client.state
 			local on = state ~= nil and state.settings[def.key] == true
-			Ui.setButtonColor(toggle, if on then Theme.green else Theme.muted)
+			Ui.setButtonColor(toggle, if on then Theme.green else Theme.paperAlt)
 			knob.Position = if on then UDim2.fromOffset(30, 4) else UDim2.fromOffset(4, 4)
 		end)
 		addRow(row)
@@ -918,7 +929,7 @@ local function buildVisit()
 				position = UDim2.new(1, -96, 0.5, 0),
 				anchor = Vector2.new(1, 0.5),
 				color = Theme.gold,
-				textColor = Theme.ink,
+				textColor = Theme.onAccent,
 				textSize = Theme.text.small,
 				onClick = function()
 					Remotes.LikeRequest:FireServer(player.UserId)
@@ -930,6 +941,7 @@ local function buildVisit()
 				position = UDim2.new(1, -12, 0.5, 0),
 				anchor = Vector2.new(1, 0.5),
 				color = Theme.sky,
+				textColor = Theme.onAccent,
 				textSize = Theme.text.small,
 				onClick = function()
 					Remotes.VisitRequest:FireServer(player.UserId)
@@ -995,7 +1007,7 @@ show = function(name: string)
 	titleLabel.Text = meta.title
 	badgeIcon:ClearAllChildren()
 	Ui.icon(badgeIcon, meta.kind, 20, meta.color)
-	badge.BackgroundColor3 = meta.color:Lerp(Theme.white, 0.84)
+	badge.BackgroundColor3 = meta.color:Lerp(Theme.paperAlt, 0.72)
 	applyLayout()
 	clearBody()
 	local builder = builders[name]
@@ -1089,6 +1101,7 @@ function Panels.build()
 	})
 	Ui.corner(sheet, Theme.radius.panel)
 	Ui.stroke(sheet, Theme.line, 0.15, 2)
+	Ui.gradient(sheet, Theme.paper, Color3.fromRGB(26, 32, 66), 115)
 
 	local header = Ui.new('Frame', { Name = 'Header', Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1, Parent = sheet })
 	badge = Ui.new('Frame', { Name = 'Badge', Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(14, 13), BackgroundColor3 = Theme.paperAlt, BorderSizePixel = 0, Parent = header })

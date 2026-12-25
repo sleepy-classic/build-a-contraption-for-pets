@@ -236,43 +236,43 @@ function World.setup()
 		effects.Parent = Workspace
 	end
 
-	Lighting.ClockTime = 15.4
-	Lighting.Brightness = 2.2
-	Lighting.Ambient = Color3.fromRGB(86, 96, 120)
-	Lighting.OutdoorAmbient = Color3.fromRGB(150, 165, 190)
+	Lighting.ClockTime = 17.3
+	Lighting.Brightness = 2.5
+	Lighting.Ambient = Color3.fromRGB(92, 88, 116)
+	Lighting.OutdoorAmbient = Color3.fromRGB(164, 148, 170)
 	Lighting.GlobalShadows = true
-	Lighting.EnvironmentDiffuseScale = 0.55
-	Lighting.EnvironmentSpecularScale = 0.85
-	Lighting.ExposureCompensation = 0.1
+	Lighting.EnvironmentDiffuseScale = 0.5
+	Lighting.EnvironmentSpecularScale = 1
+	Lighting.ExposureCompensation = 0.18
 	Lighting.GeographicLatitude = 24
 
 	local atmosphere: any = Lighting:FindFirstChildOfClass('Atmosphere')
 	if not atmosphere then
 		atmosphere = Instance.new('Atmosphere')
 	end
-	atmosphere.Density = 0.22
-	atmosphere.Offset = 0.35
-	atmosphere.Color = Color3.fromRGB(214, 232, 255)
-	atmosphere.Decay = Color3.fromRGB(190, 214, 245)
-	atmosphere.Glare = 0.35
-	atmosphere.Haze = 0.6
+	atmosphere.Density = 0.24
+	atmosphere.Offset = 0.3
+	atmosphere.Color = Color3.fromRGB(255, 216, 190)
+	atmosphere.Decay = Color3.fromRGB(255, 152, 122)
+	atmosphere.Glare = 0.55
+	atmosphere.Haze = 0.5
 	atmosphere.Parent = Lighting
 
 	local bloom: any = Lighting:FindFirstChildOfClass('BloomEffect')
 	if not bloom then
 		bloom = Instance.new('BloomEffect')
 	end
-	bloom.Intensity = 0.32
-	bloom.Size = 20
-	bloom.Threshold = 1.15
+	bloom.Intensity = 0.42
+	bloom.Size = 22
+	bloom.Threshold = 1.05
 	bloom.Parent = Lighting
 
 	local rays: any = Lighting:FindFirstChildOfClass('SunRaysEffect')
 	if not rays then
 		rays = Instance.new('SunRaysEffect')
 	end
-	rays.Intensity = 0.05
-	rays.Spread = 0.6
+	rays.Intensity = 0.12
+	rays.Spread = 0.7
 	rays.Parent = Lighting
 
 	local cc: any = Lighting:FindFirstChild('SkyTint')
@@ -281,10 +281,10 @@ function World.setup()
 		cc.Name = 'SkyTint'
 		cc.Parent = Lighting
 	end
-	cc.Brightness = 0.02
-	cc.Contrast = 0.06
-	cc.Saturation = 0.1
-	cc.TintColor = Color3.fromRGB(255, 255, 255)
+	cc.Brightness = 0.03
+	cc.Contrast = 0.09
+	cc.Saturation = 0.18
+	cc.TintColor = Color3.fromRGB(255, 244, 236)
 end
 
 function World.getBase(userId: number): Folder?
@@ -625,6 +625,19 @@ function World.createBase(slot: number, userId: number): Folder
 		cloud:SetAttribute('BobAmp', 2.5)
 		cloud:SetAttribute('BobSpeed', 0.3)
 		CollectionService:AddTag(cloud, 'BobPart')
+	end
+
+	for i, cp in { Vector3.new(-32, 0, -58), Vector3.new(52, 0, -32), Vector3.new(64, 0, 6), Vector3.new(-58, 0, -18), Vector3.new(2, 0, 60) } do
+		local basePos = origin + cp
+		local crystalColors = { Color3.fromRGB(64, 224, 255), Color3.fromRGB(150, 112, 255), Color3.fromRGB(255, 92, 200) }
+		for j = 1, 3 do
+			local color = crystalColors[(i + j) % 3 + 1]
+			local height = 3.2 + j * 1.1
+			local offset = Vector3.new((j - 2) * 1.3, height / 2, (j % 2) * 1.1)
+			local crystal = newPart('Crystal', Enum.PartType.Block, Vector3.new(1.1, height, 1.1), color, Enum.Material.Neon, CFrame.new(basePos + offset) * CFrame.Angles(math.rad((j - 2) * 12), math.rad(i * 40 + j * 25), math.rad((j - 2) * -16)), base)
+			crystal.Transparency = 0.15
+		end
+		skinPart(sphere('CrystalRock', 3.4, Color3.fromRGB(88, 96, 120), Enum.Material.Slate, basePos + Vector3.new(0, 0.5, 0), base), 'cliff')
 	end
 
 	base.Parent = bases

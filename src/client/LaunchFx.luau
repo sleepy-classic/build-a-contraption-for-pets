@@ -58,8 +58,8 @@ local function getRevealGui(): ScreenGui
 			Size = UDim2.fromOffset(360, 146),
 			Position = UDim2.new(0.5, 0, 0.3, 0),
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			BackgroundColor3 = Theme.ink,
-			BackgroundTransparency = 0.08,
+			BackgroundColor3 = Theme.bg,
+			BackgroundTransparency = 0.06,
 			BorderSizePixel = 0,
 			Visible = false,
 			GroupTransparency = 1,
@@ -68,6 +68,7 @@ local function getRevealGui(): ScreenGui
 		})
 		Ui.corner(card, 22)
 		revealStroke = Ui.stroke(card, Theme.gold, 0.3, 2.5)
+		Ui.gradient(card, Theme.bg, Color3.fromRGB(28, 36, 74), 115)
 		revealScale = Instance.new('UIScale')
 		revealScale.Parent = card
 		revealRarity = Ui.label(card, { text = '', size = UDim2.new(1, -24, 0, 18), position = UDim2.fromOffset(12, 8), textSize = 15, font = Theme.fontDisplay, color = Theme.gold, alignX = Enum.TextXAlignment.Center })
@@ -95,7 +96,7 @@ local function getRevealGui(): ScreenGui
 			position = UDim2.new(1, 5, 0, 0),
 			anchor = Vector2.new(1, 0),
 			color = Theme.gold,
-			textColor = Theme.ink,
+			textColor = Theme.onAccent,
 			textSize = 15,
 			font = Theme.fontDisplay,
 			corner = 13,
@@ -685,6 +686,10 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 	burstFlash(popPos, rarityDef.glow, if rarityIndex >= 5 then 14 else 9, 0.4)
 	spawnSparks(popPos, rarityDef.glow, if rarityIndex >= 5 then 46 else 24, lowFx)
 	spawnShards(popPos, rarityDef.glow, 10, lowFx)
+	ringPuff(popPos + Vector3.new(0, -1.5, 0), rarityDef.glow, lowFx)
+	task.delay(0.08, function()
+		ringPuff(popPos + Vector3.new(0, -1.2, 0), rarityDef.glow, lowFx)
+	end)
 	if rarityIndex >= 5 then
 		spawnConfetti(popPos, { rarityDef.glow, Color3.fromRGB(255, 197, 61), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 110, 170) }, 28, lowFx)
 	end
@@ -747,7 +752,10 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 	local holdStart = os.clock()
 	while os.clock() - holdStart < hold do
 		local t = os.clock() - holdStart
-		poseRig(rig, basePivot * CFrame.new(0, math.abs(math.sin(t * 3.2)) * 0.22, 0) * CFrame.Angles(0, math.sin(t * 2.4) * 0.12, 0), 1)
+		local rare = rarityIndex >= 5
+		local spin = if rare then (t / hold) * math.pi * 2 else 0
+		local hop = math.abs(math.sin(t * 3.2)) * 0.22 + (if rare then math.abs(math.sin(t * 4.2)) * 0.55 else 0)
+		poseRig(rig, basePivot * CFrame.new(0, hop, 0) * CFrame.Angles(0, math.sin(t * 2.4) * 0.12 + spin, 0), 1)
 		task.wait()
 	end
 
@@ -803,6 +811,14 @@ local function popCapsuleAndReveal(origin: Vector3, base: Instance, payload: any
 		task.wait()
 	end
 	Client.playSound('capsuleRattle', 0.5)
+	local orbiters: { Part } = {}
+	if not lowFx then
+		for i = 1, 2 do
+			local orbiter = newPart(Enum.PartType.Ball, Vector3.new(0.5, 0.5, 0.5), rarityDef.glow, Enum.Material.Neon, CFrame.new(hoverPos))
+			orbiter.Parent = Workspace
+			table.insert(orbiters, orbiter)
+		end
+	end
 	local windup = 0.5 + 0.1 * rarityDef.index
 	local windStart = os.clock()
 	local rattledHalf = false
@@ -811,6 +827,17 @@ local function popCapsuleAndReveal(origin: Vector3, base: Instance, payload: any
 		local amp = (0.05 + 0.4 * t) * (if rarityDef.index >= 5 then 1.35 else 1)
 		local wobble = Vector3.new(math.sin(t * 44) * amp, math.abs(math.sin(t * 19)) * amp * 0.35, math.cos(t * 37) * amp * 0.6)
 		poseCapsule(outer, core, CFrame.new(hoverPos), 1 + 0.1 * math.sin(t * 24), wobble, t * 12)
+		for idx, orbiter in orbiters do
+			local angle = t * (8 + idx * 3) + idx * math.pi
+			local radius = 3.4 - 1.4 * t
+			local pos = hoverPos + Vector3.new(math.cos(angle) * radius, math.sin(angle * 1.7 + idx) * 0.8, math.sin(angle) * radius)
+			orbiter.CFrame = CFrame.new(pos)
+			orbiter.Size = Vector3.new(0.5, 0.5, 0.5) * (0.8 + 0.5 * t)
+		end
+		if cam then
+			local ca = -0.6 + t * 1.3
+			aimCamera(cam, CFrame.lookAt(hoverPos + Vector3.new(math.cos(ca) * 17, 5 + 3 * t, math.sin(ca) * 17), hoverPos), 54 + 4 * t)
+		end
 		if not rattledHalf and t > 0.55 then
 			rattledHalf = true
 			Client.playSound('capsuleRattle', 0.55, 1.2)
@@ -819,6 +846,9 @@ local function popCapsuleAndReveal(origin: Vector3, base: Instance, payload: any
 			break
 		end
 		task.wait()
+	end
+	for _, orbiter in orbiters do
+		orbiter:Destroy()
 	end
 	capsule:Destroy()
 	revealPet(origin, base, payload, bonus, cam, lowFx, shakeOn)

@@ -775,7 +775,7 @@ local function buildDecorTab()
 	for slot = 1, ExtrasAny.decor.slots do
 		local row = card(64)
 		local label = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -180, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink })
-		local cycleButton = Ui.button(row, {
+		Ui.button(row, {
 			text = 'Place',
 			size = UDim2.fromOffset(84, 34),
 			position = UDim2.new(1, -102, 0.5, 0),
@@ -1106,7 +1106,7 @@ local function buildPenTab()
 			title.TextColor3 = rarityColor(live.rarity)
 			local traitDef = if live.trait then ExtrasAny.traits.defs[live.trait] else nil
 			local hatDef = if live.hat then ExtrasAny.hats.defs[live.hat] else nil
-			local bits = {
+			local bits: { string } = {
 				'Grow ' .. tostring(grow) .. '/' .. tostring(Extras.grow.max),
 				'+' .. string.format('%.1f', grow * Extras.grow.luckPerLevel * 100) .. '% luck',
 				'Hat: ' .. (if hatDef then hatDef.name else 'none'),

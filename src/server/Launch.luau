@@ -151,7 +151,7 @@ function Launch.start()
 	end)
 end
 
-function Launch.grantPetOffer(player: Player, state: any, rolled: any)
+function Launch.grantPetOffer(player: Player, _state: any, rolled: any)
 	local session = Data.session(player)
 	if not session then
 		return

@@ -1,0 +1,5 @@
+std = "roblox"
+exclude = ["build/**"]
+
+[rules]
+roblox_manual_fromscale_or_fromoffset = "allow"

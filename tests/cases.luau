@@ -1,0 +1,171 @@
+local Formula = __M['Formula']
+local Format = __M['Format']
+local Pets = __CONFIG.Pets
+local Rarities = __CONFIG.Rarities
+local Launchers = __CONFIG.Launchers
+local Parts = __CONFIG.Parts
+local Mutations = __CONFIG.Mutations
+local Shop = __CONFIG.Shop
+local Live = __CONFIG.Live
+
+local failures = 0
+local function check(name, cond, detail)
+	if cond then
+		print('PASS ' .. name)
+	else
+		failures += 1
+		print('FAIL ' .. name .. (detail and (' :: ' .. tostring(detail)) or ''))
+	end
+end
+
+check('100 pets', #Pets.all == 100, #Pets.all)
+local ids = {}
+local dupId = false
+for _, pet in Pets.all do
+	if ids[pet.id] then dupId = true end
+	ids[pet.id] = true
+end
+check('pet ids unique', not dupId)
+local tierRarity = {}
+for _, pet in Pets.all do
+	tierRarity[pet.tier] = tierRarity[pet.tier] or {}
+	tierRarity[pet.tier][pet.rarity] = true
+end
+local allTiersCovered = true
+for tier = 1, 5 do
+	for _, rarity in Rarities.order do
+		if not (tierRarity[tier] and tierRarity[tier][rarity]) then allTiersCovered = false end
+	end
+end
+check('every tier has every rarity', allTiersCovered)
+
+local weightSum = 0
+for _, rarity in Rarities.order do weightSum += Rarities.defs[rarity].weight end
+check('weights sum to 1000', math.abs(weightSum - 1000) < 0.001, weightSum)
+
+local seed = 12345
+local function rng(): number
+	seed = (seed * 16807) % 2147483647
+	return (seed - 1) / 2147483646
+end
+
+local odds1 = Formula.odds(1, false)
+local sum1 = 0
+for _, rarity in Rarities.order do sum1 += odds1[rarity] end
+check('odds sum to 1', math.abs(sum1 - 1) < 1e-6, sum1)
+
+local function simulate(luck, n, forced)
+	local counts = {}
+	for _ = 1, n do
+		local r = Formula.rollRarity(luck, forced or false, rng)
+		counts[r] = (counts[r] or 0) + 1
+	end
+	return counts
+end
+
+local c1 = simulate(1, 20000)
+local c10 = simulate(10, 20000)
+local function epicPlus(counts)
+	local total = 0
+	for rarity, n in counts do
+		if Rarities.defs[rarity].index >= 4 then total += n end
+	end
+	return total
+end
+local e1 = epicPlus(c1)
+local e10 = epicPlus(c10)
+check('luck 10 gives more Epic+ than luck 1', e10 > e1 * 2, tostring(e1) .. ' vs ' .. tostring(e10))
+
+local forcedCounts = simulate(5, 500, true)
+local forcedOk = true
+for rarity in forcedCounts do
+	if Rarities.defs[rarity].index < 4 then forcedOk = false end
+end
+check('forced pity only rolls Epic+', forcedOk)
+
+local forcedOdds = Formula.odds(1, true)
+check('forced odds hide Common', forcedOdds.Common == 0)
+
+check('upgrade luck cost lvl1', Formula.upgradeCost('luck', 1) == 120, Formula.upgradeCost('luck', 1))
+check('upgrade luck cost lvl2', Formula.upgradeCost('luck', 2) == math.floor(120 * 2.05), Formula.upgradeCost('luck', 2))
+check('upgrade max level nil', Formula.upgradeCost('luck', 30) == nil)
+check('speed cooldown lvl1', math.abs(Formula.cooldown({ speedLvl = 1 }) - 6) < 1e-6)
+check('speed cooldown lvl2', math.abs(Formula.cooldown({ speedLvl = 2 }) - 6 * 0.93) < 1e-6)
+check('speed cooldown at max level', math.abs(Formula.cooldown({ speedLvl = 30 }) - math.max(0.6, 6 * 0.93 ^ 29)) < 1e-6, Formula.cooldown({ speedLvl = 30 }))
+check('part cost lvl1', Formula.partCost('fan', 1) == 180, Formula.partCost('fan', 1))
+check('part cost lvl2', Formula.partCost('fan', 2) == math.floor(180 * 1.9), Formula.partCost('fan', 2))
+check('part max level nil', Formula.partCost('fan', 11) == nil)
+
+local state = {
+	launcher = { tier = 1, luckLvl = 1, speedLvl = 1, valueLvl = 1 },
+	gears = 0,
+	parts = { { id = 'domino', pad = 1, level = 1 }, { id = 'trampoline', pad = 2, level = 1 } },
+	pets = {},
+	passes = {},
+	penLvl = 1,
+	boosts = {},
+	flags = {},
+	stats = {},
+}
+local luckBase = Formula.luck(state, {})
+check('starter luck from parts', math.abs(luckBase - 1.05) < 1e-6, luckBase)
+state.parts = {}
+for pad = 1, 8 do
+	state.parts[pad] = { id = 'domino', pad = pad, level = 1 }
+end
+local luckFull = Formula.luck(state, {})
+check('full pads synergy +25%', math.abs(luckFull - 1.16 * 1.25) < 1e-6, luckFull)
+
+state.passes = { luckx2 = true, starter = true }
+check('pass luck multiplies', math.abs(Formula.luck(state, {}) - luckFull * 2 * 1.25) < 1e-6)
+state.passes = {}
+state.gears = 100
+check('gears add +1% luck each', math.abs(Formula.luck(state, {}) - luckFull * 2) < 1e-6)
+state.gears = 0
+check('luck capped at 1000', Formula.luck({ launcher = { tier = 5, luckLvl = 30, speedLvl = 1, valueLvl = 1 }, gears = 100000, parts = {}, passes = {}, pets = {} }, {}) == 1000)
+
+state.pets = { { petId = '1_01', rarity = 'Common', mutation = nil, count = 1 } }
+check('common pet cps = 1', math.abs(Formula.cps(state, {}) - 1) < 1e-6, Formula.cps(state, {}))
+state.pets = { { petId = '1_01', rarity = 'Common', mutation = 'Golden', count = 3 } }
+check('dup and mutation cps', math.abs(Formula.cps(state, {}) - (1 + 0.1 * 2) * 2) < 1e-6, Formula.cps(state, {}))
+
+local gears = Formula.gearsForPets({ { rarity = 'Common', count = 2 }, { rarity = 'Epic', mutation = 'Lava', count = 1 } }, 2)
+check('overclock gears', gears == math.floor((1 * 2 + 5 * 2) * 2), gears)
+
+check('pen capacity lvl1', Formula.penCapacity({ penLvl = 1 }) == 40)
+check('pen capacity lvl10', Formula.penCapacity({ penLvl = 10 }) == 130)
+
+local mutationCount = 0
+for _ = 1, 20000 do
+	if Formula.rollMutation(rng) ~= nil then mutationCount += 1 end
+end
+local rate = mutationCount / 20000
+check('mutation rate near 4%', rate > 0.03 and rate < 0.05, rate)
+
+check('passes never sell random pets', (function()
+	for _, pass in Shop.passes do
+		if pass.pet or pass.capsule or pass.box then return false end
+	end
+	return true
+end)())
+
+check('number formatting', Format.num(1234567) == '1.23M', Format.num(1234567))
+check('percent formatting', Format.percent(0.06) == '6.0%', Format.percent(0.06))
+
+local rolled = Formula.pickPet('Secret', { [1] = true }, rng)
+check('secret roll respects unlocked tiers', rolled.tier == 1, rolled.tier)
+
+check('all part ids resolve', (function()
+	for _, id in Parts.order do
+		if not Formula.partCost(id, 1) then return false end
+	end
+	return #Parts.order == 10
+end)())
+
+check('quests table has 8 quests', #Live.quests == 8, #Live.quests)
+check('daily has 7 days', #Live.daily == 7)
+
+if failures > 0 then
+	error('TESTS FAILED: ' .. tostring(failures))
+end
+print('ALL TESTS PASSED')

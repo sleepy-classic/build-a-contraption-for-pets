@@ -1,0 +1,162 @@
+--!strict
+
+local Players = game:GetService('Players')
+local MarketplaceService = game:GetService('MarketplaceService')
+local RunService = game:GetService('RunService')
+
+local Data = require(script.Parent.Data)
+local Game = require(script.Parent.Game)
+local World = require(script.Parent.World)
+local Remotes = require(script.Parent.Remotes)
+local Launch = require(script.Parent.Launch)
+local Contraption = require(script.Parent.Contraption)
+local Shop = require(script.Parent.Shop)
+local Live = require(script.Parent.Live)
+local Social = require(script.Parent.Social)
+
+math.randomseed(os.time())
+
+local remotes = Remotes.init()
+Game.remotes = remotes
+
+World.setup()
+Live.startLoop()
+Social.startLoop()
+Game.start()
+
+local slotByUser: { [number]: number } = {}
+
+local function claimSlot(userId: number): number
+	local used: { [number]: boolean } = {}
+	for _, slot in slotByUser do
+		used[slot] = true
+	end
+	for i = 1, 30 do
+		if not used[i] then
+			slotByUser[userId] = i
+			return i
+		end
+	end
+	slotByUser[userId] = 1
+	return 1
+end
+
+local function onPlayerAdded(player: Player)
+	local state = Data.load(player)
+	local slot = claimSlot(player.UserId)
+	World.createBase(slot, player.UserId)
+	Game.ensureQuests(state, player.UserId)
+	World.updateBase(player.UserId, state)
+
+	player.CharacterAdded:Connect(function()
+		task.wait(0.15)
+		if player.Character then
+			World.teleport(player, player.UserId)
+		end
+	end)
+	if player.Character then
+		task.defer(function()
+			World.teleport(player, player.UserId)
+		end)
+	end
+
+	task.spawn(function()
+		Shop.refreshPasses(player)
+		Game.refreshSocial(player)
+		Game.sync(player)
+	end)
+end
+
+local function safe(fn: (...any) -> (), label: string): (...any) -> ()
+	return function(...)
+		local args = table.pack(...)
+		local ok, err = pcall(function()
+			fn(table.unpack(args, 1, args.n))
+		end)
+		if not ok then
+			warn('[Server] ' .. label .. ' failed: ' .. tostring(err))
+		end
+	end
+end
+
+remotes.LaunchRequest.OnServerEvent:Connect(safe(function(player: Player)
+	Launch.handle(player)
+end, 'LaunchRequest'))
+
+remotes.UpgradeRequest.OnServerEvent:Connect(safe(function(player: Player, stat: any)
+	Contraption.handleUpgrade(player, stat)
+end, 'UpgradeRequest'))
+
+remotes.PartRequest.OnServerEvent:Connect(safe(function(player: Player, payload: any)
+	Contraption.handlePart(player, payload)
+end, 'PartRequest'))
+
+remotes.OverclockRequest.OnServerEvent:Connect(safe(function(player: Player)
+	Contraption.handleOverclock(player)
+end, 'OverclockRequest'))
+
+remotes.ClaimRequest.OnServerEvent:Connect(safe(function(player: Player, claimId: any)
+	if type(claimId) ~= 'string' then
+		return
+	end
+	if string.sub(claimId, 1, 5) == 'code:' then
+		Shop.redeemCode(player, string.sub(claimId, 6))
+		return
+	end
+	Live.handleClaim(player, claimId)
+end, 'ClaimRequest'))
+
+remotes.SettingsRequest.OnServerEvent:Connect(safe(function(player: Player, key: any, value: any)
+	if type(key) ~= 'string' or type(value) ~= 'boolean' then
+		return
+	end
+	local state = Data.get(player)
+	if not state or not state.settings then
+		return
+	end
+	if state.settings[key] == nil then
+		return
+	end
+	state.settings[key] = value
+	Game.sync(player)
+end, 'SettingsRequest'))
+
+remotes.VisitRequest.OnServerEvent:Connect(safe(function(player: Player, targetUserId: any)
+	Social.handleVisit(player, targetUserId)
+end, 'VisitRequest'))
+
+remotes.LikeRequest.OnServerEvent:Connect(safe(function(player: Player, targetUserId: any)
+	Social.handleLike(player, targetUserId)
+end, 'LikeRequest'))
+
+MarketplaceService.ProcessReceipt = function(receipt)
+	return Shop.processReceipt(receipt)
+end
+
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, _passId: number, purchased: boolean)
+	if purchased then
+		task.spawn(function()
+			Shop.refreshPasses(player)
+			Game.toast(player, 'Pass activated!', 'good')
+		end)
+	end
+end)
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, player)
+end
+
+Players.PlayerRemoving:Connect(function(player: Player)
+	slotByUser[player.UserId] = nil
+	World.removeBase(player.UserId)
+	Data.release(player)
+end)
+
+game:BindToClose(function()
+	if RunService:IsStudio() then
+		return
+	end
+	Data.saveAll()
+	task.wait(1)
+end)

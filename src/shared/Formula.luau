@@ -1,0 +1,348 @@
+--!strict
+
+local Config = script.Parent.Config
+local Rarities = require(Config.Rarities)
+local Parts = require(Config.Parts)
+local Launchers = require(Config.Launchers)
+local Live = require(Config.Live)
+local Shop = require(Config.Shop)
+local Mutations = require(Config.Mutations)
+local Pets = require(Config.Pets)
+
+local Formula = {}
+
+export type LuckEnv = { eventLuck: number?, extraLuck: number?, eventCoins: number?, extraCoins: number? }
+
+function Formula.luckMultFromPasses(state: any): number
+	local m = 1
+	local passes = state.passes or {}
+	for _, pass in Shop.passes do
+		if passes[pass.id] and pass.luckMult then
+			m *= pass.luckMult
+		end
+	end
+	return m
+end
+
+function Formula.coinMultFromPasses(state: any): number
+	local m = 1
+	local passes = state.passes or {}
+	for _, pass in Shop.passes do
+		if passes[pass.id] and pass.coinMult then
+			m *= pass.coinMult
+		end
+	end
+	return m
+end
+
+function Formula.gearMultFromPasses(state: any): number
+	local m = 1
+	local passes = state.passes or {}
+	for _, pass in Shop.passes do
+		if passes[pass.id] and pass.gearMult then
+			m *= pass.gearMult
+		end
+	end
+	return m
+end
+
+function Formula.luckyCap(state: any): number
+	local cap = Live.luckyBall.baseCap
+	local passes = state.passes or {}
+	for _, pass in Shop.passes do
+		if passes[pass.id] and pass.luckyCap and pass.luckyCap > cap then
+			cap = pass.luckyCap
+		end
+	end
+	return cap
+end
+
+function Formula.luckyRate(state: any): number
+	local rate = 1
+	local passes = state.passes or {}
+	for _, pass in Shop.passes do
+		if passes[pass.id] and pass.luckyRate and pass.luckyRate > rate then
+			rate = pass.luckyRate
+		end
+	end
+	return rate
+end
+
+function Formula.hasAutoLaunch(state: any): boolean
+	local passes = state.passes or {}
+	for _, pass in Shop.passes do
+		if passes[pass.id] and pass.auto then
+			return true
+		end
+	end
+	return false
+end
+
+function Formula.skin(state: any): string
+	local passes = state.passes or {}
+	local best = 'Day'
+	local bestIndex = 1
+	for index, skinName in Shop.skinOrder do
+		for _, pass in Shop.passes do
+			if passes[pass.id] and pass.skin == skinName and index > bestIndex then
+				bestIndex = index
+				best = skinName
+			end
+		end
+	end
+	if state.flags and state.flags.skin and table.find(Shop.skinOrder, state.flags.skin) then
+		local picked = table.find(Shop.skinOrder, state.flags.skin) :: number
+		if picked > bestIndex then
+			best = state.flags.skin
+		end
+	end
+	return best
+end
+
+function Formula.launcherLevel(launcher: any): number
+	return math.floor((launcher.luckLvl + launcher.speedLvl + launcher.valueLvl) / 3)
+end
+
+function Formula.launcherLuck(launcher: any): number
+	local tier = Launchers.tiers[launcher.tier] or Launchers.tiers[1]
+	return tier.baseLuck * (1 + Launchers.upgrade.luck.perLevel * (launcher.luckLvl - 1))
+end
+
+function Formula.cooldown(launcher: any): number
+	local up = Launchers.upgrade.speed
+	return math.max(up.floor, Launchers.baseCooldown * up.factor ^ (launcher.speedLvl - 1))
+end
+
+function Formula.valueMult(launcher: any): number
+	local tier = Launchers.tiers[launcher.tier] or Launchers.tiers[1]
+	return tier.income * (1 + Launchers.upgrade.value.perLevel * (launcher.valueLvl - 1))
+end
+
+function Formula.upgradeCost(stat: string, currentLevel: number): number?
+	if stat == 'pen' then
+		if currentLevel >= Launchers.pen.maxLevel then
+			return nil
+		end
+		return math.floor(Launchers.pen.cost * Launchers.pen.costScale ^ (currentLevel - 1))
+	end
+	local up = Launchers.upgrade[stat]
+	if not up or currentLevel >= Launchers.maxLevel then
+		return nil
+	end
+	return math.floor(up.base * Launchers.costScale ^ (currentLevel - 1))
+end
+
+function Formula.tierCost(tierId: number): number?
+	local tier = Launchers.tiers[tierId]
+	if not tier then
+		return nil
+	end
+	return tier.cost
+end
+
+function Formula.partCost(partId: string, level: number): number?
+	local def = Parts.byId[partId]
+	if not def or level > Parts.maxLevel then
+		return nil
+	end
+	return math.floor(def.cost * Parts.costScale ^ (level - 1))
+end
+
+function Formula.partInvested(partId: string, level: number): number
+	local def = Parts.byId[partId]
+	if not def then
+		return 0
+	end
+	local total = 0
+	for i = 1, level do
+		total += def.cost * Parts.costScale ^ (i - 1)
+	end
+	return total
+end
+
+function Formula.partSellValue(partId: string, level: number): number
+	return math.floor(Formula.partInvested(partId, level) * Parts.sellRate)
+end
+
+function Formula.partLuckSum(state: any): number
+	local sum = 0
+	for _, part in state.parts do
+		local def = Parts.byId[part.id]
+		if def then
+			sum += def.luck * part.level
+		end
+	end
+	return sum
+end
+
+function Formula.filledPads(state: any): number
+	local filled = 0
+	for _, part in state.parts do
+		if part.pad >= 1 and part.pad <= Parts.padCount then
+			filled += 1
+		end
+	end
+	return filled
+end
+
+function Formula.luck(state: any, env: LuckEnv?): number
+	local luck = Formula.launcherLuck(state.launcher)
+	luck *= 1 + 0.01 * (state.gears or 0)
+	luck *= 1 + Formula.partLuckSum(state)
+	if Formula.filledPads(state) >= Parts.padCount then
+		luck *= 1 + Parts.synergy
+	end
+	luck *= Formula.luckMultFromPasses(state)
+	local e: LuckEnv = env or {}
+	luck *= e.eventLuck or 1
+	luck *= e.extraLuck or 1
+	return math.min(1000, luck)
+end
+
+function Formula.rarityWeights(luck: number, forced: boolean?): { [string]: number }
+	local weights: { [string]: number } = {}
+	for _, rarity in Rarities.order do
+		local def = Rarities.defs[rarity]
+		if forced and def.index < 4 then
+			weights[rarity] = 0
+		else
+			weights[rarity] = if rarity == 'Common' then def.weight else def.weight * luck
+		end
+	end
+	return weights
+end
+
+function Formula.odds(luck: number, forced: boolean?): { [string]: number }
+	local weights = Formula.rarityWeights(luck, forced)
+	local total = 0
+	for _, rarity in Rarities.order do
+		total += weights[rarity]
+	end
+	local odds: { [string]: number } = {}
+	for _, rarity in Rarities.order do
+		odds[rarity] = if total > 0 then weights[rarity] / total else 0
+	end
+	return odds
+end
+
+function Formula.rollRarity(luck: number, forced: boolean, rng: () -> number): string
+	local weights = Formula.rarityWeights(luck, forced)
+	local total = 0
+	for _, rarity in Rarities.order do
+		total += weights[rarity]
+	end
+	local roll = rng() * total
+	local acc = 0
+	for _, rarity in Rarities.order do
+		acc += weights[rarity]
+		if roll < acc then
+			return rarity
+		end
+	end
+	return Rarities.order[#Rarities.order]
+end
+
+function Formula.pickPet(rarity: string, unlockedTiers: { [number]: boolean }, rng: () -> number): any
+	local pool = Pets.byRarity[rarity]
+	local candidates = {}
+	for _, pet in pool do
+		if unlockedTiers[pet.tier] then
+			table.insert(candidates, pet)
+		end
+	end
+	if #candidates == 0 then
+		for _, pet in pool do
+			if pet.tier == 1 then
+				table.insert(candidates, pet)
+			end
+		end
+	end
+	local index = math.clamp(math.floor(rng() * #candidates) + 1, 1, #candidates)
+	return candidates[index]
+end
+
+function Formula.rollMutation(rng: () -> number): string?
+	if rng() >= Mutations.chance then
+		return nil
+	end
+	local total = 0
+	for _, id in Mutations.order do
+		total += Mutations.defs[id].weight
+	end
+	local roll = rng() * total
+	local acc = 0
+	for _, id in Mutations.order do
+		acc += Mutations.defs[id].weight
+		if roll < acc then
+			return id
+		end
+	end
+	return Mutations.order[#Mutations.order]
+end
+
+function Formula.mutationMult(mutation: string?): number
+	if mutation and Mutations.defs[mutation] then
+		return Mutations.defs[mutation].mult
+	end
+	return 1
+end
+
+function Formula.cps(state: any, env: LuckEnv?): number
+	local total = 0
+	local value = Formula.valueMult(state.launcher)
+	for _, entry in state.pets do
+		local def = Rarities.defs[entry.rarity]
+		if def then
+			local dup = 1 + 0.1 * math.min(math.max(entry.count - 1, 0), 20)
+			total += def.cps * value * dup * Formula.mutationMult(entry.mutation)
+		end
+	end
+	total *= Formula.coinMultFromPasses(state)
+	local e: LuckEnv = env or {}
+	total *= e.eventCoins or 1
+	total *= e.extraCoins or 1
+	return total
+end
+
+function Formula.sellValue(rarity: string, mutation: string?): number
+	local def = Rarities.defs[rarity]
+	if not def then
+		return 0
+	end
+	return math.floor(def.sell * Formula.mutationMult(mutation))
+end
+
+function Formula.gearsForPets(pets: { any }, gearMult: number): number
+	local gears = 0
+	for _, entry in pets do
+		local def = Rarities.defs[entry.rarity]
+		if def then
+			local mult = if entry.mutation then 2 else 1
+			gears += def.gears * mult * entry.count
+		end
+	end
+	return math.floor(gears * gearMult)
+end
+
+function Formula.penCapacity(state: any): number
+	local penLvl = state.penLvl or 1
+	return Launchers.pen.base + Launchers.pen.perLevel * (penLvl - 1)
+end
+
+function Formula.overclockReady(state: any): boolean
+	return Formula.launcherLevel(state.launcher) >= 10
+end
+
+function Formula.overclockGears(state: any): number
+	return Formula.gearsForPets(state.pets, Formula.gearMultFromPasses(state))
+end
+
+function Formula.overclockNewLuck(state: any, env: LuckEnv?): number
+	local copy = table.clone(state)
+	copy.gears = (state.gears or 0) + Formula.overclockGears(state)
+	copy.launcher = { tier = state.launcher.tier, luckLvl = 1, speedLvl = 1, valueLvl = 1 }
+	copy.pets = {}
+	return Formula.luck(copy, env)
+end
+
+return Formula

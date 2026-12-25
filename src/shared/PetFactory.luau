@@ -4,6 +4,7 @@ local Config = script.Parent.Config
 local Pets = require(Config.Pets)
 local Rarities = require(Config.Rarities)
 local Mutations = require(Config.Mutations)
+local PixelArt = require(script.Parent.PixelArt)
 
 local PetFactory = {}
 
@@ -14,8 +15,6 @@ local tierPalettes = {
 	{ Color3.fromRGB(120, 230, 160), Color3.fromRGB(200, 240, 255), Color3.fromRGB(230, 200, 255) },
 	{ Color3.fromRGB(120, 150, 255), Color3.fromRGB(255, 200, 240), Color3.fromRGB(255, 240, 180) },
 }
-
-local GRID_WIDTH = 11
 
 local templates: { { string } } = {
 	{
@@ -83,57 +82,49 @@ local templates: { { string } } = {
 		'.ABWWWWWBA.',
 		'..BB...BB..',
 	},
+	{
+		'..BB...BB..',
+		'.BBE...EBB.',
+		'.BBBBBBBBB.',
+		'.BBBBBBBBB.',
+		'..BDDDDDB..',
+		'..BWWWWWB..',
+		'.BBWWWWWBB.',
+		'.BBWWWWWBB.',
+		'.BBWWWWWBB.',
+		'.BBWWWWWBB.',
+		'.BB.....BB.',
+	},
+	{
+		'...BBBBB...',
+		'..BBBBBBB..',
+		'.BBBBBBBBB.',
+		'.BBEBBBEBB.',
+		'.BBBBBBBBB.',
+		'.BBBDDDBBB.',
+		'.BWWWWWWWB.',
+		'.BWWWWWWWB.',
+		'.BBWWWWWBB.',
+		'.BBWWWWWBB.',
+		'.BBBBBBBBB.',
+	},
 }
 
-type Rect = { row: number, col: number, w: number, h: number, role: string }
-
-local function buildRects(template: { string }): { Rect }
-	local rows = #template
-	local visited: { [number]: { [number]: boolean } } = {}
-	for r = 1, rows do
-		visited[r] = {}
-		for c = 1, GRID_WIDTH do
-			visited[r][c] = false
-		end
-	end
-	local rects: { Rect } = {}
-	for r = 1, rows do
-		local line = template[r]
-		for c = 1, GRID_WIDTH do
-			local ch = string.sub(line, c, c)
-			if ch ~= '.' and not visited[r][c] then
-				local w = 0
-				while c + w <= GRID_WIDTH and not visited[r][c + w] and string.sub(line, c + w, c + w) == ch do
-					w += 1
-				end
-				local h = 1
-				while r + h <= rows do
-					local nextLine = template[r + h]
-					local fits = true
-					for cc = c, c + w - 1 do
-						if visited[r + h][cc] or string.sub(nextLine, cc, cc) ~= ch then
-							fits = false
-							break
-						end
-					end
-					if not fits then
-						break
-					end
-					h += 1
-				end
-				for rr = r, r + h - 1 do
-					for cc = c, c + w - 1 do
-						visited[rr][cc] = true
-					end
-				end
-				table.insert(rects, { row = r, col = c, w = w, h = h, role = ch })
-			end
-		end
-	end
-	return rects
+local function makeGlowHost(name: string, position: Vector3, parent: Instance): Part
+	local p = Instance.new('Part')
+	p.Name = name
+	p.Size = Vector3.new(0.2, 0.2, 0.2)
+	p.Transparency = 1
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CFrame = CFrame.new(position)
+	p.Parent = parent
+	return p
 end
 
-local function makeBlock(name: string, color: Color3, material: Enum.Material, size: Vector3, cf: CFrame, parent: Instance, shadow: boolean?, transparency: number?): Part
+local function extraBlock(name: string, color: Color3, material: Enum.Material, size: Vector3, cf: CFrame, parent: Instance, transparency: number?): Part
 	local p = Instance.new('Part')
 	p.Name = name
 	p.Shape = Enum.PartType.Block
@@ -145,7 +136,7 @@ local function makeBlock(name: string, color: Color3, material: Enum.Material, s
 	p.CanCollide = false
 	p.CanQuery = false
 	p.CanTouch = false
-	p.CastShadow = shadow == true
+	p.CastShadow = false
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	if transparency then
@@ -159,9 +150,12 @@ function PetFactory.build(petId: string, mutation: string?): Model
 	local def = Pets.byId[petId]
 	assert(def, 'unknown pet ' .. tostring(petId))
 	local rarity = Rarities.defs[def.rarity]
-	local size = 0.78 + 0.1 * (rarity.index - 1)
-	local cell = 0.34 * size
-	local depth = cell * 2.6
+	local scale = 0.74 + 0.07 * (rarity.index - 1)
+	local cell = 0.3 * scale
+	local depth = cell * 2.4
+	local rows = 11
+	local gh = rows + 2
+	local height = gh * cell
 
 	local hash = 0
 	for i = 1, #def.id do
@@ -176,55 +170,41 @@ function PetFactory.build(petId: string, mutation: string?): Model
 		bodyColor = bodyColor:Lerp(mutationDef.color, 0.42)
 		accentColor = accentColor:Lerp(mutationDef.color, 0.5)
 	end
-	bodyColor = bodyColor:Lerp(rarity.color, 0.1)
+	bodyColor = bodyColor:Lerp(rarity.color, 0.12)
 
-	local roleColors: { [string]: { color: Color3, material: Enum.Material } } = {
-		B = { color = bodyColor, material = Enum.Material.SmoothPlastic },
-		W = { color = bodyColor:Lerp(Color3.fromRGB(255, 255, 255), 0.55), material = Enum.Material.SmoothPlastic },
-		A = { color = accentColor, material = Enum.Material.SmoothPlastic },
-		E = { color = Color3.fromRGB(20, 24, 36), material = Enum.Material.SmoothPlastic },
-		D = { color = Color3.fromRGB(46, 34, 50), material = Enum.Material.SmoothPlastic },
-		P = { color = Color3.fromRGB(255, 150, 176), material = Enum.Material.SmoothPlastic },
-		G = { color = Color3.fromRGB(255, 190, 70), material = Enum.Material.SmoothPlastic },
-	}
+	local bellyColor = bodyColor:Lerp(Color3.fromRGB(255, 255, 255), 0.58)
+	local outlineColor = bodyColor:Lerp(Color3.fromRGB(18, 14, 28), 0.66)
 
 	local template = templates[(hash % #templates) + 1]
-	local rects = buildRects(template)
-	local rows = #template
-	local height = rows * cell
+	local model = PixelArt.build({
+		name = 'Pet_' .. def.id,
+		template = template,
+		cell = cell,
+		depth = depth,
+		colors = {
+			B = { color = bodyColor, material = Enum.Material.SmoothPlastic, shadow = true },
+			W = { color = bellyColor, material = Enum.Material.SmoothPlastic },
+			A = { color = accentColor, material = Enum.Material.SmoothPlastic },
+			E = { color = Color3.fromRGB(18, 22, 34), material = Enum.Material.SmoothPlastic },
+			D = { color = Color3.fromRGB(46, 34, 50), material = Enum.Material.SmoothPlastic },
+			P = { color = Color3.fromRGB(255, 150, 176), material = Enum.Material.SmoothPlastic },
+			G = { color = Color3.fromRGB(255, 190, 70), material = Enum.Material.SmoothPlastic },
+		},
+		outline = { color = outlineColor, material = Enum.Material.SmoothPlastic },
+	})
 
-	local model = Instance.new('Model')
-	model.Name = 'Pet_' .. def.id
-
-	for _, rect in rects do
-		local role = roleColors[rect.role] or roleColors.B
-		local blockSize = Vector3.new(rect.w * cell, rect.h * cell, depth)
-		local cx = ((rect.col - 1) + rect.w / 2 - (GRID_WIDTH + 1) / 2) * cell
-		local cy = (rows - (rect.row - 1) - rect.h / 2) * cell
-		local name = 'Pixel'
-		if rect.role == 'E' then
-			name = 'Eye'
-		elseif rect.role == 'W' then
-			name = 'Belly'
-		end
-		makeBlock(name, role.color, role.material, blockSize, CFrame.new(cx, cy, 0), model, rect.role == 'B')
-	end
-
-	local root = makeBlock('Root', Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, Vector3.new(0.2, 0.2, 0.2), CFrame.new(0, 0, 0), model, false, 1)
-	model.PrimaryPart = root
-	makeBlock('Head', Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, Vector3.new(0.2, 0.2, 0.2), CFrame.new(0, (rows - 4.5) * cell, 0), model, false, 1)
-	local head = model:FindFirstChild('Head') :: Part
+	local head = makeGlowHost('Head', Vector3.new(0, (gh - 4.4) * cell, 0), model)
 
 	if rarity.index >= 5 then
 		for _, side in { -1, 1 } do
-			makeBlock('Wing', rarity.color, Enum.Material.Neon, Vector3.new(cell * 2.2, cell * 2.6, depth * 0.5), CFrame.new(side * (GRID_WIDTH / 2 * cell + cell * 0.9), (rows - 7.5) * cell, depth * 0.3) * CFrame.Angles(0, math.rad(side * 22), math.rad(side * 24)), model, false, 0.25)
+			extraBlock('Wing', rarity.color, Enum.Material.Neon, Vector3.new(cell * 2.4, cell * 2.6, depth * 0.5), CFrame.new(side * (gh / 2 * cell + cell * 0.8), (gh - 7.6) * cell, depth * 0.3) * CFrame.Angles(0, math.rad(side * 22), math.rad(side * 26)), model, 0.2)
 		end
 	end
 	if rarity.index >= 7 then
 		local gold = Color3.fromRGB(255, 197, 61)
-		makeBlock('Crown', gold, Enum.Material.Neon, Vector3.new(cell * 5, cell * 0.9, depth * 0.8), CFrame.new(0, height + cell * 0.5, 0), model, false, 0)
+		extraBlock('Crown', gold, Enum.Material.Neon, Vector3.new(cell * 5, cell * 0.9, depth * 0.8), CFrame.new(0, height + cell * 0.45, 0), model)
 		for _, side in { -1, 1 } do
-			makeBlock('Crown', gold, Enum.Material.Neon, Vector3.new(cell * 0.9, cell * 0.9, depth * 0.8), CFrame.new(side * cell * 1.7, height + cell * 1.3, 0), model, false, 0)
+			extraBlock('Crown', gold, Enum.Material.Neon, Vector3.new(cell * 0.9, cell * 0.9, depth * 0.8), CFrame.new(side * cell * 1.7, height + cell * 1.25, 0), model)
 		end
 	end
 
@@ -232,8 +212,8 @@ function PetFactory.build(petId: string, mutation: string?): Model
 		local glow = Instance.new('PointLight')
 		glow.Name = 'Glow'
 		glow.Color = rarity.color
-		glow.Brightness = 1.1 + 0.35 * (rarity.index - 3)
-		glow.Range = 6 + size * 3
+		glow.Brightness = 1.2 + 0.35 * (rarity.index - 3)
+		glow.Range = 7 + scale * 4
 		glow.Parent = head
 	end
 
@@ -241,7 +221,7 @@ function PetFactory.build(petId: string, mutation: string?): Model
 		local emitter = Instance.new('ParticleEmitter')
 		emitter.Name = 'Sparkle'
 		emitter.Texture = 'rbxasset://textures/particles/sparkles_main.dds'
-		emitter.Rate = if rarity.index == 7 then 24 else 12
+		emitter.Rate = if rarity.index == 7 then 26 else 13
 		emitter.Lifetime = NumberRange.new(0.5, 1.1)
 		emitter.Speed = NumberRange.new(0.8, 2.2)
 		emitter.SpreadAngle = Vector2.new(180, 180)
@@ -255,7 +235,7 @@ function PetFactory.build(petId: string, mutation: string?): Model
 		aura.Name = 'MutationAura'
 		aura.Color = mutationDef.color
 		aura.Brightness = 2.2
-		aura.Range = 8 + size * 2
+		aura.Range = 8 + scale * 2
 		aura.Parent = head
 		local emitter = Instance.new('ParticleEmitter')
 		emitter.Name = 'MutationBurst'

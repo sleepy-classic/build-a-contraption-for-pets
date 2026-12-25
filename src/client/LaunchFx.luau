@@ -47,7 +47,7 @@ local function getRevealGui(): ScreenGui
 		revealGui = g
 		local card = Ui.new('CanvasGroup', {
 			Name = 'RevealCard',
-			Size = UDim2.fromOffset(360, 100),
+			Size = UDim2.fromOffset(360, 104),
 			Position = UDim2.new(0.5, 0, 0.3, 0),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			BackgroundColor3 = Theme.ink,
@@ -59,12 +59,12 @@ local function getRevealGui(): ScreenGui
 			Parent = g,
 		})
 		Ui.corner(card, 22)
-		revealStroke = Ui.stroke(card, Theme.gold, 0.3, 2)
+		revealStroke = Ui.stroke(card, Theme.gold, 0.3, 2.5)
 		revealScale = Instance.new('UIScale')
 		revealScale.Parent = card
-		revealRarity = Ui.label(card, { text = '', size = UDim2.new(1, -24, 0, 18), position = UDim2.fromOffset(12, 10), textSize = 12, font = Theme.fontBlack, color = Theme.gold, alignX = Enum.TextXAlignment.Center })
-		revealName = Ui.label(card, { text = '', size = UDim2.new(1, -24, 0, 38), position = UDim2.fromOffset(12, 26), textSize = 28, font = Theme.fontBlack, color = Theme.white, alignX = Enum.TextXAlignment.Center })
-		revealStatus = Ui.label(card, { text = '', size = UDim2.new(1, -24, 0, 20), position = UDim2.fromOffset(12, 66), textSize = 13, font = Theme.fontBold, color = Theme.white, alignX = Enum.TextXAlignment.Center })
+		revealRarity = Ui.label(card, { text = '', size = UDim2.new(1, -24, 0, 18), position = UDim2.fromOffset(12, 8), textSize = 15, font = Theme.fontDisplay, color = Theme.gold, alignX = Enum.TextXAlignment.Center })
+		revealName = Ui.label(card, { text = '', size = UDim2.new(1, -24, 0, 42), position = UDim2.fromOffset(12, 24), textSize = 32, font = Theme.fontDisplay, color = Theme.white, alignX = Enum.TextXAlignment.Center })
+		revealStatus = Ui.label(card, { text = '', size = UDim2.new(1, -24, 0, 20), position = UDim2.fromOffset(12, 70), textSize = 13, font = Theme.fontBold, color = Theme.white, alignX = Enum.TextXAlignment.Center })
 		revealCard = card
 	end
 	return revealGui :: ScreenGui
@@ -108,7 +108,7 @@ local function showReveal(payload: any, bonus: boolean)
 	end
 	revealStatus.Text = statusText
 	revealStatus.TextColor3 = statusColor
-	revealCard.Size = UDim2.fromOffset(math.clamp(g.AbsoluteSize.X - 32, 240, 400), 100)
+	revealCard.Size = UDim2.fromOffset(math.clamp(g.AbsoluteSize.X - 32, 240, 420), 104)
 	revealCard.Visible = true
 	local reduced = Client.reducedMotion()
 	if reduced then
@@ -277,6 +277,31 @@ local function makeOrb(pos: Vector3, color: Color3, lowFx: boolean): Part
 	light.Range = 12
 	light.Parent = orb
 	if not lowFx then
+		local top = Instance.new('Attachment')
+		top.Name = 'TrailTop'
+		top.Position = Vector3.new(0, 0.32, 0)
+		top.Parent = orb
+		local bottom = Instance.new('Attachment')
+		bottom.Name = 'TrailBottom'
+		bottom.Position = Vector3.new(0, -0.32, 0)
+		bottom.Parent = orb
+		local trail = Instance.new('Trail')
+		trail.Attachment0 = top
+		trail.Attachment1 = bottom
+		trail.Lifetime = 0.24
+		trail.MinLength = 0
+		trail.FaceCamera = true
+		trail.LightEmission = 1
+		trail.Color = ColorSequence.new(color, color:Lerp(Color3.fromRGB(255, 255, 255), 0.5))
+		trail.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.05),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		trail.WidthScale = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		trail.Parent = orb
 		local emitter = Instance.new('ParticleEmitter')
 		emitter.Texture = 'rbxasset://textures/particles/sparkles_main.dds'
 		emitter.Rate = 26
@@ -428,6 +453,42 @@ local function spawnSparks(pos: Vector3, color: Color3, count: number, lowFx: bo
 	end)
 end
 
+local function spawnConfetti(pos: Vector3, colors: { Color3 }, count: number, lowFx: boolean)
+	if lowFx then
+		return
+	end
+	for i = 1, count do
+		local color = colors[(i % #colors) + 1]
+		local piece = newPart(Enum.PartType.Block, Vector3.new(0.38, 0.38, 0.12), color, Enum.Material.SmoothPlastic, CFrame.new(pos))
+		piece.Parent = Workspace
+		local dir = Vector3.new((math.random() - 0.5) * 18, 7 + math.random() * 9, (math.random() - 0.5) * 18)
+		local spin = CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+		TweenService:Create(piece, TweenInfo.new(0.95 + math.random() * 0.35, Enum.EasingStyle.Linear), { CFrame = CFrame.new(pos + dir + Vector3.new(0, -11, 0)) * spin, Transparency = 1 }):Play()
+		task.delay(1.45, function()
+			piece:Destroy()
+		end)
+	end
+end
+
+local function screenFlash(color: Color3, strength: number)
+	if Client.reducedMotion() then
+		return
+	end
+	local g = getRevealGui()
+	local frame = Instance.new('Frame')
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BackgroundColor3 = color
+	frame.BackgroundTransparency = 1 - strength
+	frame.BorderSizePixel = 0
+	frame.Active = false
+	frame.ZIndex = 1
+	frame.Parent = g
+	TweenService:Create(frame, TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
+	task.delay(0.42, function()
+		frame:Destroy()
+	end)
+end
+
 local function playRaritySting(rarityIndex: number)
 	if rarityIndex == 3 then
 		Client.playSound('stingRare', 0.6)
@@ -478,8 +539,15 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 		end
 	end
 	burstFlash(popPos, rarityDef.glow, if rarityIndex >= 5 then 14 else 9, 0.4)
-	spawnSparks(popPos, rarityDef.glow, if rarityIndex >= 5 then 40 else 22, lowFx)
+	spawnSparks(popPos, rarityDef.glow, if rarityIndex >= 5 then 46 else 24, lowFx)
 	spawnShards(popPos, rarityDef.glow, 10, lowFx)
+	if rarityIndex >= 5 then
+		spawnConfetti(popPos, { rarityDef.glow, Color3.fromRGB(255, 197, 61), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 110, 170) }, 28, lowFx)
+	end
+	if rarityIndex >= 6 then
+		screenFlash(rarityDef.glow, if rarityIndex == 7 then 0.55 else 0.4)
+		task.wait(0.07)
+	end
 	Client.playSound('capsulePop', 0.8)
 	Client.playSound('petPop', 0.75)
 
@@ -638,18 +706,35 @@ local function playOwnSequence(base: Instance, payload: any)
 
 	local cam: any = nil
 	if not reduced then
-		cam = beginCamera(64)
+		cam = beginCamera(62)
 		if cam then
-			aimCamera(cam, wideShot(origin, 0), 64)
+			aimCamera(cam, CFrame.lookAt(origin + Vector3.new(-24, 15, 21), origin + Vector3.new(-38, 9.5, 0)), 62)
 		end
+	end
+	Client.playSound('launcherOpen', 0.55)
+	local dome = launcher and launcher:FindFirstChild('Dome')
+	local domeLight = dome and dome:FindFirstChild('Light')
+	if domeLight and domeLight:IsA('PointLight') then
+		TweenService:Create(domeLight, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 4.2 }):Play()
+		task.delay(0.5, function()
+			if domeLight.Parent then
+				TweenService:Create(domeLight, TweenInfo.new(0.35), { Brightness = 1.6 }):Play()
+			end
+		end)
+	end
+	if cam then
+		task.wait(0.15)
 	end
 
 	local orb = makeOrb(origin + WorldCfg.launcherMouth + Vector3.new(1.2, 0, 0), color, lowFx)
 	local ok, err = pcall(function()
 		Client.playSound('ballDrop', 0.45)
-		local grow = TweenService:Create(orb, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = Vector3.new(1.5, 1.5, 1.5) })
+		local grow = TweenService:Create(orb, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = Vector3.new(1.5, 1.5, 1.5) })
 		grow:Play()
 		grow.Completed:Wait()
+		if cam then
+			aimCamera(cam, wideShot(origin, 0), 64)
+		end
 
 		local firstTarget = origin + WorldCfg.padPos(1) + Vector3.new(0, 1.4, 0)
 		flyOrb(orb, CFrame.new(firstTarget), 0.16, 1.0)
@@ -740,7 +825,7 @@ function LaunchFx.playRemote(userId: number, payload: any)
 			local settings = Client.state and Client.state.settings
 			local lowFx = settings ~= nil and settings.lowFx == true
 			local rarityDef = Rarities.defs[payload.rarity] or Rarities.defs.Common
-			local orb = makeOrb(origin + WorldCfg.launcherMouth, rarityDef.glow, true)
+			local orb = makeOrb(origin + WorldCfg.launcherMouth, rarityDef.glow, lowFx)
 			orb.Size = Vector3.new(1.3, 1.3, 1.3)
 			for pad = 1, WorldCfg.padCount do
 				local target = origin + WorldCfg.padPos(pad) + Vector3.new(0, 1.4, 0)

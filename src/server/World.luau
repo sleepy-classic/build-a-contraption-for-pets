@@ -200,6 +200,8 @@ local function addLamp(origin: Vector3, pos: Vector3, accent: Color3, parent: In
 	light.Brightness = 1.1
 	light.Range = 18
 	light.Parent = bulb
+	light:SetAttribute('FlickerBase', 1.1)
+	CollectionService:AddTag(light, 'FlickerLight')
 	flatDisc('LampCap', 2.6, 0.4, METAL, Enum.Material.Metal, basePos + Vector3.new(0, 7.2, 0), parent)
 end
 
@@ -253,7 +255,7 @@ function World.setup()
 	atmosphere.Color = Color3.fromRGB(214, 232, 255)
 	atmosphere.Decay = Color3.fromRGB(190, 214, 245)
 	atmosphere.Glare = 0.35
-	atmosphere.Haze = 0.8
+	atmosphere.Haze = 0.6
 	atmosphere.Parent = Lighting
 
 	local bloom: any = Lighting:FindFirstChildOfClass('BloomEffect')
@@ -361,7 +363,11 @@ function World.createBase(slot: number, userId: number): Folder
 	local door = block('Door', Vector3.new(0.4, 3.8, 4.0), tierDef.accent, Enum.Material.Metal, CFrame.new(origin + Vector3.new(lx + 7.8, 10.5, 0)), launcher)
 	door:SetAttribute('TierPart', 'door')
 	for i = 1, 2 do
-		faceDisc('Gear', 2.8, 0.5, tierDef.accent, Enum.Material.Metal, origin + Vector3.new(lx - 1.6 + i * 2.6, 4.4, -4.25), launcher)
+		local gear = faceDisc('Gear', 2.8, 0.5, tierDef.accent, Enum.Material.Metal, origin + Vector3.new(lx - 1.6 + i * 2.6, 4.4, -4.25), launcher)
+		gear:SetAttribute('TierPart', 'core')
+		gear:SetAttribute('SpinSpeed', if i == 1 then 1.1 else -1.5)
+		gear:SetAttribute('SpinAxis', 'x')
+		CollectionService:AddTag(gear, 'SpinPart')
 		sphere('GearHub', 1.0, METAL, Enum.Material.Metal, origin + Vector3.new(lx - 1.6 + i * 2.6, 4.4, -4.5), launcher)
 	end
 	uprightCyl('Chimney', 1.5, 4.4, METAL, Enum.Material.Metal, origin + Vector3.new(lx - 2.6, 15.6, -2.6), launcher)
@@ -527,6 +533,97 @@ function World.createBase(slot: number, userId: number): Folder
 	end
 	addLamp(origin, Vector3.new(-12, 0, -13.5), skin.accent, decor)
 	addLamp(origin, Vector3.new(13, 0, 16), skin.accent, decor)
+
+	skinPart(flatDisc('Stage', 27, 0.22, Color3.fromRGB(232, 238, 250), Enum.Material.Marble, origin + Vector3.new(0, 0.63, 0), base), 'deck')
+	skinPart(flatDisc('StageRing', 30, 0.18, skin.accent, Enum.Material.Neon, origin + Vector3.new(0, 0.58, 0), base), 'accent').Transparency = 0.35
+	flatDisc('StageCore', 11, 0.26, Color3.fromRGB(255, 197, 61), Enum.Material.Neon, origin + Vector3.new(0, 0.66, 0), base).Transparency = 0.35
+
+	local pondPos = origin + Vector3.new(-26, 0, -30)
+	flatDisc('PondRim', 18, 0.5, STONE, Enum.Material.Slate, pondPos + Vector3.new(0, 0.1, 0), base)
+	flatDisc('PondWater', 15, 0.2, Color3.fromRGB(70, 172, 236), Enum.Material.Glass, pondPos + Vector3.new(0, 0.3, 0), base).Transparency = 0.25
+	for i, off in { Vector3.new(-2.5, 0, 1.5), Vector3.new(2.8, 0, -2.2), Vector3.new(0.6, 0, 3.6) } do
+		flatDisc('LilyPad', 2.0, 0.08, Color3.fromRGB(70, 168, 98), Enum.Material.SmoothPlastic, pondPos + off + Vector3.new(0, 0.42, 0), base)
+		if i == 1 then
+			sphere('Lily', 0.7, Color3.fromRGB(255, 150, 200), Enum.Material.SmoothPlastic, pondPos + off + Vector3.new(0, 0.75, 0), base)
+		end
+	end
+	for i = 1, 4 do
+		local angle = i * 1.6
+		uprightCyl('Reed', 0.16, 2.2 + (i % 2) * 0.6, Color3.fromRGB(84, 156, 96), Enum.Material.Grass, pondPos + Vector3.new(math.cos(angle) * 8.4, 1.1, math.sin(angle) * 8.4), base)
+	end
+	block('Dock', Vector3.new(2.2, 0.3, 5), WOOD, Enum.Material.WoodPlanks, CFrame.new(pondPos + Vector3.new(0, 0.55, 9.2)), base)
+	for _, side in { -1, 1 } do
+		uprightCyl('DockPost', 0.4, 1.6, WOOD, Enum.Material.Wood, pondPos + Vector3.new(side * 1.0, 0.5, 11.4), base)
+	end
+
+	for _, bp in { Vector3.new(-37, 0.5, 8.6), Vector3.new(-38.6, 0.5, 7.2) } do
+		uprightCyl('Barrel', 1.7, 2.0, WOOD, Enum.Material.Wood, origin + bp + Vector3.new(0, 1.0, 0), base)
+		flatDisc('BarrelBand', 1.8, 0.16, METAL, Enum.Material.Metal, origin + bp + Vector3.new(0, 0.5, 0), base)
+		flatDisc('BarrelBand', 1.8, 0.16, METAL, Enum.Material.Metal, origin + bp + Vector3.new(0, 1.5, 0), base)
+	end
+	for _, cp in { Vector3.new(-42, 0.5, 9), Vector3.new(-43.8, 0.5, 6.4) } do
+		block('Crate', Vector3.new(1.7, 1.7, 1.7), WOOD, Enum.Material.WoodPlanks, CFrame.new(origin + cp + Vector3.new(0, 0.85, 0)), base)
+		block('CrateTop', Vector3.new(1.8, 0.16, 1.8), Color3.fromRGB(196, 154, 106), Enum.Material.Wood, CFrame.new(origin + cp + Vector3.new(0, 1.74, 0)), base)
+	end
+	uprightCyl('HayBale', 1.5, 1.4, Color3.fromRGB(228, 196, 108), Enum.Material.Fabric, origin + Vector3.new(43, 1.2, 9.2), base)
+
+	local barnPos = origin + Vector3.new(30, 0, 45)
+	block('BarnFloor', Vector3.new(9, 0.4, 7), Color3.fromRGB(196, 170, 128), Enum.Material.WoodPlanks, CFrame.new(barnPos + Vector3.new(0, 0.2, 0)), base, true)
+	for _, off in { Vector3.new(-4, 0, -3), Vector3.new(4, 0, -3), Vector3.new(-4, 0, 3), Vector3.new(4, 0, 3) } do
+		block('BarnPost', Vector3.new(0.5, 4.6, 0.5), Color3.fromRGB(168, 126, 86), Enum.Material.Wood, CFrame.new(barnPos + off + Vector3.new(0, 2.5, 0)), base)
+	end
+	block('BarnBack', Vector3.new(9, 4.4, 0.4), Color3.fromRGB(178, 76, 66), Enum.Material.WoodPlanks, CFrame.new(barnPos + Vector3.new(0, 2.4, 3.3)), base)
+	for _, side in { -1, 1 } do
+		block('BarnSide', Vector3.new(0.4, 4.4, 7), Color3.fromRGB(178, 76, 66), Enum.Material.WoodPlanks, CFrame.new(barnPos + Vector3.new(side * 4.3, 2.4, 0)), base)
+		block('BarnRoof', Vector3.new(5.6, 0.4, 7.8), Color3.fromRGB(150, 58, 52), Enum.Material.Slate, CFrame.new(barnPos + Vector3.new(side * 2.3, 5.9, 0)) * CFrame.Angles(0, 0, math.rad(side * 34)), base)
+	end
+	block('BarnRidge', Vector3.new(1.0, 0.5, 7.9), Color3.fromRGB(120, 46, 44), Enum.Material.Slate, CFrame.new(barnPos + Vector3.new(0, 7.5, 0)), base)
+	uprightCyl('HayBale', 1.4, 1.3, Color3.fromRGB(228, 196, 108), Enum.Material.Fabric, barnPos + Vector3.new(-2.6, 0.95, -1.4), base)
+
+	for _, side in { -1, 1 } do
+		uprightCyl('ArchPost', 1.0, 7.2, WOOD, Enum.Material.Wood, origin + Vector3.new(-6 + side * 5.0, 3.6, 24.5), base)
+	end
+	block('ArchBeam', Vector3.new(12.4, 1.1, 1.1), Color3.fromRGB(178, 134, 92), Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(-6, 7.4, 24.5)), base)
+	skinPart(block('ArchGlow', Vector3.new(9.6, 0.22, 0.3), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(-6, 6.75, 24.5)), base), 'accent')
+	for i, sp in { Vector3.new(-6, 0.12, 23.4), Vector3.new(-7.2, 0.12, 20), Vector3.new(-5.4, 0.12, 16.5), Vector3.new(-6.6, 0.12, 13.2) } do
+		flatDisc('Stone', 2.6 + (i % 2) * 0.5, 0.22, STONE, Enum.Material.Slate, origin + sp, base)
+	end
+
+	for _, mp in { Vector3.new(-46, 0, -16), Vector3.new(44, 0, -8), Vector3.new(-10, 0, -44), Vector3.new(46, 0, 30) } do
+		uprightCyl('MushroomStem', 0.7, 1.2, Color3.fromRGB(240, 234, 220), Enum.Material.SmoothPlastic, origin + mp + Vector3.new(0, 0.6, 0), base)
+		sphere('MushroomCap', 2.0, Color3.fromRGB(232, 78, 86), Enum.Material.SmoothPlastic, origin + mp + Vector3.new(0, 1.5, 0), base)
+	end
+
+	for i, bp in { Vector3.new(-22, 0, -18), Vector3.new(14, 0, -22), Vector3.new(-38, 0, 20), Vector3.new(10, 0, 34) } do
+		local basePos = origin + bp
+		uprightCyl('BalloonString', 0.08, 7.4, Color3.fromRGB(90, 98, 116), Enum.Material.SmoothPlastic, basePos + Vector3.new(0, 3.7, 0), base)
+		local balloon = sphere('Balloon', 2.4, flowerColors[(i % #flowerColors) + 1], Enum.Material.SmoothPlastic, basePos + Vector3.new(0, 8.3, 0), base)
+		balloon:SetAttribute('BobAmp', 0.35)
+		balloon:SetAttribute('BobSpeed', 1.1)
+		CollectionService:AddTag(balloon, 'BobPart')
+	end
+
+	for i, fp in { Vector3.new(-190, -30, -170), Vector3.new(200, 10, -140), Vector3.new(-120, 40, 210), Vector3.new(170, 70, 180) } do
+		local sky = Instance.new('Model')
+		sky.Name = 'SkyIsland'
+		sky.Parent = base
+		local pos = origin + fp
+		local rock = skinPart(flatDisc('Rock', 46 + (i % 2) * 16, 10, skin.cliff, Enum.Material.Slate, pos, sky), 'cliff')
+		skinPart(sphere('RockLow', 40 + (i % 2) * 12, skin.cliff, Enum.Material.Slate, pos + Vector3.new(0, -15, 0), sky), 'cliff')
+		skinPart(flatDisc('Top', 44 + (i % 2) * 16, 2.2, skin.grass, Enum.Material.Grass, pos + Vector3.new(0, 6, 0), sky), 'grass')
+		addTree(pos + Vector3.new(0, 7.2, 0), Vector3.new(0, 0, 0), 2.2 + (i % 2) * 0.6, sky)
+		sky.PrimaryPart = rock
+		sky:SetAttribute('BobAmp', 1.6)
+		sky:SetAttribute('BobSpeed', 0.45)
+		CollectionService:AddTag(sky, 'BobPart')
+	end
+	for i = 1, 4 do
+		local angle = i * 1.35 + 0.4
+		local cloud = sphere('CloudHigh', 30 + (i % 2) * 12, Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, origin + Vector3.new(math.cos(angle) * 150, 46 + i * 9, math.sin(angle) * 150), base, 0.35)
+		cloud:SetAttribute('BobAmp', 2.5)
+		cloud:SetAttribute('BobSpeed', 0.3)
+		CollectionService:AddTag(cloud, 'BobPart')
+	end
 
 	base.Parent = bases
 	return base

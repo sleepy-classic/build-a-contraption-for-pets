@@ -9,6 +9,10 @@ local WorldFx = {}
 local penPets: { [Instance]: any } = {}
 local showPets: { [Instance]: any } = {}
 local idleParts: { [Instance]: any } = {}
+local bobParts: { [Instance]: any } = {}
+local spinParts: { [BasePart]: any } = {}
+local flickerLights: { [PointLight]: any } = {}
+local ambient: Part? = nil
 
 local function addPenPet(model: Instance)
 	penPets[model] = { pivot = (model :: Model):GetPivot(), phase = model:GetAttribute('Phase') or math.random() * 6 }
@@ -16,6 +20,39 @@ end
 
 local function addShowPet(model: Instance)
 	showPets[model] = { pivot = (model :: Model):GetPivot(), phase = model:GetAttribute('Phase') or 0 }
+end
+
+local function addBob(inst: Instance)
+	local isModel = inst:IsA('Model')
+	local base = if isModel then (inst :: Model):GetPivot() else (inst :: BasePart).CFrame
+	bobParts[inst] = {
+		isModel = isModel,
+		base = base,
+		amp = inst:GetAttribute('BobAmp') or 1,
+		speed = inst:GetAttribute('BobSpeed') or 1,
+		phase = (base.Position.X * 0.11 + base.Position.Z * 0.07) % 6.28,
+	}
+end
+
+local function addSpin(part: Instance)
+	if not part:IsA('BasePart') then
+		return
+	end
+	spinParts[part] = {
+		cf = part.CFrame,
+		speed = part:GetAttribute('SpinSpeed') or 1,
+		axis = part:GetAttribute('SpinAxis') or 'y',
+	}
+end
+
+local function addFlicker(light: Instance)
+	if not light:IsA('PointLight') then
+		return
+	end
+	flickerLights[light] = {
+		base = light:GetAttribute('FlickerBase') or light.Brightness,
+		phase = math.random() * 6.28,
+	}
 end
 
 local function cachePart(model: Instance, name: string): any
@@ -84,6 +121,51 @@ local function addIdlePart(model: Instance)
 	idleParts[model] = info
 end
 
+local function spinCF(axis: string, angle: number): CFrame
+	if axis == 'x' then
+		return CFrame.Angles(angle, 0, 0)
+	elseif axis == 'z' then
+		return CFrame.Angles(0, 0, angle)
+	end
+	return CFrame.Angles(0, angle, 0)
+end
+
+local function ensureAmbient(): Part
+	if ambient and ambient.Parent then
+		return ambient
+	end
+	local p = Instance.new('Part')
+	p.Name = 'AmbientDust'
+	p.Size = Vector3.new(0.2, 0.2, 0.2)
+	p.Transparency = 1
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Parent = Workspace
+	local emitter = Instance.new('ParticleEmitter')
+	emitter.Texture = 'rbxasset://textures/particles/sparkles_main.dds'
+	emitter.Rate = 5
+	emitter.Lifetime = NumberRange.new(4, 8)
+	emitter.Speed = NumberRange.new(0.2, 0.8)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.3, 0.22),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.3, 0.4),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Color = ColorSequence.new(Color3.fromRGB(255, 250, 220), Color3.fromRGB(190, 230, 255))
+	emitter.LightEmission = 0.6
+	emitter.Parent = p
+	ambient = p
+	return p
+end
+
 local function update()
 	local t = os.clock()
 	local camera = Workspace.CurrentCamera
@@ -104,6 +186,38 @@ local function update()
 			showPets[model] = nil
 		elseif (info.pivot.Position - camPos).Magnitude < 260 then
 			(model :: Model):PivotTo(info.pivot * CFrame.Angles(0, t * 0.7 + info.phase, 0))
+		end
+	end
+
+	for inst, info in bobParts do
+		if not inst.Parent then
+			bobParts[inst] = nil
+		elseif (info.base.Position - camPos).Magnitude < 420 then
+			local offset = CFrame.new(0, math.sin(t * info.speed + info.phase) * info.amp, 0)
+			if info.isModel then
+				(inst :: Model):PivotTo(info.base * offset)
+			else
+				(inst :: BasePart).CFrame = info.base * offset
+			end
+		end
+	end
+
+	for part, info in spinParts do
+		if not part.Parent then
+			spinParts[part] = nil
+		elseif (info.cf.Position - camPos).Magnitude < 240 then
+			part.CFrame = info.cf * spinCF(info.axis, t * info.speed)
+		end
+	end
+
+	for light, info in flickerLights do
+		if not light.Parent then
+			flickerLights[light] = nil
+		elseif (light.Parent :: Instance).IsA('BasePart') then
+			local host = light.Parent :: BasePart
+			if (host.Position - camPos).Magnitude < 200 then
+				light.Brightness = info.base * (0.86 + 0.14 * math.sin(t * 7 + info.phase))
+			end
 		end
 	end
 
@@ -211,15 +325,26 @@ local function update()
 			end
 		end
 	end
+
+	if camera then
+		local dust = ensureAmbient()
+		dust.CFrame = camera.CFrame * CFrame.new(0, 1.5, -10)
+	end
 end
 
 function WorldFx.start()
-	local added = CollectionService:GetInstanceAddedSignal('PenPet')
-	added:Connect(addPenPet)
+	local addedPen = CollectionService:GetInstanceAddedSignal('PenPet')
+	addedPen:Connect(addPenPet)
 	local addedShow = CollectionService:GetInstanceAddedSignal('ShowPet')
 	addedShow:Connect(addShowPet)
 	local addedIdle = CollectionService:GetInstanceAddedSignal('IdlePart')
 	addedIdle:Connect(addIdlePart)
+	local addedBob = CollectionService:GetInstanceAddedSignal('BobPart')
+	addedBob:Connect(addBob)
+	local addedSpin = CollectionService:GetInstanceAddedSignal('SpinPart')
+	addedSpin:Connect(addSpin)
+	local addedFlicker = CollectionService:GetInstanceAddedSignal('FlickerLight')
+	addedFlicker:Connect(addFlicker)
 	for _, model in CollectionService:GetTagged('PenPet') do
 		addPenPet(model)
 	end
@@ -228,6 +353,15 @@ function WorldFx.start()
 	end
 	for _, model in CollectionService:GetTagged('IdlePart') do
 		addIdlePart(model)
+	end
+	for _, inst in CollectionService:GetTagged('BobPart') do
+		addBob(inst)
+	end
+	for _, inst in CollectionService:GetTagged('SpinPart') do
+		addSpin(inst)
+	end
+	for _, inst in CollectionService:GetTagged('FlickerLight') do
+		addFlicker(inst)
 	end
 	RunService.Heartbeat:Connect(update)
 end

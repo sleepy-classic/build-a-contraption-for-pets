@@ -30,6 +30,7 @@ return {
 	font = Enum.Font.GothamMedium,
 	fontBold = Enum.Font.GothamBold,
 	fontBlack = Enum.Font.GothamBlack,
+	fontDisplay = Enum.Font.FredokaOne,
 	text = {
 		tiny = 11,
 		small = 13,

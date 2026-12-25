@@ -10,6 +10,137 @@ local Format = require(Shared:WaitForChild('Format'))
 
 local Ui = { Theme = Theme, Format = Format }
 
+local PIXEL_ICONS: { [string]: { string } } = {
+	coins = {
+		'..###..',
+		'.#...#.',
+		'#..#..#',
+		'#.###.#',
+		'#..#..#',
+		'.#...#.',
+		'..###..',
+	},
+	clover = {
+		'.##.##.',
+		'#######',
+		'.##.##.',
+		'...#...',
+		'...#...',
+		'..#....',
+		'..#....',
+	},
+	gear = {
+		'..#.#..',
+		'..###..',
+		'.##.##.',
+		'###.###',
+		'.##.##.',
+		'..###..',
+		'..#.#..',
+	},
+	shop = {
+		'..###..',
+		'.#...#.',
+		'.#####.',
+		'#######',
+		'##.#.##',
+		'#######',
+		'.#####.',
+	},
+	build = {
+		'#######',
+		'#######',
+		'..###..',
+		'...#...',
+		'...#...',
+		'...#...',
+		'...#...',
+	},
+	pets = {
+		'#.#.#.#',
+		'.#.#.#.',
+		'..###..',
+		'.#####.',
+		'#######',
+		'#######',
+		'.#####.',
+	},
+	odds = {
+		'......#',
+		'......#',
+		'...##.#',
+		'...##.#',
+		'##.##.#',
+		'##.##.#',
+		'##.##.#',
+	},
+	gift = {
+		'..#.#..',
+		'.#####.',
+		'#######',
+		'###.###',
+		'#######',
+		'#######',
+		'.#####.',
+	},
+	trophy = {
+		'#######',
+		'#.###.#',
+		'.#####.',
+		'..###..',
+		'...#...',
+		'..###..',
+		'.#####.',
+	},
+	close = {
+		'#.....#',
+		'.#...#.',
+		'..#.#..',
+		'...#...',
+		'..#.#..',
+		'.#...#.',
+		'#.....#',
+	},
+	check = {
+		'......#',
+		'.....##',
+		'....##.',
+		'#..##..',
+		'####...',
+		'.##....',
+		'.#.....',
+	},
+	arrow = {
+		'.......',
+		'#.....#',
+		'.#...#.',
+		'..#.#..',
+		'...#...',
+		'.......',
+		'.......',
+	},
+	spark = {
+		'...#...',
+		'...#...',
+		'.#####.',
+		'#######',
+		'.#####.',
+		'..#.#..',
+		'.#...#.',
+	},
+	ball = {
+		'..###..',
+		'.#####.',
+		'#######',
+		'#######',
+		'#######',
+		'.#####.',
+		'..###..',
+	},
+}
+
+PIXEL_ICONS.gears = PIXEL_ICONS.gear
+
 function Ui.new(className: string, props: any?, children: { Instance }?): any
 	local inst: any = Instance.new(className)
 	local parent = nil
@@ -59,6 +190,14 @@ function Ui.padding(parent: Instance, top: number, right: number?, bottom: numbe
 	return padding
 end
 
+function Ui.gradient(inst: Instance, colorA: Color3, colorB: Color3, rotation: number?): UIGradient
+	local gradient = Instance.new('UIGradient')
+	gradient.Color = ColorSequence.new(colorA, colorB)
+	gradient.Rotation = rotation or 90
+	gradient.Parent = inst
+	return gradient
+end
+
 function Ui.label(parent: Instance, opts: any): TextLabel
 	local label = Instance.new('TextLabel')
 	label.Name = opts.name or 'Label'
@@ -104,8 +243,8 @@ local function pressAnim(button: GuiButton)
 			return
 		end
 		active = true
-		TweenService:Create(scaleOf(button), TweenInfo.new(Theme.motion.press, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.94 }):Play()
-		TweenService:Create(button, TweenInfo.new(Theme.motion.press), { BackgroundColor3 = button.BackgroundColor3:Lerp(Theme.white, 0.16) }):Play()
+		TweenService:Create(scaleOf(button), TweenInfo.new(Theme.motion.press, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.93 }):Play()
+		TweenService:Create(button, TweenInfo.new(Theme.motion.press), { BackgroundColor3 = button.BackgroundColor3:Lerp(Theme.white, 0.18) }):Play()
 	end)
 	local function release()
 		if not active then
@@ -113,8 +252,9 @@ local function pressAnim(button: GuiButton)
 		end
 		active = false
 		TweenService:Create(scaleOf(button), TweenInfo.new(Theme.motion.fast, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		if button:GetAttribute('BaseColor') ~= nil then
-			TweenService:Create(button, TweenInfo.new(Theme.motion.fast), { BackgroundColor3 = button:GetAttribute('BaseColor') }):Play()
+		local base = button:GetAttribute('BaseColor')
+		if base ~= nil then
+			TweenService:Create(button, TweenInfo.new(Theme.motion.fast), { BackgroundColor3 = base }):Play()
 		end
 	end
 	button.MouseButton1Up:Connect(release)
@@ -222,7 +362,7 @@ function Ui.pill(parent: Instance, opts: any): TextLabel
 		position = opts.position,
 		anchor = opts.anchor,
 		color = opts.textColor or Theme.white,
-		font = Theme.fontBold,
+		font = Theme.fontDisplay,
 		textSize = opts.textSize or Theme.text.small,
 		alignX = Enum.TextXAlignment.Center,
 		z = opts.z or 3,
@@ -234,26 +374,6 @@ function Ui.pill(parent: Instance, opts: any): TextLabel
 	return label
 end
 
-local function makeGlyph(box: Frame, color: Color3)
-	local function part(px: number, py: number, w: number, h: number, rot: number?, round: boolean?): Frame
-		local f = Instance.new('Frame')
-		f.Size = UDim2.fromOffset(w, h)
-		f.AnchorPoint = Vector2.new(0.5, 0.5)
-		f.Position = UDim2.fromOffset(px, py)
-		f.BackgroundColor3 = color
-		f.BorderSizePixel = 0
-		if rot then
-			f.Rotation = rot
-		end
-		if round then
-			Ui.corner(f, 99)
-		end
-		f.Parent = box
-		return f
-	end
-	return part
-end
-
 function Ui.icon(parent: Instance, kind: string, size: number, color: Color3): Frame
 	local box = Instance.new('Frame')
 	box.Name = 'Icon_' .. kind
@@ -262,62 +382,35 @@ function Ui.icon(parent: Instance, kind: string, size: number, color: Color3): F
 	box.AnchorPoint = Vector2.new(0.5, 0.5)
 	box.Position = UDim2.fromScale(0.5, 0.5)
 	box.Parent = parent
-	local part = makeGlyph(box, color)
-	local s = size
-	if kind == 'shop' then
-		part(s * 0.5, s * 0.62, s * 0.62, s * 0.46, 0, true)
-		part(s * 0.5, s * 0.3, s * 0.42, s * 0.2, 0, true)
-		part(s * 0.34, s * 0.54, s * 0.12, s * 0.12, 0, true)
-		part(s * 0.66, s * 0.54, s * 0.12, s * 0.12, 0, true)
-	elseif kind == 'build' then
-		part(s * 0.42, s * 0.6, s * 0.16, s * 0.62, 38, true)
-		part(s * 0.64, s * 0.3, s * 0.56, s * 0.24, -46, true)
-	elseif kind == 'pets' then
-		part(s * 0.5, s * 0.66, s * 0.46, s * 0.38, 0, true)
-		part(s * 0.26, s * 0.36, s * 0.17, s * 0.17, 0, true)
-		part(s * 0.5, s * 0.26, s * 0.17, s * 0.17, 0, true)
-		part(s * 0.74, s * 0.36, s * 0.17, s * 0.17, 0, true)
-	elseif kind == 'odds' then
-		part(s * 0.24, s * 0.66, s * 0.15, s * 0.32, 0, true)
-		part(s * 0.5, s * 0.52, s * 0.15, s * 0.6, 0, true)
-		part(s * 0.76, s * 0.38, s * 0.15, s * 0.88, 0, true)
-	elseif kind == 'gift' then
-		part(s * 0.5, s * 0.64, s * 0.62, s * 0.44, 0, true)
-		part(s * 0.5, s * 0.42, s * 0.7, s * 0.14, 0, true)
-		part(s * 0.5, s * 0.68, s * 0.1, s * 0.36, 0)
-	elseif kind == 'gear' or kind == 'gears' then
-		part(s * 0.5, s * 0.5, s * 0.44, s * 0.44, 0, true)
-		part(s * 0.5, s * 0.16, s * 0.15, s * 0.24, 0, true)
-		part(s * 0.5, s * 0.84, s * 0.15, s * 0.24, 0, true)
-		part(s * 0.16, s * 0.5, s * 0.24, s * 0.15, 0, true)
-		part(s * 0.84, s * 0.5, s * 0.24, s * 0.15, 0, true)
-	elseif kind == 'trophy' then
-		part(s * 0.5, s * 0.38, s * 0.46, s * 0.36, 0, true)
-		part(s * 0.5, s * 0.64, s * 0.13, s * 0.2, 0)
-		part(s * 0.5, s * 0.82, s * 0.44, s * 0.13, 0, true)
-	elseif kind == 'close' then
-		part(s * 0.5, s * 0.5, s * 0.15, s * 0.62, 45, true)
-		part(s * 0.5, s * 0.5, s * 0.15, s * 0.62, -45, true)
-	elseif kind == 'coins' then
-		part(s * 0.42, s * 0.56, s * 0.56, s * 0.56, 0, true)
-		part(s * 0.64, s * 0.4, s * 0.42, s * 0.42, 0, true)
-	elseif kind == 'clover' then
-		part(s * 0.34, s * 0.36, s * 0.32, s * 0.32, 0, true)
-		part(s * 0.66, s * 0.36, s * 0.32, s * 0.32, 0, true)
-		part(s * 0.34, s * 0.64, s * 0.32, s * 0.32, 0, true)
-		part(s * 0.66, s * 0.64, s * 0.32, s * 0.32, 0, true)
-		part(s * 0.5, s * 0.86, s * 0.1, s * 0.24, 0, true)
-	elseif kind == 'check' then
-		part(s * 0.36, s * 0.56, s * 0.16, s * 0.36, -42, true)
-		part(s * 0.62, s * 0.46, s * 0.16, s * 0.58, 46, true)
-	elseif kind == 'arrow' then
-		part(s * 0.36, s * 0.5, s * 0.16, s * 0.5, 42, true)
-		part(s * 0.66, s * 0.5, s * 0.16, s * 0.5, -42, true)
-	elseif kind == 'spark' then
-		part(s * 0.5, s * 0.5, s * 0.18, s * 0.86, 0, true)
-		part(s * 0.5, s * 0.5, s * 0.86, s * 0.18, 0, true)
-	else
-		part(s * 0.5, s * 0.5, s * 0.72, s * 0.72, 0, true)
+	local map = PIXEL_ICONS[kind] or PIXEL_ICONS.ball
+	local rows = #map
+	local cols = 0
+	for _, line in map do
+		cols = math.max(cols, #line)
+	end
+	local cell = size / math.max(rows, cols)
+	local offsetX = (size - cols * cell) / 2
+	local offsetY = (size - rows * cell) / 2
+	for r = 1, rows do
+		local line = map[r]
+		local c = 1
+		while c <= #line do
+			if string.sub(line, c, c) == '#' then
+				local run = 1
+				while string.sub(line, c + run, c + run) == '#' do
+					run += 1
+				end
+				local px = Instance.new('Frame')
+				px.Size = UDim2.fromOffset(cell * run, cell)
+				px.Position = UDim2.fromOffset(offsetX + (c - 1) * cell, offsetY + (r - 1) * cell)
+				px.BackgroundColor3 = color
+				px.BorderSizePixel = 0
+				px.Parent = box
+				c += run
+			else
+				c += 1
+			end
+		end
 	end
 	return box
 end

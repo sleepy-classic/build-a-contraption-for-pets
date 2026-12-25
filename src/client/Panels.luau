@@ -119,7 +119,8 @@ local function tabs(names: { string }, active: string, onSelect: (string) -> ())
 			textColor = if isActive then Theme.white else Theme.softInk,
 			corner = 10,
 			stroke = false,
-			textSize = Theme.text.small,
+			textSize = 14,
+			font = Theme.fontDisplay,
 			onClick = function()
 				onSelect(name)
 			end,
@@ -1093,7 +1094,7 @@ function Panels.build()
 	badge = Ui.new('Frame', { Name = 'Badge', Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(14, 13), BackgroundColor3 = Theme.paperAlt, BorderSizePixel = 0, Parent = header })
 	Ui.corner(badge, 12)
 	badgeIcon = Ui.new('Frame', { Name = 'Icon', Size = UDim2.fromOffset(36, 36), BackgroundTransparency = 1, Parent = badge })
-	titleLabel = Ui.label(header, { name = 'Title', text = '', position = UDim2.fromOffset(60, 0), size = UDim2.new(1, -124, 1, 0), textSize = Theme.text.heading, font = Theme.fontBold, color = Theme.ink })
+	titleLabel = Ui.label(header, { name = 'Title', text = '', position = UDim2.fromOffset(60, 0), size = UDim2.new(1, -124, 1, 0), textSize = 26, font = Theme.fontDisplay, color = Theme.ink })
 	local closeButton = Ui.iconButton(header, {
 		name = 'Close',
 		kind = 'close',

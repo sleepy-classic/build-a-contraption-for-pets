@@ -89,6 +89,7 @@ function Social.startLoop()
 							pets = state.stats.petsCaught or 0,
 							overclocks = state.stats.overclocks or 0,
 							gears = state.gears or 0,
+							ascension = state.ascension or 0,
 						})
 					end
 				end
@@ -120,6 +121,7 @@ function Social.startLoop()
 					pets = top('pets', 'num'),
 					overclocks = top('overclocks', 'num'),
 					gears = top('gears', 'gears'),
+					ascension = top('ascension', 'num'),
 				})
 			end
 		end

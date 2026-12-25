@@ -202,6 +202,12 @@ check('theme skins exist in shop order', (function()
 	return true
 end)())
 check('treasure bounds', Extras.treasure.minCoins < Extras.treasure.maxCoins and Extras.treasure.life > 0)
+check('every mutation has def', (function()
+	for _, id in Mutations.order do
+		if not Mutations.defs[id] then return false end
+	end
+	return true
+end)())
 
 if failures > 0 then
 	error('TESTS FAILED: ' .. tostring(failures))

@@ -1020,7 +1020,7 @@ local function penSignature(state: any): string
 end
 
 local function buildRanks()
-	local sections = { { key = 'luck', title = 'Luckiest Contraption' }, { key = 'rarest', title = 'Rarest Pet' }, { key = 'pets', title = 'Top Collectors' }, { key = 'overclocks', title = 'Top Overclockers' } }
+	local sections = { { key = 'luck', title = 'Luckiest Contraption' }, { key = 'rarest', title = 'Rarest Pet' }, { key = 'pets', title = 'Top Collectors' }, { key = 'overclocks', title = 'Top Overclockers' }, { key = 'gears', title = 'Gear Hoarders' }, { key = 'ascension', title = 'Most Ascended' } }
 	for _, sec in sections do
 		section(sec.title)
 		local rows: { TextLabel } = {}
@@ -1132,6 +1132,41 @@ local function buildPenTab()
 		addRow(Ui.label(content, { text = 'No pets yet. Launch to hatch your first pet!', size = UDim2.new(1, 0, 0, 36), position = UDim2.fromOffset(4, 6), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true }))
 		return
 	end
+	local junkRow = card(56)
+	Ui.label(junkRow, { text = 'Quick sell', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -190, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.softInk })
+	local junkButton = Ui.button(junkRow, {
+		text = 'Sell Commons',
+		size = UDim2.fromOffset(170, 34),
+		position = UDim2.new(1, -12, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		color = Theme.danger,
+		textSize = 12,
+		onClick = function()
+			local st = Client.state
+			if not st then
+				return
+			end
+			for _, e in st.pets do
+				if e.rarity == 'Common' then
+					Remotes.PetAction:FireServer('sellall', e.petId, e.mutation)
+				end
+			end
+		end,
+	})
+	onRefresh(function()
+		local st = Client.state
+		local total = 0
+		if st then
+			for _, e in st.pets do
+				if e.rarity == 'Common' then
+					total += Formula.sellValue(e.rarity, e.mutation) * (e.count or 1)
+				end
+			end
+		end
+		junkButton.Text = 'Sell Commons +' .. Format.num(total)
+		Ui.setButtonEnabled(junkButton, total > 0)
+	end)
+	addRow(junkRow)
 	for _, entry in pets do
 		local key = entryKeyOf(entry)
 		local row = card(186)

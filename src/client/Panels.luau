@@ -585,7 +585,7 @@ local function buildBuild()
 	end
 end
 
-local function petCard(pet: any, cellW: number, cellH: number): Frame
+local function petCard(pet: any, cellW: number): Frame
 	local frame = Ui.new('Frame', {
 		Name = pet.id,
 		BackgroundColor3 = Theme.paperAlt,
@@ -666,7 +666,7 @@ local function buildPets()
 	layout.FillDirectionMaxCells = cols
 	layout.Parent = grid
 	for index, pet in Pets.all do
-		local petFrame = petCard(pet, cellW, cellH)
+		local petFrame = petCard(pet, cellW)
 		petFrame.LayoutOrder = index
 		petFrame.Parent = grid
 	end

@@ -85,7 +85,7 @@ local function newPart(name: string, shape: Enum.PartType, size: Vector3, color:
 	return p
 end
 
-local function block(name: string, size: Vector3, color: Color3, material: Enum.Material, cf: CFrame, parent: Instance, collide?: boolean, transparency?: number): Part
+local function block(name: string, size: Vector3, color: Color3, material: Enum.Material, cf: CFrame, parent: Instance, collide: boolean?, transparency: number?): Part
 	local p = newPart(name, Enum.PartType.Block, size, color, material, cf, parent)
 	if collide then
 		p.CanCollide = true
@@ -99,7 +99,7 @@ local function block(name: string, size: Vector3, color: Color3, material: Enum.
 	return p
 end
 
-local function flatDisc(name: string, diameter: number, thickness: number, color: Color3, material: Enum.Material, pos: Vector3, parent: Instance, collide?: boolean): Part
+local function flatDisc(name: string, diameter: number, thickness: number, color: Color3, material: Enum.Material, pos: Vector3, parent: Instance, collide: boolean?): Part
 	local p = newPart(name, Enum.PartType.Cylinder, Vector3.new(thickness, diameter, diameter), color, material, CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)), parent)
 	if collide then
 		p.CanCollide = true
@@ -109,7 +109,7 @@ local function flatDisc(name: string, diameter: number, thickness: number, color
 	return p
 end
 
-local function sphere(name: string, diameter: number, color: Color3, material: Enum.Material, pos: Vector3, parent: Instance, transparency?: number): Part
+local function sphere(name: string, diameter: number, color: Color3, material: Enum.Material, pos: Vector3, parent: Instance, transparency: number?): Part
 	local p = newPart(name, Enum.PartType.Ball, Vector3.new(diameter, diameter, diameter), color, material, CFrame.new(pos), parent)
 	p.CastShadow = false
 	if transparency then
@@ -118,7 +118,7 @@ local function sphere(name: string, diameter: number, color: Color3, material: E
 	return p
 end
 
-local function uprightCyl(name: string, diameter: number, height: number, color: Color3, material: Enum.Material, pos: Vector3, parent: Instance, collide?: boolean): Part
+local function uprightCyl(name: string, diameter: number, height: number, color: Color3, material: Enum.Material, pos: Vector3, parent: Instance, collide: boolean?): Part
 	local p = newPart(name, Enum.PartType.Cylinder, Vector3.new(height, diameter, diameter), color, material, CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)), parent)
 	if collide then
 		p.CanCollide = true

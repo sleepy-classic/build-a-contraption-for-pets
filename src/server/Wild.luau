@@ -82,14 +82,11 @@ local function spawnFor(player: Player)
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = rootPart
 		prompt.Triggered:Connect(function(catcher: Player)
-			if catcher ~= player then
-				return
-			end
 			local info = active[player.UserId]
 			if not info or info.model ~= model or os.clock() > info.expiresAt then
 				return
 			end
-			local cstate = Data.get(player)
+			local cstate = Data.get(catcher)
 			if not cstate then
 				return
 			end

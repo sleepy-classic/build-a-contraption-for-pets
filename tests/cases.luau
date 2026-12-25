@@ -187,6 +187,21 @@ check('building cost nil at max', Formula.buildingCost('shrine', 10) == nil)
 check('building cost scales', (Formula.buildingCost('mint', 1) or 0) > (Formula.buildingCost('mint', 0) or 0))
 check('trait bonus from greedy', Formula.traitBonus({ pets = { { trait = 'greedy' } } }, 'coins') > 0)
 check('ascension bonus', math.abs(Formula.ascensionBonus({ ascension = 2 }) - 0.2) < 1e-6)
+check('boost items valid', (function()
+	if #Extras.boosts.items < 3 then return false end
+	for _, item in Extras.boosts.items do
+		if type(item.cost) ~= 'number' or type(item.kind) ~= 'string' then return false end
+	end
+	return true
+end)())
+check('theme skins exist in shop order', (function()
+	for _, id in Extras.themes.order do
+		if not Extras.themes.defs[id] then return false end
+		if not table.find(Shop.skinOrder, id) then return false end
+	end
+	return true
+end)())
+check('treasure bounds', Extras.treasure.minCoins < Extras.treasure.maxCoins and Extras.treasure.life > 0)
 
 if failures > 0 then
 	error('TESTS FAILED: ' .. tostring(failures))

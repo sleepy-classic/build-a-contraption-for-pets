@@ -31,6 +31,9 @@ local launchScale: UIScale
 local eventFrame: Frame
 local eventLabel: TextLabel
 local eventTimer: TextLabel
+local boostFrame: Frame
+local boostLabel: TextLabel
+local bannerTopY = 8
 local coinsLabel: TextLabel
 local luckLabel: TextLabel
 local gearsLabel: TextLabel
@@ -239,6 +242,12 @@ local function buildEvent(parent: Frame)
 	Ui.corner(eventFrame, 15)
 	eventLabel = Ui.label(eventFrame, { text = '', position = UDim2.fromOffset(12, 0), size = UDim2.new(1, -70, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.white })
 	eventTimer = Ui.label(eventFrame, { text = '', position = UDim2.new(1, -62, 0, 0), size = UDim2.fromOffset(50, 30), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.gold, alignX = Enum.TextXAlignment.Right })
+
+	boostFrame = glassCard('BoostBanner', parent, Theme.glass, 0.22)
+	boostFrame.Size = UDim2.fromOffset(280, 26)
+	boostFrame.Visible = false
+	Ui.corner(boostFrame, 13)
+	boostLabel = Ui.label(boostFrame, { text = '', position = UDim2.fromOffset(10, 0), size = UDim2.new(1, -20, 1, 0), textSize = 11, font = Theme.fontBold, color = Theme.gold, alignX = Enum.TextXAlignment.Center })
 end
 
 local function buildOverlay(playerGui: Instance)
@@ -354,6 +363,10 @@ function Hud.layout()
 	eventFrame.Position = UDim2.new(0.5, 0, 0, bannerTop)
 	eventFrame.AnchorPoint = Vector2.new(0.5, 0)
 	eventFrame.Size = UDim2.fromOffset(math.clamp(w - 360, 220, 320), 30)
+	bannerTopY = bannerTop
+	boostFrame.AnchorPoint = Vector2.new(0.5, 0)
+	boostFrame.Position = UDim2.new(0.5, 0, 0, bannerTop)
+	boostFrame.Size = UDim2.fromOffset(math.clamp(w - 360, 220, 320), 26)
 
 	announceFrame.Size = UDim2.fromOffset(math.clamp(w - 40, 220, 380), 44)
 	toastHolder.Size = UDim2.fromOffset(math.clamp(w - 40, 240, 360), 0)
@@ -553,9 +566,37 @@ function Hud.update(dt: number)
 		end
 	end
 	local event = Client.event
-	if event and event.active and eventFrame.Visible then
+	local eventOn = event ~= nil and event.active == true and eventFrame.Visible
+	if eventOn then
 		local left = math.max(0, (event.endsAt or 0) - os.time())
 		eventTimer.Text = Format.time(left)
+	end
+	local parts: { string } = {}
+	local state = Client.state
+	if state and state.boosts then
+		local nowT = os.time()
+		local boosts = state.boosts
+		if (boosts.goldenUntil or 0) > nowT then
+			table.insert(parts, 'Golden x3 ' .. Format.time(boosts.goldenUntil - nowT))
+		end
+		if (boosts.coinsUntil or 0) > nowT then
+			table.insert(parts, '2x Coins ' .. Format.time(boosts.coinsUntil - nowT))
+		end
+		if (boosts.luckUntil or 0) > nowT then
+			table.insert(parts, '2x Luck ' .. Format.time(boosts.luckUntil - nowT))
+		end
+	end
+	if boostFrame then
+		local text = table.concat(parts, '  |  ')
+		if text ~= '' then
+			boostFrame.Visible = true
+			if boostLabel.Text ~= text then
+				boostLabel.Text = text
+			end
+			boostFrame.Position = UDim2.new(0.5, 0, 0, bannerTopY + (if eventOn then 34 else 0))
+		else
+			boostFrame.Visible = false
+		end
 	end
 end
 

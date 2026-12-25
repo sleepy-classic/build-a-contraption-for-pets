@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService('ReplicatedStorage')
 local Shared = ReplicatedStorage:WaitForChild('Shared')
 local Config = Shared:WaitForChild('Config')
 local Formula = require(Shared:WaitForChild('Formula'))
+local Format = require(Shared:WaitForChild('Format'))
 local Extras = require(Config:WaitForChild('Extras'))
 local ExtrasAny: any = Extras
 local Data = require(script.Parent.Data)
@@ -196,6 +197,36 @@ local function rerollTrait(player: Player, petId: string, mutation: string?)
 	Game.sync(player)
 end
 
+local function sellPet(player: Player, petId: string, mutation: string?, all: boolean)
+	local state = Data.get(player)
+	if not state then
+		return
+	end
+	local entry = findEntry(state, petId, mutation)
+	if not entry then
+		return
+	end
+	local count = if all then entry.count or 1 else 1
+	local value = Formula.sellValue(entry.rarity, entry.mutation) * count
+	entry.count -= count
+	if entry.count <= 0 then
+		for i = #state.pets, 1, -1 do
+			if state.pets[i] == entry then
+				table.remove(state.pets, i)
+			end
+		end
+		local comp = state.flags.companion
+		if comp and comp.petId == entry.petId and (comp.mutation or '') == (entry.mutation or '') then
+			state.flags.companion = { petId = '', mutation = '' }
+			PetOps.applyCompanionAttr(player, state)
+		end
+	end
+	state.coins += value
+	Game.toast(player, 'Sold for +' .. Format.num(value) .. ' coins', 'good')
+	World.updateBase(player.UserId, state)
+	Game.sync(player)
+end
+
 function PetOps.handle(player: Player, action: any, a: any, b: any)
 	if type(action) ~= 'string' then
 		return
@@ -212,6 +243,10 @@ function PetOps.handle(player: Player, action: any, a: any, b: any)
 		cycleHat(player, a, if type(b) == 'string' then b else nil)
 	elseif action == 'reroll' and type(a) == 'string' then
 		rerollTrait(player, a, if type(b) == 'string' then b else nil)
+	elseif action == 'sell' and type(a) == 'string' then
+		sellPet(player, a, if type(b) == 'string' then b else nil, false)
+	elseif action == 'sellall' and type(a) == 'string' then
+		sellPet(player, a, if type(b) == 'string' then b else nil, true)
 	end
 end
 

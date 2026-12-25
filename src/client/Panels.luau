@@ -137,7 +137,7 @@ local function tabs(names: { string }, active: string, onSelect: (string) -> ())
 			textColor = if isActive then Theme.onAccent else Theme.softInk,
 			corner = 10,
 			stroke = false,
-			textSize = 14,
+			textSize = if #names >= 5 then 12 else 14,
 			font = Theme.fontDisplay,
 			onClick = function()
 				onSelect(name)
@@ -256,12 +256,46 @@ local shopGroups: { [string]: any } = {
 	VIP = { passes = { 'vip', 'eternal' }, products = { 'bundle_starter', 'bundle_sky' } },
 }
 
+local function buildBoostShop()
+	section('Coin boosts and power-ups')
+	for _, item in ExtrasAny.boosts.items do
+		local row = card(70)
+		Ui.label(row, { text = item.name, position = UDim2.fromOffset(14, 9), size = UDim2.new(1, -130, 0, 20), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
+		Ui.label(row, { text = item.desc, position = UDim2.fromOffset(14, 30), size = UDim2.new(1, -134, 0, 30), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true })
+		local button = Ui.button(row, {
+			text = Format.num(item.cost),
+			size = UDim2.fromOffset(104, 36),
+			position = UDim2.new(1, -12, 0.5, 0),
+			anchor = Vector2.new(1, 0.5),
+			color = Theme.gold,
+			textColor = Theme.onAccent,
+			textSize = Theme.text.small,
+			onClick = function()
+				Remotes.MetaAction:FireServer('boost', item.id)
+			end,
+		})
+		onRefresh(function()
+			local st = Client.state
+			if st then
+				Ui.setButtonEnabled(button, st.coins >= item.cost)
+			end
+		end)
+		addRow(row)
+	end
+	section('Code')
+	codeRow()
+end
+
 local function buildShop()
 	local tab = panelTab.shop or 'Luck'
-	tabs({ 'Luck', 'Machines', 'Coins', 'VIP' }, tab, function(name)
+	tabs({ 'Luck', 'Machines', 'Coins', 'VIP', 'Boosts' }, tab, function(name)
 		panelTab.shop = name
 		show('shop')
 	end)
+	if tab == 'Boosts' then
+		buildBoostShop()
+		return
+	end
 	local group = shopGroups[tab]
 	if group then
 		for _, passId in group.passes do
@@ -833,6 +867,81 @@ local function buildDecorTab()
 		end)
 		addRow(row)
 	end
+	section('Base themes')
+	local classicRow = card(56)
+	Ui.label(classicRow, { text = 'Classic Base', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -120, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink })
+	local classicButton = Ui.button(classicRow, {
+		text = 'Equip',
+		size = UDim2.fromOffset(96, 34),
+		position = UDim2.new(1, -12, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		color = Theme.sky,
+		textColor = Theme.onAccent,
+		textSize = Theme.text.small,
+		onClick = function()
+			Remotes.MetaAction:FireServer('theme_equip', 'Day')
+		end,
+	})
+	onRefresh(function()
+		local st = Client.state
+		local skin = if st and st.flags then st.flags.skin or '' else ''
+		if skin == '' then
+			classicButton.Text = 'ACTIVE'
+			Ui.setButtonEnabled(classicButton, false)
+		else
+			classicButton.Text = 'Equip'
+			Ui.setButtonEnabled(classicButton, true)
+		end
+	end)
+	addRow(classicRow)
+	for _, id in ExtrasAny.themes.order do
+		local def = ExtrasAny.themes.defs[id]
+		local row = card(64)
+		local name = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 9), size = UDim2.new(1, -130, 0, 20), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
+		local button = Ui.button(row, {
+			text = '',
+			size = UDim2.fromOffset(104, 36),
+			position = UDim2.new(1, -12, 0.5, 0),
+			anchor = Vector2.new(1, 0.5),
+			color = Theme.violet,
+			textSize = Theme.text.small,
+			onClick = function()
+				local st = Client.state
+				local owned = st ~= nil and st.flags.themes ~= nil and st.flags.themes[id] == true
+				if owned then
+					Remotes.MetaAction:FireServer('theme_equip', id)
+				else
+					Remotes.MetaAction:FireServer('theme_buy', id)
+				end
+			end,
+		})
+		onRefresh(function()
+			local st = Client.state
+			if not st then
+				return
+			end
+			local owned = st.flags.themes ~= nil and st.flags.themes[id] == true
+			local active = owned and st.flags.skin == id
+			name.Text = def.name .. '  -  ' .. Format.num(def.cost)
+			if active then
+				button.Text = 'ACTIVE'
+				Ui.setButtonColor(button, Theme.green)
+				button.TextColor3 = Theme.onAccent
+				Ui.setButtonEnabled(button, false)
+			elseif owned then
+				button.Text = 'Equip'
+				Ui.setButtonColor(button, Theme.sky)
+				button.TextColor3 = Theme.onAccent
+				Ui.setButtonEnabled(button, true)
+			else
+				button.Text = 'Buy'
+				Ui.setButtonColor(button, Theme.violet)
+				button.TextColor3 = Theme.white
+				Ui.setButtonEnabled(button, st.coins >= def.cost)
+			end
+		end)
+		addRow(row)
+	end
 end
 
 local function buildBuild()
@@ -1025,7 +1134,7 @@ local function buildPenTab()
 	end
 	for _, entry in pets do
 		local key = entryKeyOf(entry)
-		local row = card(146)
+		local row = card(186)
 		local title = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 8), size = UDim2.new(1, -28, 0, 22), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
 		local sub = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 31), size = UDim2.new(1, -28, 0, 32), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true })
 		local feedButton = Ui.button(row, {
@@ -1074,6 +1183,27 @@ local function buildPenTab()
 			textSize = Theme.text.small,
 			onClick = function()
 				Remotes.PetAction:FireServer('reroll', entry.petId, entry.mutation)
+			end,
+		})
+		local sellButton = Ui.button(row, {
+			text = 'Sell 1',
+			size = UDim2.new(0.5, -18, 0, 34),
+			position = UDim2.fromOffset(12, 144),
+			color = Theme.gold,
+			textColor = Theme.onAccent,
+			textSize = Theme.text.small,
+			onClick = function()
+				Remotes.PetAction:FireServer('sell', entry.petId, entry.mutation)
+			end,
+		})
+		local sellAllButton = Ui.button(row, {
+			text = 'Sell all',
+			size = UDim2.new(0.5, -18, 0, 34),
+			position = UDim2.new(0.5, 6, 0, 144),
+			color = Theme.danger,
+			textSize = Theme.text.small,
+			onClick = function()
+				Remotes.PetAction:FireServer('sellall', entry.petId, entry.mutation)
 			end,
 		})
 		onRefresh(function()
@@ -1129,6 +1259,9 @@ local function buildPenTab()
 			local rerollCost = ExtrasAny.traits.rerollCost
 			traitButton.Text = 'Reroll ' .. Format.num(rerollCost)
 			Ui.setButtonEnabled(traitButton, st.coins >= rerollCost)
+			local unit = Formula.sellValue(live.rarity, live.mutation)
+			sellButton.Text = 'Sell +' .. Format.num(unit)
+			sellAllButton.Text = 'Sell x' .. tostring(live.count or 1) .. ' +' .. Format.num(unit * (live.count or 1))
 		end)
 		addRow(row)
 	end

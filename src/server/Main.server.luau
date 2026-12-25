@@ -19,6 +19,7 @@ local Market = require(script.Parent.Market)
 local Meta = require(script.Parent.Meta)
 local Guild = require(script.Parent.Guild)
 local Wild = require(script.Parent.Wild)
+local Treasure = require(script.Parent.Treasure)
 
 local Shared = game:GetService('ReplicatedStorage'):WaitForChild('Shared')
 local Formula = require(Shared:WaitForChild('Formula'))
@@ -38,6 +39,7 @@ Launch.start()
 Trade.start()
 Market.start()
 Wild.start()
+Treasure.start()
 
 local slotByUser: { [number]: number } = {}
 

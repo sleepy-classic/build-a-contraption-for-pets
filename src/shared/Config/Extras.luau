@@ -148,4 +148,30 @@ return {
 		radius = 30,
 		heights = 0.05,
 	},
+	boosts = {
+		items = {
+			{ id = 'coins', name = 'Coin Surge', desc = 'x2 coins for 15 minutes', cost = 6000, seconds = 900, kind = 'coins' },
+			{ id = 'luck', name = 'Luck Charm', desc = 'x2 luck for 15 minutes', cost = 9000, seconds = 900, kind = 'luck' },
+			{ id = 'golden', name = 'Golden Hour', desc = 'x3 coins for 5 minutes', cost = 15000, seconds = 300, kind = 'golden' },
+			{ id = 'luckyball', name = 'Lucky Ball', desc = 'Fills one Lucky Ball for your next launch', cost = 5000, kind = 'luckyball' },
+		},
+	},
+	themes = {
+		order = { 'Sunset', 'Neon', 'Aurora', 'Gold' },
+		defs = {
+			Sunset = { name = 'Sunset Base', cost = 8000 },
+			Neon = { name = 'Neon Base', cost = 30000 },
+			Aurora = { name = 'Aurora Base', cost = 75000 },
+			Gold = { name = 'Gold Base', cost = 200000 },
+		},
+	},
+	treasure = {
+		interval = 150,
+		life = 60,
+		minCoins = 800,
+		maxCoins = 6000,
+		gearChance = 0.25,
+		bigGearChance = 0.05,
+		luckyChance = 0.1,
+	},
 }

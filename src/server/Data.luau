@@ -62,6 +62,7 @@ local function defaultState(): any
 			guild = '',
 			guildBonus = 0,
 			offlineOffer = 0,
+			themes = {},
 		},
 		stats = {
 			launches = 0,

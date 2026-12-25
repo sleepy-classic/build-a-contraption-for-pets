@@ -179,6 +179,88 @@ local function buySeasonPremium(player: Player, state: any)
 	Game.sync(player)
 end
 
+local function buyBoost(player: Player, state: any, id: any)
+	if type(id) ~= 'string' then
+		return
+	end
+	local item: any = nil
+	for _, entry in ExtrasAny.boosts.items do
+		if entry.id == id then
+			item = entry
+		end
+	end
+	if not item then
+		return
+	end
+	if state.coins < item.cost then
+		Game.toast(player, 'Not enough coins', 'warn')
+		return
+	end
+	if item.kind == 'luckyball' and state.luckyBalls >= Formula.luckyCap(state) then
+		Game.toast(player, 'Your Lucky Balls are already full', 'warn')
+		return
+	end
+	state.coins -= item.cost
+	local now = os.time()
+	if item.kind == 'coins' then
+		state.boosts.coinsUntil = math.max(state.boosts.coinsUntil or 0, now) + item.seconds
+	elseif item.kind == 'luck' then
+		state.boosts.luckUntil = math.max(state.boosts.luckUntil or 0, now) + item.seconds
+	elseif item.kind == 'golden' then
+		state.boosts.goldenUntil = math.max(state.boosts.goldenUntil or 0, now) + item.seconds
+	elseif item.kind == 'luckyball' then
+		state.luckyBalls = math.min(Formula.luckyCap(state), state.luckyBalls + 1)
+	end
+	Game.toast(player, item.name .. ' activated! ' .. item.desc, 'good')
+	Game.sync(player)
+end
+
+local function buyTheme(player: Player, state: any, id: any)
+	if type(id) ~= 'string' or not table.find(ExtrasAny.themes.order, id) then
+		return
+	end
+	local def = ExtrasAny.themes.defs[id]
+	if not def then
+		return
+	end
+	state.flags.themes = state.flags.themes or {}
+	if state.flags.themes[id] then
+		return
+	end
+	if state.coins < def.cost then
+		Game.toast(player, 'Not enough coins', 'warn')
+		return
+	end
+	state.coins -= def.cost
+	state.flags.themes[id] = true
+	state.flags.skin = id
+	Game.toast(player, def.name .. ' unlocked and equipped!', 'good')
+	World.updateBase(player.UserId, state, true)
+	Game.sync(player)
+end
+
+local function equipTheme(player: Player, state: any, id: any)
+	if type(id) ~= 'string' then
+		return
+	end
+	if id == '' or id == 'Day' then
+		state.flags.skin = ''
+		Game.toast(player, 'Classic base theme equipped', 'info')
+	else
+		if not table.find(ExtrasAny.themes.order, id) then
+			return
+		end
+		state.flags.themes = state.flags.themes or {}
+		if not state.flags.themes[id] then
+			return
+		end
+		state.flags.skin = id
+		Game.toast(player, ExtrasAny.themes.defs[id].name .. ' equipped', 'good')
+	end
+	World.updateBase(player.UserId, state, true)
+	Game.sync(player)
+end
+
 local function ascend(player: Player, state: any)
 	if Formula.launcherLevel(state.launcher) < 10 then
 		Game.toast(player, 'Reach launcher level 10 to Ascend', 'warn')
@@ -239,6 +321,12 @@ function Meta.handle(player: Player, action: any, a: any, b: any)
 		buySeasonPremium(player, state)
 	elseif action == 'ascend' then
 		ascend(player, state)
+	elseif action == 'boost' then
+		buyBoost(player, state, a)
+	elseif action == 'theme_buy' then
+		buyTheme(player, state, a)
+	elseif action == 'theme_equip' then
+		equipTheme(player, state, a)
 	end
 end
 

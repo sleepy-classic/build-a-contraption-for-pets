@@ -605,11 +605,7 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 					desc.Color = tier.color
 				elseif role == 'dome' then
 					desc.Color = tier.color:Lerp(Color3.new(1, 1, 1), 0.65)
-				elseif role == 'core' then
-					desc.Color = tier.accent
-				elseif role == 'door' then
-					desc.Color = tier.accent
-				elseif role == 'crown' then
+				elseif role == 'core' or role == 'door' or role == 'crown' then
 					desc.Color = tier.accent
 				end
 			end

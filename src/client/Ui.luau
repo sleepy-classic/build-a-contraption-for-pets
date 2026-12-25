@@ -88,11 +88,12 @@ function Ui.label(parent: Instance, opts: any): TextLabel
 end
 
 local function scaleOf(button: GuiButton): UIScale
-	local scale = button:FindFirstChildOfClass('UIScale')
-	if not scale then
-		scale = Instance.new('UIScale')
-		scale.Parent = button
+	local existing = button:FindFirstChildOfClass('UIScale')
+	if existing then
+		return existing
 	end
+	local scale = Instance.new('UIScale')
+	scale.Parent = button
 	return scale
 end
 
@@ -178,9 +179,11 @@ end
 function Ui.setButtonEnabled(button: TextButton, enabled: boolean)
 	button.Active = enabled
 	button:SetAttribute('Enabled', enabled)
-	local base = button:GetAttribute('BaseTransparency')
-	if type(base) ~= 'number' then
-		base = button.BackgroundTransparency
+	local base = button.BackgroundTransparency
+	local stored = button:GetAttribute('BaseTransparency')
+	if type(stored) == 'number' then
+		base = stored
+	else
 		button:SetAttribute('BaseTransparency', base)
 	end
 	local scale = button:FindFirstChildOfClass('UIScale')
@@ -194,9 +197,14 @@ function Ui.setButtonEnabled(button: TextButton, enabled: boolean)
 		button.BackgroundTransparency = math.min(1, base + 0.45)
 		button.TextTransparency = 0.35
 	end
+	local strokeBase = 0.8
+	local storedStroke = button:GetAttribute('BaseStroke')
+	if type(storedStroke) == 'number' then
+		strokeBase = storedStroke
+	end
 	for _, child in button:GetChildren() do
 		if child:IsA('UIStroke') then
-			child.Transparency = if enabled then (button:GetAttribute('BaseStroke') or 0.8) else 0.92
+			child.Transparency = if enabled then strokeBase else 0.92
 		end
 	end
 end
@@ -226,7 +234,7 @@ function Ui.pill(parent: Instance, opts: any): TextLabel
 	return label
 end
 
-local function makeGlyph(box: Frame, size: number, color: Color3)
+local function makeGlyph(box: Frame, color: Color3)
 	local function part(px: number, py: number, w: number, h: number, rot: number?, round: boolean?): Frame
 		local f = Instance.new('Frame')
 		f.Size = UDim2.fromOffset(w, h)
@@ -254,7 +262,7 @@ function Ui.icon(parent: Instance, kind: string, size: number, color: Color3): F
 	box.AnchorPoint = Vector2.new(0.5, 0.5)
 	box.Position = UDim2.fromScale(0.5, 0.5)
 	box.Parent = parent
-	local part = makeGlyph(box, size, color)
+	local part = makeGlyph(box, color)
 	local s = size
 	if kind == 'shop' then
 		part(s * 0.5, s * 0.62, s * 0.62, s * 0.46, 0, true)

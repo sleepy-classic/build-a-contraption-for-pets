@@ -27,11 +27,11 @@ local remoteBusy: { [number]: boolean } = {}
 local revealToken = 0
 local revealGui: ScreenGui? = nil
 local revealCard: any = nil
-local revealRarity: TextLabel? = nil
-local revealName: TextLabel? = nil
-local revealStatus: TextLabel? = nil
-local revealScale: UIScale? = nil
-local revealStroke: UIStroke? = nil
+local revealRarity: any = nil
+local revealName: any = nil
+local revealStatus: any = nil
+local revealScale: any = nil
+local revealStroke: any = nil
 
 local PAD_TIME = 0.085
 
@@ -192,11 +192,11 @@ local function endCamera(state: any)
 end
 
 local function wideShot(origin: Vector3, sway: number): CFrame
-	return CFrame.lookAt(origin + Vector3(-2 + sway, 30, 48), origin + Vector3(0, 6, 0))
+	return CFrame.lookAt(origin + Vector3.new(-2 + sway, 30, 48), origin + Vector3.new(0, 6, 0))
 end
 
 local function catcherShot(origin: Vector3): CFrame
-	return CFrame.lookAt(origin + Vector3(45, 16, 25), origin + Vector3(33, 10.5, 2))
+	return CFrame.lookAt(origin + Vector3.new(45, 16, 25), origin + Vector3.new(33, 10.5, 2))
 end
 
 local function newPart(shape: Enum.PartType, size: Vector3, color: Color3, material: Enum.Material, cf: CFrame): Part
@@ -445,11 +445,11 @@ end
 local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: boolean, cam: any, lowFx: boolean, shakeOn: boolean)
 	local rarityDef = Rarities.defs[payload.rarity] or Rarities.defs.Common
 	local rarityIndex = rarityDef.index
-	local popPos = origin + WorldCfg.catcherMouth + Vector3(4, 9.6, 0)
+	local popPos = origin + WorldCfg.catcherMouth + Vector3.new(4, 9.6, 0)
 
 	playRaritySting(rarityIndex)
 	if cam then
-		aimCamera(cam, CFrame.lookAt(popPos + Vector3(12, 5, 20), popPos + Vector3(0, -1, 0)), 56)
+		aimCamera(cam, CFrame.lookAt(popPos + Vector3.new(12, 5, 20), popPos + Vector3.new(0, -1, 0)), 56)
 		if shakeOn and rarityIndex >= 5 then
 			cam.shake = 0.45 + 0.12 * (rarityIndex - 5)
 		end
@@ -502,10 +502,10 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 	end
 
 	local camera = Workspace.CurrentCamera
-	local camPos = if camera then camera.CFrame.Position else popPos + Vector3(0, 6, 20)
+	local camPos = if camera then camera.CFrame.Position else popPos + Vector3.new(0, 6, 20)
 	local toCam = camPos - popPos
 	local facing = math.atan2(toCam.X, toCam.Z)
-	local basePivot = CFrame.new(popPos + Vector3(0, 0.6, 0)) * CFrame.Angles(0, facing, 0)
+	local basePivot = CFrame.new(popPos + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, facing, 0)
 
 	local start = os.clock()
 	while true do
@@ -539,7 +539,7 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 		task.wait()
 	end
 
-	local penTarget = origin + Vector3(WorldCfg.penCenter.X, 1.4, WorldCfg.penCenter.Z - WorldCfg.penSize / 2 + 2)
+	local penTarget = origin + Vector3.new(WorldCfg.penCenter.X, 1.4, WorldCfg.penCenter.Z - WorldCfg.penSize / 2 + 2)
 	local runFrom = basePivot.Position
 	local runStart = os.clock()
 	Client.playSound('petRun', 0.4)
@@ -561,7 +561,7 @@ local function popCapsuleAndReveal(origin: Vector3, base: Instance, payload: any
 	local color = rarityDef.color
 	local glow = rarityDef.glow
 	local mouth = origin + WorldCfg.catcherMouth
-	local hoverPos = mouth + Vector3(4, 9.6, 0)
+	local hoverPos = mouth + Vector3.new(4, 9.6, 0)
 	if cam then
 		aimCamera(cam, catcherShot(origin), 58)
 	end
@@ -578,12 +578,12 @@ local function popCapsuleAndReveal(origin: Vector3, base: Instance, payload: any
 		end)
 	end
 
-	local capsule, outer, core = makeCapsule(mouth + Vector3(0, 1.6, 0), color, glow)
+	local capsule, outer, core = makeCapsule(mouth + Vector3.new(0, 1.6, 0), color, glow)
 	local riseStart = os.clock()
 	while true do
 		local t = math.clamp((os.clock() - riseStart) / 0.32, 0, 1)
 		local eased = 1 - (1 - t) * (1 - t)
-		local pos = (mouth + Vector3(0, 1.6, 0)):Lerp(hoverPos, eased)
+		local pos = (mouth + Vector3.new(0, 1.6, 0)):Lerp(hoverPos, eased)
 		poseCapsule(outer, core, CFrame.new(pos), 0.25 + 0.75 * math.min(1, easeOutBack(t)), nil, t * 6)
 		if t >= 1 then
 			break
@@ -644,19 +644,19 @@ local function playOwnSequence(base: Instance, payload: any)
 		end
 	end
 
-	local orb = makeOrb(origin + WorldCfg.launcherMouth + Vector3(1.2, 0, 0), color, lowFx)
+	local orb = makeOrb(origin + WorldCfg.launcherMouth + Vector3.new(1.2, 0, 0), color, lowFx)
 	local ok, err = pcall(function()
 		Client.playSound('ballDrop', 0.45)
 		local grow = TweenService:Create(orb, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = Vector3.new(1.5, 1.5, 1.5) })
 		grow:Play()
 		grow.Completed:Wait()
 
-		local firstTarget = origin + WorldCfg.padPos(1) + Vector3(0, 1.4, 0)
+		local firstTarget = origin + WorldCfg.padPos(1) + Vector3.new(0, 1.4, 0)
 		flyOrb(orb, CFrame.new(firstTarget), 0.16, 1.0)
 		for pad = 1, WorldCfg.padCount do
 			local model = base:FindFirstChild('PadPart_' .. pad)
 			local partId = if model then model:GetAttribute('PartId') else nil
-			local target = origin + WorldCfg.padPos(pad) + Vector3(0, 1.4, 0)
+			local target = origin + WorldCfg.padPos(pad) + Vector3.new(0, 1.4, 0)
 			if pad > 1 then
 				local hop = 0.9
 				if type(partId) == 'string' and PartsCfg.byId[partId] then
@@ -673,7 +673,7 @@ local function playOwnSequence(base: Instance, payload: any)
 				aimCamera(cam, wideShot(origin, math.sin(os.clock() * 1.4) * 2.5), 64)
 			end
 		end
-		flyOrb(orb, CFrame.new(origin + WorldCfg.catcherMouth + Vector3(0, 1.2, 0)), 0.16, 1.6)
+		flyOrb(orb, CFrame.new(origin + WorldCfg.catcherMouth + Vector3.new(0, 1.2, 0)), 0.16, 1.6)
 		ringPuff(origin + WorldCfg.catcherMouth, color, lowFx)
 		orb:Destroy()
 
@@ -743,7 +743,7 @@ function LaunchFx.playRemote(userId: number, payload: any)
 			local orb = makeOrb(origin + WorldCfg.launcherMouth, rarityDef.glow, true)
 			orb.Size = Vector3.new(1.3, 1.3, 1.3)
 			for pad = 1, WorldCfg.padCount do
-				local target = origin + WorldCfg.padPos(pad) + Vector3(0, 1.4, 0)
+				local target = origin + WorldCfg.padPos(pad) + Vector3.new(0, 1.4, 0)
 				flyOrb(orb, CFrame.new(target), 0.075, 0.9)
 				local model = base:FindFirstChild('PadPart_' .. pad)
 				if model then
@@ -751,9 +751,9 @@ function LaunchFx.playRemote(userId: number, payload: any)
 				end
 				ringPuff(target - Vector3.new(0, 1.1, 0), rarityDef.glow, lowFx)
 			end
-			flyOrb(orb, CFrame.new(origin + WorldCfg.catcherMouth + Vector3(0, 1.2, 0)), 0.12, 1.3)
+			flyOrb(orb, CFrame.new(origin + WorldCfg.catcherMouth + Vector3.new(0, 1.2, 0)), 0.12, 1.3)
 			orb:Destroy()
-			local popPos = origin + WorldCfg.catcherMouth + Vector3(4, 9.6, 0)
+			local popPos = origin + WorldCfg.catcherMouth + Vector3.new(4, 9.6, 0)
 			burstFlash(popPos, rarityDef.glow, if rarityDef.index >= 5 then 12 else 7, 0.4)
 			if rarityDef.index >= 5 then
 				lightPillar(popPos, rarityDef.glow, 80, 1.1)

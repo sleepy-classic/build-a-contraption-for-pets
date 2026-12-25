@@ -304,7 +304,6 @@ function Hud.layout()
 	topRight.AnchorPoint = Vector2.new(1, 0)
 	topRight.Position = UDim2.new(1, -8, 0, 8)
 
-	local walletW = 308 * scale
 	local walletH = 38 * scale
 
 	navScale.Scale = scale

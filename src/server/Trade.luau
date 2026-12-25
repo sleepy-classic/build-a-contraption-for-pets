@@ -198,6 +198,8 @@ local function execute(trade: any)
 	end
 	stateA.stats.trades += 1
 	stateB.stats.trades += 1
+	Game.bumpQuest(stateA, 'trades', 1)
+	Game.bumpQuest(stateB, 'trades', 1)
 	Game.addSeasonXp(stateA, Extras.season.xp.trade)
 	Game.addSeasonXp(stateB, Extras.season.xp.trade)
 	local id = trade.id

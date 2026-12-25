@@ -143,6 +143,15 @@ builders.pendulum = function(def, model)
 	swing.WorldPivot = CFrame.new(0, 3.15, 0)
 end
 
+builders.tesla = function(def, model)
+	plate('Base', def.color2, Vector3.new(3.2, 0.35, 3.2), CFrame.new(0, 0.18, 0), model, Enum.Material.Metal)
+	for i = 1, 4 do
+		part('Coil' .. i, Enum.PartType.Cylinder, def.color, Enum.Material.Metal, Vector3.new(0.36, 1.7 - i * 0.12, 1.7 - i * 0.12), CFrame.new(0, 0.55 + (i - 1) * 0.42, 0) * CFrame.Angles(0, 0, math.rad(90)), model)
+	end
+	part('Orb', Enum.PartType.Ball, def.color2, Enum.Material.Neon, Vector3.new(1.5, 1.5, 1.5), CFrame.new(0, 2.85, 0), model)
+	plate('Ring', def.color2, Vector3.new(2.2, 0.14, 2.2), CFrame.new(0, 0.42, 0), model, Enum.Material.Neon).Transparency = 0.25
+end
+
 function PartFactory.build(partId: string): Model
 	local def = Parts.byId[partId]
 	assert(def, 'unknown part ' .. tostring(partId))

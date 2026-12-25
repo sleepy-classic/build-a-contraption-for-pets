@@ -138,6 +138,11 @@ local function addIdlePart(model: Instance)
 				table.insert(info.dominoes, d)
 			end
 		end
+	elseif partId == 'tesla' then
+		local orb = model:FindFirstChild('Orb')
+		if orb and orb:IsA('BasePart') then
+			info.orb = { part = orb, cf = orb.CFrame, size = orb.Size }
+		end
 	end
 	idleParts[model] = info
 end
@@ -410,6 +415,13 @@ local function update(dt: number)
 					end
 					d.part.CFrame = d.cf * CFrame.Angles(0, 0, math.rad(-70) * p)
 				end
+			elseif partId == 'tesla' and info.orb then
+				local pulse = 1 + 0.09 * math.sin(t * 6 + info.phase)
+				if since < 0.5 then
+					pulse = 1 + 0.5 * (1 - since / 0.5)
+				end
+				info.orb.part.Size = info.orb.size * pulse
+				info.orb.part.Transparency = 0.1 + 0.12 * math.abs(math.sin(t * 5 + info.phase))
 			end
 		end
 	end

@@ -773,6 +773,16 @@ local function buildDecor(base: Folder, origin: Vector3, state: any)
 					uprightCyl('ArchNeonPost', 0.9, 7.0, Color3.fromRGB(64, 224, 255), Enum.Material.Neon, p + Vector3.new(3.2, 3.5, 0), model)
 					block('ArchNeonBeam', Vector3.new(8.0, 0.8, 0.8), Color3.fromRGB(150, 112, 255), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 7.2, 0)), model)
 					sphere('ArchStar', 1.3, Color3.fromRGB(255, 208, 70), Enum.Material.Neon, p + Vector3.new(0, 8.2, 0), model)
+				elseif itemId == 'carousel' then
+					flatDisc('CarouselBase', 8.0, 0.7, STONE, Enum.Material.Slate, p + Vector3.new(0, 0.35, 0), model)
+					uprightCyl('CarouselPole', 1.2, 5.0, Color3.fromRGB(255, 208, 70), Enum.Material.Metal, p + Vector3.new(0, 2.9, 0), model)
+					flatDisc('CarouselTop', 8.4, 0.5, Color3.fromRGB(255, 92, 200), Enum.Material.Neon, p + Vector3.new(0, 5.4, 0), model)
+					for i = 0, 3 do
+						local a = (i / 4) * math.pi * 2
+						local seat = sphere('CarouselSeat', 1.6, Color3.fromRGB(64, 224, 255), Enum.Material.SmoothPlastic, p + Vector3.new(math.cos(a) * 2.7, 2.2, math.sin(a) * 2.7), model)
+						seat.CastShadow = true
+						uprightCyl('CarouselRod', 0.22, 2.6, Color3.fromRGB(255, 208, 70), Enum.Material.Metal, p + Vector3.new(math.cos(a) * 2.7, 3.9, math.sin(a) * 2.7), model)
+					end
 				end
 			end
 		end

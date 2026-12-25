@@ -34,6 +34,8 @@ local Live: any = {
 		{ id = 'eventLaunch', name = 'Launch during a Sky Event', stat = 'eventLaunches', goal = 5, coins = 1800 },
 		{ id = 'visitBase', name = 'Visit another base', stat = 'visits', goal = 1, coins = 1000 },
 		{ id = 'epicCatch', name = 'Catch an Epic or better', stat = 'epicPlus', goal = 1, coins = 4000 },
+		{ id = 'feedPet', name = 'Feed 5 pets', stat = 'feeds', goal = 5, coins = 1500 },
+		{ id = 'tradeOnce', name = 'Complete a trade', stat = 'trades', goal = 1, coins = 2000 },
 	},
 	questAllBonus = { coins = 5000, luckyBalls = 1 },
 	luckyBall = { interval = 600, baseCap = 3 },

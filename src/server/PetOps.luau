@@ -62,6 +62,7 @@ local function feed(player: Player, petId: string, mutation: string?)
 	state.coins -= cost
 	entry.grow = grow + 1
 	state.stats.feeds += 1
+	Game.bumpQuest(state, 'feeds', 1)
 	Game.toast(player, 'Your pet grew to size ' .. tostring(grow + 1), 'good')
 	World.updateBase(player.UserId, state)
 	Game.sync(player)

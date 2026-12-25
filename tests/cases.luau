@@ -159,10 +159,10 @@ check('all part ids resolve', (function()
 	for _, id in Parts.order do
 		if not Formula.partCost(id, 1) then return false end
 	end
-	return #Parts.order == 10
+	return #Parts.order == 11
 end)())
 
-check('quests table has 8 quests', #Live.quests == 8, #Live.quests)
+check('quests table has 10 quests', #Live.quests == 10, #Live.quests)
 check('daily has 7 days', #Live.daily == 7)
 
 local Extras = __CONFIG.Extras

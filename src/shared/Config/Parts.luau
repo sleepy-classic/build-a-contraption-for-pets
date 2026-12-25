@@ -22,6 +22,7 @@ local list: { PartDef } = {
 	{ id = 'gong', name = 'Golden Gong', cost = 600, luck = 0.070, hop = 2.8, desc = 'One ring and the luck pours out.', color = Color3.fromRGB(255, 197, 61), color2 = Color3.fromRGB(180, 120, 20) },
 	{ id = 'slingshot', name = 'Slingshot', cost = 340, luck = 0.045, hop = 4.0, desc = 'Stretch, snap, off it goes.', color = Color3.fromRGB(170, 110, 70), color2 = Color3.fromRGB(255, 110, 110) },
 	{ id = 'pendulum', name = 'Pendulum', cost = 300, luck = 0.035, hop = 1.8, desc = 'Swings back and forth all day.', color = Color3.fromRGB(160, 170, 200), color2 = Color3.fromRGB(255, 197, 61) },
+	{ id = 'tesla', name = 'Tesla Coil', cost = 750, luck = 0.080, hop = 5.0, desc = 'Crackles with pure luck.', color = Color3.fromRGB(150, 112, 255), color2 = Color3.fromRGB(64, 224, 255) },
 }
 
 local order: { string } = {}

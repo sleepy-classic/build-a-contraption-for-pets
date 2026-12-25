@@ -73,6 +73,7 @@ return {
 			{ id = 'statue', name = 'Golden Statue', cost = 30000 },
 			{ id = 'playground', name = 'Pet Playground', cost = 75000 },
 			{ id = 'arch', name = 'Neon Arch', cost = 150000 },
+			{ id = 'carousel', name = 'Pet Carousel', cost = 250000 },
 		},
 	},
 	traits = {
@@ -87,12 +88,14 @@ return {
 		rerollCost = 2000,
 	},
 	hats = {
-		order = { 'top', 'crown', 'wizard', 'halo' },
+		order = { 'top', 'crown', 'wizard', 'halo', 'party', 'flower' },
 		defs = {
 			top = { name = 'Top Hat', needStat = 'petsCaught', need = 40 },
 			crown = { name = 'Crown', needStat = 'bestRarity', need = 6 },
 			wizard = { name = 'Wizard Hat', needStat = 'fusions', need = 8 },
 			halo = { name = 'Halo', needStat = 'petsCaught', need = 400 },
+			party = { name = 'Party Hat', needStat = 'wheelSpins', need = 5 },
+			flower = { name = 'Flower Crown', needStat = 'feeds', need = 40 },
 		},
 	},
 	achievements = {

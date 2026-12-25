@@ -197,6 +197,18 @@ local function addHat(model: Model, hatId: string, spec: Spec, cell: number)
 			local a = (i / 8) * math.pi * 2
 			extraBlock('Halo', gold, Enum.Material.Neon, Vector3.new(cell * 0.5, cell * 0.22, cell * 0.5), CFrame.new(math.cos(a) * cell * 1.35, top + cell * 1.15, z + math.sin(a) * cell * 1.35), model)
 		end
+	elseif hatId == 'party' then
+		extraBlock('HatCone', Color3.fromRGB(255, 92, 200), Enum.Material.SmoothPlastic, Vector3.new(cell * 1.9, cell * 0.5, cell * 1.9), CFrame.new(0, top + cell * 0.3, z), model)
+		extraBlock('HatCone', Color3.fromRGB(64, 224, 255), Enum.Material.SmoothPlastic, Vector3.new(cell * 1.35, cell * 0.55, cell * 1.35), CFrame.new(0, top + cell * 0.82, z), model)
+		extraBlock('HatCone', Color3.fromRGB(255, 208, 70), Enum.Material.SmoothPlastic, Vector3.new(cell * 0.8, cell * 0.55, cell * 0.8), CFrame.new(0, top + cell * 1.35, z), model)
+		extraBlock('HatPom', Color3.fromRGB(255, 255, 255), Enum.Material.Neon, Vector3.new(cell * 0.5, cell * 0.5, cell * 0.5), CFrame.new(0, top + cell * 1.85, z), model)
+	elseif hatId == 'flower' then
+		local colors = { Color3.fromRGB(255, 130, 176), Color3.fromRGB(255, 224, 120), Color3.fromRGB(120, 220, 255) }
+		for i = 0, 5 do
+			local a = (i / 6) * math.pi * 2
+			extraBlock('FlowerPetal', colors[(i % 3) + 1], Enum.Material.SmoothPlastic, Vector3.new(cell * 0.55, cell * 0.28, cell * 0.55), CFrame.new(math.cos(a) * cell * 1.15, top + cell * 0.35, z + math.sin(a) * cell * 1.15), model)
+		end
+		extraBlock('FlowerCenter', Color3.fromRGB(255, 208, 70), Enum.Material.Neon, Vector3.new(cell * 0.55, cell * 0.34, cell * 0.55), CFrame.new(0, top + cell * 0.4, z), model)
 	end
 end
 

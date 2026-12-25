@@ -358,7 +358,7 @@ function World.createBase(slot: number, userId: number): Folder
 	crown:SetAttribute('TierPart', 'crown')
 	newPart('Barrel', Enum.PartType.Cylinder, Vector3.new(4.2, 3.8, 3.8), METAL, Enum.Material.Metal, CFrame.new(origin + Vector3.new(lx + 5.4, 10.5, 0)), launcher)
 	flatDisc('BarrelRing', 4.8, 0.5, tierDef.accent, Enum.Material.Neon, origin + Vector3.new(lx + 3.6, 10.5, 0), launcher).Transparency = 0.2
-	local door = block('Door', Vector3.new(0.4, 3.8, 4.0), tierDef.accent, Enum.Material.Metal, CFrame.new(origin + Vector3.new(lx + 6.8, 10.5, 0)), launcher)
+	local door = block('Door', Vector3.new(0.4, 3.8, 4.0), tierDef.accent, Enum.Material.Metal, CFrame.new(origin + Vector3.new(lx + 7.8, 10.5, 0)), launcher)
 	door:SetAttribute('TierPart', 'door')
 	for i = 1, 2 do
 		faceDisc('Gear', 2.8, 0.5, tierDef.accent, Enum.Material.Metal, origin + Vector3.new(lx - 1.6 + i * 2.6, 4.4, -4.25), launcher)
@@ -421,7 +421,7 @@ function World.createBase(slot: number, userId: number): Folder
 	flatDisc('BasinInner', 7.4, 1.5, Color3.fromRGB(40, 52, 78), Enum.Material.Metal, origin + Vector3.new(cx, 10.05, 0), catcher)
 	local lid = block('Lid', Vector3.new(8, 0.7, 8), Color3.fromRGB(255, 197, 61), Enum.Material.Metal, CFrame.new(origin + Vector3.new(cx, 11.2, 0)), catcher)
 	newPart('Chute', Enum.PartType.Cylinder, Vector3.new(3.4, 3.2, 3.2), METAL, Enum.Material.Metal, CFrame.new(origin + Vector3.new(cx - 4.6, 9.5, 0)), catcher)
-	flatDisc('ChuteRing', 4.2, 0.45, Color3.fromRGB(255, 197, 61), Enum.Material.Neon, origin + Vector3.new(cx - 6.3, 9.5, 0), catcher).Transparency = 0.15
+	newPart('ChuteRing', Enum.PartType.Cylinder, Vector3.new(0.45, 4.2, 4.2), Color3.fromRGB(255, 197, 61), Enum.Material.Neon, CFrame.new(origin + Vector3.new(cx - 6.35, 9.5, 0)), catcher).Transparency = 0.15
 	local catcherMouth = newPart('Mouth', Enum.PartType.Block, Vector3.new(1, 1, 1), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(origin + WorldCfg.catcherMouth), catcher)
 	catcherMouth.Transparency = 1
 	uprightCyl('Signal', 0.6, 3.2, Color3.fromRGB(255, 197, 61), Enum.Material.Neon, origin + Vector3.new(cx, 13.2, 3.4), catcher)
@@ -476,12 +476,12 @@ function World.createBase(slot: number, userId: number): Folder
 		flatDisc('Top', 4.6, 0.35, Color3.fromRGB(255, 197, 61), Enum.Material.Neon, p + Vector3.new(0, 1.62, 0), ped).Transparency = 0.1
 	end
 
-	local boardPos = origin + WorldCfg.skyBoardPos
-	local skyBoard = block('SkyBoard', Vector3.new(8, 4.4, 0.5), Color3.fromRGB(30, 40, 68), Enum.Material.Metal, CFrame.new(boardPos + Vector3.new(0, 4.4, 0)), base)
+	local boardBase = origin + Vector3.new(WorldCfg.skyBoardPos.X, 0, WorldCfg.skyBoardPos.Z)
+	local skyBoard = block('SkyBoard', Vector3.new(8, 4.4, 0.5), Color3.fromRGB(30, 40, 68), Enum.Material.Metal, CFrame.new(boardBase + Vector3.new(0, 6.4, 0)), base)
 	skyBoard:SetAttribute('SkyBoard', true)
 	label3D(skyBoard, 'SKY BOARD', 'Visit other players', Color3.fromRGB(90, 200, 255))
 	for _, side in { -1, 1 } do
-		uprightCyl('SkyBoardLeg', 0.5, 4.4, METAL, Enum.Material.Metal, boardPos + Vector3.new(side * 3.1, 2.2, 0), base)
+		uprightCyl('SkyBoardLeg', 0.5, 4.4, METAL, Enum.Material.Metal, boardBase + Vector3.new(side * 3.1, 2.2, 0), base)
 	end
 	local prompt = Instance.new('ProximityPrompt')
 	prompt.Name = 'VisitPrompt'
@@ -507,7 +507,7 @@ function World.createBase(slot: number, userId: number): Folder
 	local decor = Instance.new('Folder')
 	decor.Name = 'Decor'
 	decor.Parent = base
-	for _, t in { { -52, -30, 1.0 }, { -50, 8, 0.9 }, { -44, -44, 1.1 }, { -20, -48, 0.95 }, { 10, -50, 1.05 }, { 40, -46, 0.9 }, { 54, -18, 1.0 }, { 52, 16, 0.85 }, { 46, 50, 1.0 }, { 8, 52, 1.1 }, { -18, 50, 0.9 }, { -52, 44, 0.95 } } do
+	for _, t in { { -49, -28, 1.0 }, { -50, 8, 0.9 }, { -40, -40, 1.1 }, { -20, -48, 0.95 }, { 10, -50, 1.05 }, { 38, -42, 0.9 }, { 54, -18, 1.0 }, { 52, 16, 0.85 }, { 34, 46, 1.0 }, { 8, 52, 1.1 }, { -18, 50, 0.9 }, { -40, 38, 0.95 } } do
 		addTree(origin, Vector3.new(t[1], 0, t[2]), t[3], decor)
 	end
 	for _, b in { { -34, -40, 1.0 }, { 26, -42, 1.1 }, { 46, 30, 0.9 }, { -14, 42, 1.0 }, { 6, -30, 0.85 } } do
@@ -526,7 +526,7 @@ function World.createBase(slot: number, userId: number): Folder
 		end
 	end
 	addLamp(origin, Vector3.new(-12, 0, -13.5), skin.accent, decor)
-	addLamp(origin, Vector3.new(16, 0, 13.5), skin.accent, decor)
+	addLamp(origin, Vector3.new(13, 0, 16), skin.accent, decor)
 
 	base.Parent = bases
 	return base
@@ -694,7 +694,7 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 			if ok and model then
 				local col = (i - 1) % 8
 				local row = math.floor((i - 1) / 8)
-				local pos = origin + Vector3.new(WorldCfg.penCenter.X - 11.5 + col * 3.2, 0.55, WorldCfg.penCenter.Z - 11 + row * 3.6)
+				local pos = origin + Vector3.new(WorldCfg.penCenter.X - 11.5 + col * 3.2, 1.55, WorldCfg.penCenter.Z - 11 + row * 3.6)
 				model:PivotTo(CFrame.new(pos) * CFrame.Angles(0, (i * 0.7) % (math.pi * 2), 0))
 				model:SetAttribute('BaseUserId', userId)
 				model:SetAttribute('Phase', i * 0.37)
@@ -720,7 +720,7 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 			if ok and model then
 				local offset = WorldCfg.pedestalPositions[i]
 				model.Name = 'ShowPet_' .. i
-				model:PivotTo(CFrame.new(origin + offset + Vector3.new(0, 2.1, 0)))
+				model:PivotTo(CFrame.new(origin + offset + Vector3.new(0, 2.9, 0)))
 				model:SetAttribute('BaseUserId', userId)
 				model:SetAttribute('Phase', i * 1.1)
 				model.Parent = base

@@ -496,16 +496,16 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 		task.wait(0.8)
 		return
 	end
+	local camera = Workspace.CurrentCamera
+	local camPos = if camera then camera.CFrame.Position else popPos + Vector3.new(0, 6, 20)
+	local toCam = camPos - popPos
+	local facing = math.atan2(-toCam.X, -toCam.Z)
+	local basePivot = CFrame.new(popPos + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, facing, 0)
+	poseRig(rig, basePivot, 0.06)
 	pet.Parent = Workspace
 	if payload.mutation and Mutations.defs[payload.mutation] then
 		addAura(pet, Mutations.defs[payload.mutation].color, lowFx)
 	end
-
-	local camera = Workspace.CurrentCamera
-	local camPos = if camera then camera.CFrame.Position else popPos + Vector3.new(0, 6, 20)
-	local toCam = camPos - popPos
-	local facing = math.atan2(toCam.X, toCam.Z)
-	local basePivot = CFrame.new(popPos + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, facing, 0)
 
 	local start = os.clock()
 	while true do

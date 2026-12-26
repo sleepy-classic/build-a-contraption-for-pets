@@ -16,6 +16,7 @@ local World = require(script.Parent.World)
 local Guild = require(script.Parent.Guild)
 local Social = require(script.Parent.Social)
 local Bonus = require(script.Parent.Bonus)
+local Abilities = require(script.Parent.Abilities)
 
 local Meta = {}
 
@@ -432,6 +433,8 @@ function Meta.handle(player: Player, action: any, a: any, b: any)
 		Social.handleGuest(player, a, b)
 	elseif action == 'base_upgrade' or action == 'daily_chest' or action == 'cafe' or action == 'toybox' or action == 'supply' or action == 'parade' or action == 'meteor' or action == 'lucky_cat' then
 		Bonus.handle(player, action, a)
+	elseif action == 'ability' then
+		Abilities.use(player)
 	end
 end
 

@@ -256,6 +256,18 @@ check('new codes exist', (function()
 	end
 	return true
 end)())
+check('every personality has an ability', (function()
+	if Extras.abilities.cooldown <= 0 then
+		return false
+	end
+	for _, id in Extras.personalities.order do
+		local def = Extras.abilities.defs[id]
+		if not def or type(def.name) ~= 'string' or type(def.kind) ~= 'string' then
+			return false
+		end
+	end
+	return true
+end)())
 
 if failures > 0 then
 	error('TESTS FAILED: ' .. tostring(failures))

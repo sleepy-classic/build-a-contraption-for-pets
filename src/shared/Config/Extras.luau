@@ -241,6 +241,21 @@ return {
 			zen = { name = 'Zen', grow = 0.2, luck = 0.01, desc = 'Feeds grow much more' },
 		},
 	},
+	abilities = {
+		cooldown = 90,
+		defs = {
+			playful = { name = 'Coin Crit', kind = 'crit', power = 45, desc = 'Coin crit! Doubles 45s of pet income', voice = 'Yip yip!' },
+			brave = { name = 'Lucky Roar', kind = 'luck', seconds = 120, desc = '+20% luck for 2 minutes', voice = 'Raaar!' },
+			curious = { name = 'Treasure Sniff', kind = 'treasure', desc = 'Digs up buried coins, maybe a Gear or Lucky Ball', voice = 'Sniff sniff!' },
+			gentle = { name = 'Snack Share', kind = 'feeder', desc = 'Feeds your two hungriest pets for free', voice = 'Nom nom!' },
+			sneaky = { name = 'Quick Toss', kind = 'speed', seconds = 120, desc = '-25% launch cooldown for 2 minutes', voice = 'Hehehe!' },
+			loyal = { name = 'Group Hug', kind = 'affinity', desc = '+6 affinity for every pet', voice = 'Woof!' },
+			sleepy = { name = 'Power Nap', kind = 'coins', power = 45, desc = 'Earns 45s of pet income while dozing', voice = 'Zzz...' },
+			mischievous = { name = 'Coin Swipe', kind = 'coins', power = 90, desc = 'Swipes 90s of pet income', voice = 'Mwahaha!' },
+			cheerful = { name = 'Lucky Cheer', kind = 'lucky', desc = 'Charges a free Lucky Ball', voice = 'Yay!' },
+			zen = { name = 'Zen Focus', kind = 'mutation', seconds = 120, desc = 'x2 mutation chance for 2 minutes', voice = 'Ommm...' },
+		},
+	},
 	combo = {
 		window = 9,
 		max = 10,

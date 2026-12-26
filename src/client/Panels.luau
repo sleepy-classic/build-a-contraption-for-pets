@@ -22,6 +22,7 @@ local ExtrasAny: any = Extras
 local Client = require(script.Parent.Client)
 local Ui = require(script.Parent.Ui)
 local Hud = require(script.Parent.Hud)
+local WorldFx = require(script.Parent.WorldFx)
 
 local Remotes: any = ReplicatedStorage:WaitForChild('Remotes')
 
@@ -2488,6 +2489,63 @@ local function bonusCard(action: string, color: Color3): (TextLabel, TextButton)
 end
 
 local function buildExtrasTab()
+	section('Companion ability')
+	local abRow = card(96)
+	local abLabel = Ui.label(abRow, { text = '', position = UDim2.fromOffset(14, 8), size = UDim2.new(1, -132, 0, 80), textSize = Theme.text.tiny, font = Theme.fontBold, color = Theme.ink, wrapped = true })
+	local abButton = Ui.button(abRow, {
+		text = 'Use',
+		size = UDim2.fromOffset(104, 38),
+		position = UDim2.new(1, -12, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		color = Theme.pink,
+		textColor = Theme.onAccent,
+		textSize = Theme.text.small,
+		onClick = function()
+			local st = Client.state
+			local companion = st and Formula.companionActive(st)
+			local persona = companion and companion.persona
+			local def = if persona then ExtrasAny.abilities.defs[persona] else nil
+			Remotes.MetaAction:FireServer('ability')
+			if def then
+				local color = Color3.fromRGB(255, 150, 220)
+				WorldFx.sayCompanion(Client.player, tostring(def.voice or '!'), color)
+				WorldFx.abilityBurst(Client.player, color)
+				Client.playSound('petPop', 0.8, 0.9 + math.random() * 0.5)
+			end
+		end,
+	})
+	onRefresh(function()
+		local st = Client.state
+		if not st then
+			return
+		end
+		local companion = Formula.companionActive(st)
+		if not companion then
+			abLabel.Text = 'Equip a companion pet in Pets > Index to unlock its personality ability.'
+			abButton.Text = 'None'
+			Ui.setButtonEnabled(abButton, false)
+			return
+		end
+		local persona = companion.persona
+		local def = if persona then ExtrasAny.abilities.defs[persona] else nil
+		if not def then
+			abLabel.Text = petDisplayName(companion.petId) .. ' has no personality ability yet. Hatch or fuse pets to find one.'
+			abButton.Text = 'None'
+			Ui.setButtonEnabled(abButton, false)
+			return
+		end
+		local pdef = if persona then ExtrasAny.personalities.defs[persona] else nil
+		local left = math.max(0, math.floor((tonumber(st.flags.abilityAt) or 0) + ExtrasAny.abilities.cooldown - os.time()))
+		abLabel.Text = petDisplayName(companion.petId) .. ' (' .. (if pdef then pdef.name else tostring(persona)) .. ') - ' .. def.name .. ': ' .. def.desc
+		if left > 0 then
+			abButton.Text = Format.time(left)
+			Ui.setButtonEnabled(abButton, false)
+		else
+			abButton.Text = 'Use'
+			Ui.setButtonEnabled(abButton, true)
+		end
+	end)
+	addRow(abRow)
 	section('Daily freebies')
 	local today = os.date('!%Y-%m-%d', os.time())
 	local chestInfo, chestButton = bonusCard('daily_chest', Theme.gold)

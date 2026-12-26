@@ -575,4 +575,94 @@ function WorldFx.start()
 	RunService.Heartbeat:Connect(update)
 end
 
+function WorldFx.sayCompanion(player: Player, text: string, color: Color3?)
+	local entry = companions[player]
+	local model = if entry then entry.model else nil
+	if not model or not model.Parent then
+		return
+	end
+	local anchor: BasePart? = nil
+	if model.PrimaryPart then
+		anchor = model.PrimaryPart
+	else
+		for _, d in model:GetDescendants() do
+			if d:IsA('BasePart') then
+				anchor = d
+				break
+			end
+		end
+	end
+	if not anchor then
+		return
+	end
+	local billboard = Instance.new('BillboardGui')
+	billboard.Name = 'CompanionBubble'
+	billboard.Size = UDim2.fromOffset(160, 46)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 2.4, 0)
+	billboard.AlwaysOnTop = true
+	billboard.Parent = anchor
+	local bubble = Instance.new('TextLabel')
+	bubble.BackgroundColor3 = Color3.fromRGB(255, 252, 240)
+	bubble.BorderSizePixel = 0
+	bubble.Size = UDim2.fromScale(1, 1)
+	bubble.Text = text
+	bubble.TextColor3 = color or Color3.fromRGB(60, 44, 90)
+	bubble.TextWrapped = true
+	bubble.TextScaled = true
+	bubble.Font = Enum.Font.FredokaOne
+	bubble.Parent = billboard
+	local corner = Instance.new('UICorner')
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = bubble
+	local stroke = Instance.new('UIStroke')
+	stroke.Color = color or Color3.fromRGB(255, 150, 210)
+	stroke.Thickness = 2
+	stroke.Parent = bubble
+	task.delay(2.6, function()
+		if billboard.Parent then
+			billboard:Destroy()
+		end
+	end)
+end
+
+function WorldFx.abilityBurst(player: Player, color: Color3?)
+	local character = player.Character
+	local root = character and character:FindFirstChild('HumanoidRootPart')
+	if not root or not root:IsA('BasePart') then
+		return
+	end
+	local part = Instance.new('Part')
+	part.Name = 'AbilityBurst'
+	part.Size = Vector3.new(0.2, 0.2, 0.2)
+	part.Transparency = 1
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CFrame = CFrame.new(root.Position + Vector3.new(0, 1.2, 0))
+	part.Parent = Workspace
+	local emitter = Instance.new('ParticleEmitter')
+	emitter.Texture = 'rbxasset://textures/particles/sparkles_main.dds'
+	emitter.Rate = 0
+	emitter.Lifetime = NumberRange.new(0.5, 1.0)
+	emitter.Speed = NumberRange.new(8, 16)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Acceleration = Vector3.new(0, -6, 0)
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.45),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Color = ColorSequence.new(color or Color3.fromRGB(255, 170, 230))
+	emitter.LightEmission = 1
+	emitter.Parent = part
+	emitter:Emit(36)
+	task.delay(1.6, function()
+		part:Destroy()
+	end)
+end
+
 return WorldFx

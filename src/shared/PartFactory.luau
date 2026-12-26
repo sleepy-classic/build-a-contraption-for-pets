@@ -47,17 +47,17 @@ end
 local builders: { [string]: (any, Model, Model?) -> () } = {}
 
 builders.domino = function(def, model)
-	box('Base', def.color2, Enum.Material.Metal, Vector3.new(7.6, 0.4, 2.6), Vector3.new(0, 0.2, 0), model)
-	box('BaseInset', Color3.fromRGB(70, 78, 102), Enum.Material.Metal, Vector3.new(6.9, 0.16, 1.8), Vector3.new(0, 0.46, 0), model)
-	box('Rail', def.color2, Enum.Material.Metal, Vector3.new(7.2, 0.42, 0.3), Vector3.new(0, 0.68, 1.05), model)
-	box('Rail', def.color2, Enum.Material.Metal, Vector3.new(7.2, 0.42, 0.3), Vector3.new(0, 0.68, -1.05), model)
+	box('Base', def.color2, Enum.Material.Metal, Vector3.new(6.8, 0.4, 2.6), Vector3.new(0, 0.2, 0), model)
+	box('BaseInset', Color3.fromRGB(70, 78, 102), Enum.Material.Metal, Vector3.new(6.2, 0.16, 1.8), Vector3.new(0, 0.46, 0), model)
+	box('Rail', def.color2, Enum.Material.Metal, Vector3.new(6.4, 0.42, 0.3), Vector3.new(0, 0.68, 1.05), model)
+	box('Rail', def.color2, Enum.Material.Metal, Vector3.new(6.4, 0.42, 0.3), Vector3.new(0, 0.68, -1.05), model)
 	for i = 1, 8 do
-		local x = -3.0 + (i - 1) * 0.86
+		local x = -2.95 + (i - 1) * 0.84
 		box('Domino' .. i, def.color, Enum.Material.SmoothPlastic, Vector3.new(0.6, 1.5, 1.0), Vector3.new(x, 1.22, 0), model)
 	end
-	box('Glow', def.color, Enum.Material.Neon, Vector3.new(7.0, 0.1, 0.2), Vector3.new(0, 0.5, 1.18), model).Transparency = 0.2
-	bolt(def.color2, Vector3.new(-3.5, 0.5, -1.05), model)
-	bolt(def.color2, Vector3.new(3.5, 0.5, -1.05), model)
+	box('Glow', def.color, Enum.Material.Neon, Vector3.new(6.2, 0.1, 0.2), Vector3.new(0, 0.5, 1.18), model).Transparency = 0.2
+	bolt(def.color2, Vector3.new(-3.1, 0.5, -1.05), model)
+	bolt(def.color2, Vector3.new(3.1, 0.5, -1.05), model)
 end
 
 builders.fan = function(def, model)
@@ -271,6 +271,9 @@ function PartFactory.build(partId: string): Model
 	if builder then
 		builder(def, model, nil)
 	end
+	local collider = plate('Collider', Color3.new(1, 1, 1), Vector3.new(5.0, 2.4, 5.0), CFrame.new(0, 1.2, 0), model)
+	collider.Transparency = 1
+	collider.CanCollide = true
 	model.WorldPivot = CFrame.new(0, 0, 0)
 	return model
 end

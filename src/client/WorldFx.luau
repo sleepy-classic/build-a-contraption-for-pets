@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService('ReplicatedStorage')
 local Shared = ReplicatedStorage:WaitForChild('Shared')
 local PetFactory = require(Shared:WaitForChild('PetFactory'))
 local PetAnimator = require(Shared:WaitForChild('PetAnimator'))
+local Client = require(script.Parent.Client)
 
 local WorldFx = {}
 
@@ -292,6 +293,7 @@ local function update(dt: number)
 	local t = os.clock()
 	local camera = Workspace.CurrentCamera
 	local camPos = if camera then camera.CFrame.Position else Vector3.new(0, 500, 0)
+	local parade = Client.state ~= nil and Client.state.flags ~= nil and (Client.state.flags.paradeUntil or 0) > os.time()
 
 	for model, info in penPets do
 		if not model.Parent then
@@ -348,6 +350,9 @@ local function update(dt: number)
 				local hop = math.abs(math.sin(t * 2.2 + info.phase)) * 0.45
 				local sway = math.sin(t * 1.1 + info.phase) * 0.18
 				rootCF = info.home * CFrame.new(0, hop, 0) * CFrame.Angles(0, sway, 0)
+			end
+			if parade and t >= info.moveEnd then
+				mode = 'celebrate'
 			end
 			if animating then
 				PetAnimator.pose(info.rig, rootCF, mode, t)

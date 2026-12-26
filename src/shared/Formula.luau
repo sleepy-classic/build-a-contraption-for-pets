@@ -115,8 +115,56 @@ function Formula.cooldown(launcher: any, state: any?): number
 	local base = math.max(up.floor, Launchers.baseCooldown * up.factor ^ (launcher.speedLvl - 1))
 	if state then
 		base *= 1 - math.min(0.5, Formula.traitBonus(state, 'cooldown') + Formula.personaBonus(state, 'cooldown'))
+		if state.boosts and (state.boosts.speedUntil or 0) > os.time() then
+			base *= 0.75
+		end
 	end
 	return math.max(up.floor * 0.5, base)
+end
+
+function Formula.baseLevel(state: any): number
+	return math.clamp(tonumber(state.baseLevel) or 1, 1, ExtrasAny.base.maxLevel)
+end
+
+function Formula.baseTitle(state: any): string
+	local titles = ExtrasAny.base.titles
+	return titles[Formula.baseLevel(state)] or titles[1]
+end
+
+function Formula.baseUpgradeCost(state: any): number?
+	local level = Formula.baseLevel(state)
+	if level >= ExtrasAny.base.maxLevel then
+		return nil
+	end
+	return math.floor(ExtrasAny.base.baseCost * ExtrasAny.base.costScale ^ (level - 1))
+end
+
+function Formula.buildingBoost(state: any): number
+	return 1 + (Formula.baseLevel(state) - 1) * ExtrasAny.base.buildingPerLevel
+end
+
+function Formula.decorSlots(state: any): number
+	local level = Formula.baseLevel(state)
+	local base = ExtrasAny.decor.slots
+	local cap = ExtrasAny.decor.maxSlots or base
+	return math.min(cap, base + math.floor(level / ExtrasAny.base.decorSlotEvery))
+end
+
+function Formula.mutationChance(state: any): number
+	local chance = Mutations.chance
+	if not state then
+		return chance
+	end
+	if state.boosts and (state.boosts.mutationUntil or 0) > os.time() then
+		chance *= 2
+	end
+	if state.pets then
+		chance += Formula.traitBonus(state, 'mutation')
+	end
+	if state.flags and (state.flags.meteorUntil or 0) > os.time() then
+		chance += ExtrasAny.bonus.meteor.mutationBonus
+	end
+	return math.min(0.5, chance)
 end
 
 function Formula.valueMult(launcher: any): number
@@ -240,12 +288,15 @@ function Formula.luck(state: any, env: LuckEnv?): number
 		luck *= 1 + (tonumber(state.flags.indexLuck) or 0)
 		luck *= 1 + (tonumber(state.flags.guildBonus) or 0)
 	end
-	luck *= 1 + Formula.buildingLevel(state, 'shrine') * (ExtrasAny.buildings.shrine.perLevel)
+	luck *= 1 + Formula.buildingLevel(state, 'shrine') * (ExtrasAny.buildings.shrine.perLevel) * Formula.buildingBoost(state)
 	luck *= 1 + Formula.traitBonus(state, 'luck')
 	luck *= 1 + Formula.ascensionBonus(state)
 	luck *= 1 + Formula.evoBonus(state, 'luck')
 	luck *= 1 + Formula.personaBonus(state, 'luck')
 	luck *= 1 + Formula.setBonus(state, 'luck')
+	if state.flags and (state.flags.paradeUntil or 0) > os.time() then
+		luck *= ExtrasAny.bonus.parade.luckMult
+	end
 	local e: LuckEnv = env or {}
 	luck *= e.eventLuck or 1
 	luck *= e.extraLuck or 1
@@ -370,13 +421,17 @@ function Formula.cps(state: any, env: LuckEnv?): number
 		end
 	end
 	total *= Formula.coinMultFromPasses(state)
-	total *= 1 + Formula.buildingLevel(state, 'mint') * (ExtrasAny.buildings.mint.perLevel)
+	total *= 1 + Formula.buildingLevel(state, 'mint') * (ExtrasAny.buildings.mint.perLevel) * Formula.buildingBoost(state)
+	total *= 1 + Formula.buildingLevel(state, 'well') * (ExtrasAny.buildings.well.perLevel) * Formula.buildingBoost(state)
 	total *= 1 + Formula.traitBonus(state, 'coins')
 	total *= 1 + Formula.ascensionBonus(state)
 	total *= 1 + Formula.evoBonus(state, 'coins')
 	total *= 1 + Formula.personaBonus(state, 'coins')
 	total *= 1 + Formula.setBonus(state, 'coins')
 	total *= 1 + Formula.affinityBonus(state)
+	if state.flags and (state.flags.paradeUntil or 0) > os.time() then
+		total *= ExtrasAny.bonus.parade.coinMult
+	end
 	local e: LuckEnv = env or {}
 	total *= e.eventCoins or 1
 	total *= e.extraCoins or 1
@@ -501,6 +556,7 @@ function Formula.penCapacity(state: any): number
 	if (state.deck or 0) > 0 then
 		cap += Extras.deck.penBonus
 	end
+	cap += (Formula.baseLevel(state) - 1) * ExtrasAny.base.penPerLevel
 	return cap
 end
 
@@ -670,7 +726,8 @@ function Formula.luckBreakdown(state: any, env: LuckEnv?): { any }
 		add('Index rewards', 1 + (tonumber(state.flags.indexLuck) or 0))
 		add('Guild', 1 + (tonumber(state.flags.guildBonus) or 0))
 	end
-	add('Luck Shrine', 1 + Formula.buildingLevel(state, 'shrine') * (ExtrasAny.buildings.shrine.perLevel))
+	add('Luck Shrine', 1 + Formula.buildingLevel(state, 'shrine') * (ExtrasAny.buildings.shrine.perLevel) * Formula.buildingBoost(state))
+	add('Base level', Formula.buildingBoost(state))
 	add('Traits', 1 + Formula.traitBonus(state, 'luck'))
 	add('Ascension', 1 + Formula.ascensionBonus(state))
 	add('Evolution', 1 + Formula.evoBonus(state, 'luck'))

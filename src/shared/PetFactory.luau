@@ -530,7 +530,40 @@ local function addHat(_model: Model, hatId: string, spec: Spec, cell: number, ad
 			local a = (i / 6) * math.pi * 2
 			addExtra('FlowerPetal', colors[(i % 3) + 1], Enum.Material.SmoothPlastic, Vector3.new(cell * 0.55, cell * 0.28, cell * 0.55), CFrame.new(math.cos(a) * cell * 1.15, top + cell * 0.35, z + math.sin(a) * cell * 1.15), 'head', pivot)
 		end
-		addExtra('FlowerCenter', Color3.fromRGB(255, 208, 70), Enum.Material.Neon, Vector3.new(cell * 0.55, cell * 0.34, cell * 0.55), CFrame.new(0, top + cell * 0.4, z), 'head', pivot)
+		addExtra('FlowerCenter', Color3.fromRGB(255, 208, 70), Enum.Material.Neon, Vector3.new(cell * 0.55, 0.34 * cell, cell * 0.55), CFrame.new(0, top + cell * 0.4, z), 'head', pivot)
+	elseif hatId == 'beanie' then
+		addExtra('HatBeanie', Color3.fromRGB(255, 112, 138), Enum.Material.Fabric, Vector3.new(cell * 2.5, cell * 1.15, cell * 2.5), CFrame.new(0, top + cell * 0.55, z), 'head', pivot)
+		addExtra('HatBeanieBand', Color3.fromRGB(255, 224, 168), Enum.Material.Fabric, Vector3.new(cell * 2.62, cell * 0.34, cell * 2.62), CFrame.new(0, top + cell * 0.14, z), 'head', pivot)
+		addExtra('HatPom', Color3.fromRGB(255, 240, 220), Enum.Material.Fabric, Vector3.new(cell * 0.6, cell * 0.6, cell * 0.6), CFrame.new(0, top + cell * 1.3, z), 'head', pivot)
+	elseif hatId == 'headphones' then
+		local dark = Color3.fromRGB(44, 48, 72)
+		local glow = Color3.fromRGB(64, 224, 255)
+		addExtra('HatBand', dark, Enum.Material.SmoothPlastic, Vector3.new(cell * 2.7, cell * 0.26, cell * 0.6), CFrame.new(0, top + cell * 1.15, z), 'head', pivot)
+		for i = -1, 1, 2 do
+			addExtra('HatCup', dark, Enum.Material.SmoothPlastic, Vector3.new(cell * 0.6, cell * 1.25, cell * 1.25), CFrame.new(i * cell * 1.35, top + cell * 0.7, z), 'head', pivot)
+			addExtra('HatCupGlow', glow, Enum.Material.Neon, Vector3.new(cell * 0.68, cell * 0.62, cell * 0.62), CFrame.new(i * cell * 1.35, top + cell * 0.7, z), 'head', pivot)
+		end
+	elseif hatId == 'sprout' then
+		local leaf = Color3.fromRGB(96, 224, 120)
+		addExtra('HatStem', leaf, Enum.Material.SmoothPlastic, Vector3.new(cell * 0.28, cell * 0.75, cell * 0.28), CFrame.new(0, top + cell * 0.45, z), 'head', pivot)
+		for i = -1, 1, 2 do
+			addExtra('HatLeaf', leaf, Enum.Material.SmoothPlastic, Vector3.new(cell * 0.95, cell * 0.2, cell * 0.55), CFrame.new(i * cell * 0.5, top + cell * 0.95, z) * CFrame.Angles(0, 0, i * 0.5), 'head', pivot)
+		end
+	elseif hatId == 'bow' then
+		local pink = Color3.fromRGB(255, 92, 170)
+		addExtra('HatKnot', pink, Enum.Material.SmoothPlastic, Vector3.new(cell * 0.45, cell * 0.45, cell * 0.45), CFrame.new(0, top + cell * 0.25, z), 'head', pivot)
+		for i = -1, 1, 2 do
+			addExtra('HatBow', pink, Enum.Material.SmoothPlastic, Vector3.new(cell * 1.0, cell * 0.7, cell * 0.3), CFrame.new(i * cell * 0.72, top + cell * 0.28, z) * CFrame.Angles(0, 0, i * 0.25), 'head', pivot)
+		end
+	elseif hatId == 'visor' then
+		addExtra('HatVisorBand', Color3.fromRGB(255, 208, 70), Enum.Material.SmoothPlastic, Vector3.new(cell * 2.5, cell * 0.34, cell * 2.4), CFrame.new(0, top + cell * 0.18, z), 'head', pivot)
+		addExtra('HatVisor', Color3.fromRGB(64, 224, 255), Enum.Material.Neon, Vector3.new(cell * 2.0, cell * 0.14, cell * 1.1), CFrame.new(0, top + cell * 0.42, z - cell * 1.25), 'head', pivot)
+	elseif hatId == 'propeller' then
+		local cap = Color3.fromRGB(255, 112, 138)
+		addExtra('HatCap', cap, Enum.Material.SmoothPlastic, Vector3.new(cell * 2.3, cell * 0.55, cell * 2.3), CFrame.new(0, top + cell * 0.32, z), 'head', pivot)
+		addExtra('HatCapTop', cap, Enum.Material.SmoothPlastic, Vector3.new(cell * 1.5, cell * 0.4, cell * 1.5), CFrame.new(0, top + cell * 0.75, z), 'head', pivot)
+		addExtra('HatRotor', Color3.fromRGB(255, 208, 70), Enum.Material.SmoothPlastic, Vector3.new(cell * 2.2, cell * 0.12, cell * 0.4), CFrame.new(0, top + cell * 1.1, z), 'head', pivot)
+		addExtra('HatRotor', Color3.fromRGB(64, 224, 255), Enum.Material.SmoothPlastic, Vector3.new(cell * 0.4, cell * 0.12, cell * 2.2), CFrame.new(0, top + cell * 1.1, z), 'head', pivot)
 	end
 end
 

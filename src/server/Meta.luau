@@ -15,6 +15,7 @@ local Game = require(script.Parent.Game)
 local World = require(script.Parent.World)
 local Guild = require(script.Parent.Guild)
 local Social = require(script.Parent.Social)
+local Bonus = require(script.Parent.Bonus)
 
 local Meta = {}
 
@@ -85,7 +86,8 @@ local function buyDecor(player: Player, state: any, itemId: any)
 end
 
 local function placeDecor(player: Player, state: any, slot: any, itemId: any)
-	if type(slot) ~= 'number' or slot % 1 ~= 0 or slot < 1 or slot > ExtrasAny.decor.slots then
+	local allowed = Formula.decorSlots(state)
+	if type(slot) ~= 'number' or slot % 1 ~= 0 or slot < 1 or slot > allowed then
 		return
 	end
 	state.decor = state.decor or { owned = {}, slots = {} }
@@ -97,7 +99,7 @@ local function placeDecor(player: Player, state: any, slot: any, itemId: any)
 		if not state.decor.owned[itemId] then
 			return
 		end
-		for other = 1, ExtrasAny.decor.slots do
+		for other = 1, allowed do
 			if other ~= slot and state.decor.slots[other] == itemId then
 				state.decor.slots[other] = nil
 			end
@@ -210,6 +212,15 @@ local function buyBoost(player: Player, state: any, id: any)
 		state.boosts.luckUntil = math.max(state.boosts.luckUntil or 0, now) + item.seconds
 	elseif item.kind == 'golden' then
 		state.boosts.goldenUntil = math.max(state.boosts.goldenUntil or 0, now) + item.seconds
+	elseif item.kind == 'speed' then
+		state.boosts.speedUntil = math.max(state.boosts.speedUntil or 0, now) + item.seconds
+	elseif item.kind == 'mutation' then
+		state.boosts.mutationUntil = math.max(state.boosts.mutationUntil or 0, now) + item.seconds
+	elseif item.kind == 'affinity' then
+		local cap = ExtrasAny.affinity.maxLevel * ExtrasAny.affinity.pointsPerLevel
+		for _, entry in state.pets do
+			entry.affinity = math.min(cap, (entry.affinity or 0) + 6)
+		end
 	elseif item.kind == 'luckyball' then
 		state.luckyBalls = math.min(Formula.luckyCap(state), state.luckyBalls + 1)
 	end
@@ -318,7 +329,8 @@ local function startGauntlet(player: Player, state: any)
 end
 
 local function moveDecor(player: Player, state: any, slot: any, dir: any)
-	if type(slot) ~= 'number' or type(dir) ~= 'string' then
+	local allowed = Formula.decorSlots(state)
+	if type(slot) ~= 'number' or slot % 1 ~= 0 or slot < 1 or slot > allowed or type(dir) ~= 'string' then
 		return
 	end
 	state.decor = state.decor or { owned = {}, slots = {}, pos = {} }
@@ -418,6 +430,8 @@ function Meta.handle(player: Player, action: any, a: any, b: any)
 		sendGift(player, state, a)
 	elseif action == 'guest' then
 		Social.handleGuest(player, a, b)
+	elseif action == 'base_upgrade' or action == 'daily_chest' or action == 'cafe' or action == 'toybox' or action == 'supply' or action == 'parade' or action == 'meteor' or action == 'lucky_cat' then
+		Bonus.handle(player, action, a)
 	end
 end
 

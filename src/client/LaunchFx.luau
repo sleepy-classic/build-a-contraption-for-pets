@@ -1545,12 +1545,12 @@ local function playOwnSequence(base: Instance, payload: any)
 			aimCamera(cam, wideShot(origin, 0), 64)
 		end
 
-		local firstTarget = origin + WorldCfg.padPos(1) + Vector3.new(0, 1.4, 0)
+		local firstTarget = origin + WorldCfg.padPos(1) + Vector3.new(0, 4.6, 0)
 		flyOrb(orb, CFrame.new(firstTarget), 0.16, 1.0)
 		for pad = 1, WorldCfg.padCount do
 			local model = base:FindFirstChild('PadPart_' .. pad)
 			local partId = if model then model:GetAttribute('PartId') else nil
-			local target = origin + WorldCfg.padPos(pad) + Vector3.new(0, 1.4, 0)
+			local target = origin + WorldCfg.padPos(pad) + Vector3.new(0, 4.6, 0)
 			if pad > 1 then
 				local hop = 0.9
 				if type(partId) == 'string' and PartsCfg.byId[partId] then
@@ -1672,7 +1672,7 @@ function LaunchFx.playRemote(userId: number, payload: any)
 			local orb = makeOrb(origin + WorldCfg.launcherMouth, rarityDef.glow, lowFx)
 			orb.Size = Vector3.new(1.3, 1.3, 1.3)
 			for pad = 1, WorldCfg.padCount do
-				local target = origin + WorldCfg.padPos(pad) + Vector3.new(0, 1.4, 0)
+				local target = origin + WorldCfg.padPos(pad) + Vector3.new(0, 4.6, 0)
 				flyOrb(orb, CFrame.new(target), 0.075, 0.9)
 				local model = base:FindFirstChild('PadPart_' .. pad)
 				if model then

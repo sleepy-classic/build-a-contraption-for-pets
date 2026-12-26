@@ -731,6 +731,43 @@ local function buildLauncherTab()
 end
 
 local function buildBaseTab()
+	section('Base level - bigger base, bigger bonuses')
+	local baseRow = card(140)
+	local baseTitleLabel = Ui.label(baseRow, { text = 'Base Level', position = UDim2.fromOffset(14, 10), size = UDim2.new(1, -140, 0, 22), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
+	local baseSub = Ui.label(baseRow, { text = '', position = UDim2.fromOffset(14, 34), size = UDim2.new(1, -140, 0, 56), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true })
+	local baseLimits = Ui.label(baseRow, { text = '', position = UDim2.fromOffset(14, 92), size = UDim2.new(1, -140, 0, 40), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true })
+	local baseButton = Ui.button(baseRow, {
+		text = '',
+		size = UDim2.fromOffset(118, 40),
+		position = UDim2.new(1, -12, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		color = Theme.gold,
+		textColor = Theme.onAccent,
+		textSize = Theme.text.small,
+		onClick = function()
+			Remotes.MetaAction:FireServer('base_upgrade')
+		end,
+	})
+	onRefresh(function()
+		local state = Client.state
+		if not state then
+			return
+		end
+		local level = Formula.baseLevel(state)
+		baseTitleLabel.Text = 'Base Lv ' .. tostring(level) .. ' - ' .. Formula.baseTitle(state)
+		local boost = math.floor(Formula.buildingBoost(state) * 100 + 0.5)
+		baseSub.Text = string.format('Buildings work %d%% stronger. Every level adds +%d pen space, decor slots and new decorations.', boost, ExtrasAny.base.penPerLevel)
+		baseLimits.Text = 'Pen: ' .. tostring(Formula.penUsed(state)) .. '/' .. tostring(Formula.penCapacity(state)) .. '  |  Decor: ' .. tostring(Formula.decorSlots(state)) .. '/' .. tostring(ExtrasAny.decor.maxSlots) .. '  |  Pads: ' .. tostring(Formula.filledPads(state)) .. '/' .. tostring(Parts.padCount)
+		local cost = Formula.baseUpgradeCost(state)
+		if cost then
+			baseButton.Text = 'Upgrade ' .. Format.num(cost)
+			Ui.setButtonEnabled(baseButton, state.coins >= cost)
+		else
+			baseButton.Text = 'MAX LEVEL'
+			Ui.setButtonEnabled(baseButton, false)
+		end
+	end)
+	addRow(baseRow)
 	section('Base buildings - they work while you are away')
 	for _, id in Extras.buildingsOrder do
 		local def = ExtrasAny.buildings[id]
@@ -760,6 +797,8 @@ local function buildBaseTab()
 					sub.Text = 'Feeds your hungriest pet for free every ' .. tostring(ExtrasAny.buildings.feeder.interval) .. 's.'
 				elseif id == 'mint' then
 					sub.Text = '+' .. tostring(math.floor(level * def.perLevel * 100 + 0.5)) .. '% coins per level.'
+				elseif id == 'well' then
+					sub.Text = '+' .. tostring(level * ExtrasAny.bonus.well.coinsPerLevel) .. ' coins every minute and pet affinity over time.'
 				else
 					sub.Text = '+' .. tostring(math.floor(level * def.perLevel * 100 + 0.5)) .. '% luck per level.'
 				end
@@ -876,10 +915,11 @@ local function buildDecorTab()
 		addRow(row)
 	end
 	section('Decor slots')
-	for slot = 1, ExtrasAny.decor.slots do
+	for slot = 1, (ExtrasAny.decor.maxSlots or ExtrasAny.decor.slots) do
 		local row = card(100)
 		local label = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 8), size = UDim2.new(1, -180, 0, 32), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink, wrapped = true })
-		Ui.button(row, {
+		local slotButtons: { TextButton } = {}
+		table.insert(slotButtons, Ui.button(row, {
 			text = 'Place',
 			size = UDim2.fromOffset(84, 34),
 			position = UDim2.new(1, -102, 0, 8),
@@ -905,8 +945,8 @@ local function buildDecorTab()
 				local nextId = options[(idx % #options) + 1]
 				Remotes.MetaAction:FireServer('decor_place', slot, nextId)
 			end,
-		})
-		Ui.button(row, {
+		}))
+		table.insert(slotButtons, Ui.button(row, {
 			text = 'Clear',
 			size = UDim2.fromOffset(64, 34),
 			position = UDim2.new(1, -10, 0, 8),
@@ -917,10 +957,10 @@ local function buildDecorTab()
 			onClick = function()
 				Remotes.MetaAction:FireServer('decor_place', slot, '')
 			end,
-		})
+		}))
 		local moves = { { 'x-', 'X-' }, { 'x+', 'X+' }, { 'z-', 'Z-' }, { 'z+', 'Z+' }, { 'rot', 'Rotate' } }
 		for mi, move in moves do
-			Ui.button(row, {
+			table.insert(slotButtons, Ui.button(row, {
 				text = move[2],
 				size = UDim2.fromOffset(if mi == 5 then 76 else 50, 32),
 				position = UDim2.fromOffset(12 + (mi - 1) * 56, 58),
@@ -929,11 +969,19 @@ local function buildDecorTab()
 				onClick = function()
 					Remotes.MetaAction:FireServer('decor_move', slot, move[1])
 				end,
-			})
+			}))
 		end
 		onRefresh(function()
 			local state = Client.state
 			if not state then
+				return
+			end
+			local unlocked = slot <= Formula.decorSlots(state)
+			for _, btn in slotButtons do
+				Ui.setButtonEnabled(btn, unlocked)
+			end
+			if not unlocked then
+				label.Text = 'Slot ' .. tostring(slot) .. ': Locked - upgrade your base'
 				return
 			end
 			local slots = if state.decor then state.decor.slots else nil
@@ -2407,9 +2455,154 @@ local function buildGuildTab()
 	addRow(Ui.label(content, { text = 'Guild members share bonus luck that grows as the guild bank levels up. Donate coins to level it.', size = UDim2.new(1, -8, 0, 32), position = UDim2.fromOffset(4, 4), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true }))
 end
 
+local function bonusCard(action: string, color: Color3): (TextLabel, TextButton)
+	local row = card(78)
+	local info = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 10), size = UDim2.new(1, -132, 0, 58), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink, wrapped = true })
+	local button = Ui.button(row, {
+		text = '',
+		size = UDim2.fromOffset(104, 36),
+		position = UDim2.new(1, -12, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		color = color,
+		textColor = Theme.onAccent,
+		textSize = Theme.text.small,
+		onClick = function()
+			Remotes.MetaAction:FireServer(action)
+		end,
+	})
+	addRow(row)
+	return info, button
+end
+
+local function buildExtrasTab()
+	section('Daily freebies')
+	local today = os.date('!%Y-%m-%d', os.time())
+	local chestInfo, chestButton = bonusCard('daily_chest', Theme.gold)
+	onRefresh(function()
+		local st = Client.state
+		if not st then
+			return
+		end
+		local claimed = st.flags.dailyChest == today
+		chestInfo.Text = 'Daily Gift Chest - free coins, with a chance at Gears and a Lucky Ball.' .. (if claimed then '  Opened today.' else '  Ready to open!')
+		chestButton.Text = if claimed then 'OPENED' else 'Open'
+		Ui.setButtonEnabled(chestButton, not claimed)
+	end)
+	local cafeInfo, cafeButton = bonusCard('cafe', Theme.pink)
+	onRefresh(function()
+		local st = Client.state
+		if not st then
+			return
+		end
+		local done = st.flags.lastCafe == today
+		cafeInfo.Text = 'Pet Café - every pet gets +' .. tostring(ExtrasAny.bonus.cafe.growth) .. ' growth and +' .. tostring(ExtrasAny.bonus.cafe.affinity) .. ' affinity.' .. (if done then '  Visited today.' else '  Open today!')
+		cafeButton.Text = if done then 'VISITED' else 'Visit'
+		Ui.setButtonEnabled(cafeButton, not done)
+	end)
+	local toyInfo, toyButton = bonusCard('toybox', Theme.sky)
+	onRefresh(function()
+		local st = Client.state
+		if not st then
+			return
+		end
+		local done = st.flags.lastToybox == today
+		toyInfo.Text = 'Pet Toybox - every pet gains +' .. tostring(ExtrasAny.bonus.toybox.affinity) .. ' affinity.' .. (if done then '  Played today.' else '  Ready to play!')
+		toyButton.Text = if done then 'PLAYED' else 'Play'
+		Ui.setButtonEnabled(toyButton, not done)
+	end)
+	section('Timed bonuses')
+	local supplyInfo, supplyButton = bonusCard('supply', Theme.green)
+	onRefresh(function()
+		local st = Client.state
+		if not st then
+			return
+		end
+		local cooldown = ExtrasAny.bonus.supply.cooldown
+		local left = math.max(0, cooldown - (os.time() - (tonumber(st.flags.lastSupply) or 0)))
+		supplyInfo.Text = 'Supply Drop - coins and a chance at Gears and a Lucky Ball. Cooldown ' .. Format.time(cooldown) .. '.'
+		if left > 0 then
+			supplyButton.Text = Format.time(left)
+			Ui.setButtonEnabled(supplyButton, false)
+		else
+			supplyButton.Text = 'Open'
+			Ui.setButtonEnabled(supplyButton, true)
+		end
+	end)
+	local paradeInfo, paradeButton = bonusCard('parade', Theme.violet)
+	onRefresh(function()
+		local st = Client.state
+		if not st then
+			return
+		end
+		local def = ExtrasAny.bonus.parade
+		local now = os.time()
+		local left = math.max(0, def.cooldown - (now - (tonumber(st.flags.lastParade) or 0)))
+		local active = (tonumber(st.flags.paradeUntil) or 0) > now
+		paradeInfo.Text = string.format('Pet Parade - pets celebrate with +%d%% coins and luck for %ds. Cooldown %s.', math.floor(def.coinMult * 100 + 0.5), def.duration, Format.time(def.cooldown))
+		if active then
+			paradeButton.Text = 'ACTIVE'
+			Ui.setButtonEnabled(paradeButton, false)
+		elseif left > 0 then
+			paradeButton.Text = Format.time(left)
+			Ui.setButtonEnabled(paradeButton, false)
+		else
+			paradeButton.Text = 'Start'
+			Ui.setButtonEnabled(paradeButton, true)
+		end
+	end)
+	local meteorInfo, meteorButton = bonusCard('meteor', Theme.orange)
+	onRefresh(function()
+		local st = Client.state
+		if not st then
+			return
+		end
+		local def = ExtrasAny.bonus.meteor
+		local now = os.time()
+		local left = math.max(0, def.cooldown - (now - (tonumber(st.flags.lastMeteor) or 0)))
+		local active = (tonumber(st.flags.meteorUntil) or 0) > now
+		meteorInfo.Text = string.format('Meteor Shower - +%d%% luck for %ds and extra mutation chance.', def.luckBoost / 2, def.duration)
+		if active then
+			meteorButton.Text = 'ACTIVE'
+			Ui.setButtonEnabled(meteorButton, false)
+		elseif left > 0 then
+			meteorButton.Text = Format.time(left)
+			Ui.setButtonEnabled(meteorButton, false)
+		else
+			meteorButton.Text = 'Call'
+			Ui.setButtonEnabled(meteorButton, true)
+		end
+	end)
+	section('Hatch history')
+	local logRow = card(150)
+	local logLabel = Ui.label(logRow, { text = '', position = UDim2.fromOffset(14, 10), size = UDim2.new(1, -28, 0, 130), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true })
+	onRefresh(function()
+		local st = Client.state
+		if not st then
+			return
+		end
+		local log = st.flags.hatchLog
+		if type(log) ~= 'table' or #log == 0 then
+			logLabel.Text = 'No hatches yet - launch a pet from your machine!'
+			return
+		end
+		local lines: { string } = {}
+		local count = math.min(#log, 8)
+		for i = 1, count do
+			local entry = log[i]
+			local name = petDisplayName(tostring(entry.petId))
+			local rarity = tostring(entry.rarity or '?')
+			local mut = if type(entry.mutation) == 'string' and entry.mutation ~= '' then ' [' .. entry.mutation .. ']' else ''
+			local ago = math.max(0, os.time() - (tonumber(entry.at) or os.time()))
+			table.insert(lines, string.format('%s%s - %s (%s ago)', name, mut, rarity, Format.time(ago)))
+		end
+		logLabel.Text = table.concat(lines, '\n')
+	end)
+	addRow(logRow)
+end
+
 local function buildRewards()
 	local tab = panelTab.rewards or 'Rewards'
-	tabs({ 'Rewards', 'Ach', 'Season', 'Guild' }, tab, function(name)
+	tabs({ 'Rewards', 'Ach', 'Season', 'Guild', 'Extras' }, tab, function(name)
 		panelTab.rewards = name
 		show('rewards')
 	end)
@@ -2420,6 +2613,8 @@ local function buildRewards()
 	elseif tab == 'Guild' then
 		buildGuildTab()
 		Remotes.MetaAction:FireServer('guild_sync')
+	elseif tab == 'Extras' then
+		buildExtrasTab()
 	else
 		buildRewardsTab()
 	end
@@ -2432,6 +2627,9 @@ local settingsDefs = {
 	{ key = 'lowFx', label = 'Low Effects' },
 	{ key = 'shake', label = 'Camera Shake' },
 	{ key = 'colorblind', label = 'Colorblind Rarity Symbols' },
+	{ key = 'autoSellDupes', label = 'Auto-Sell Duplicate Pets' },
+	{ key = 'autoFeed', label = 'Auto-Feed Pets (coins)' },
+	{ key = 'autoDaily', label = 'Auto-Claim Daily Reward' },
 }
 
 local function buildSettings()

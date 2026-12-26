@@ -61,6 +61,27 @@ function Weather.apply(def: any?)
 			cc.TintColor = Color3.fromRGB(210, 224, 255)
 			cc.Saturation = 0.2
 		end
+	elseif id == 'fog' then
+		Lighting.ClockTime = 10.4
+		Lighting.Brightness = 2.1
+		if cc and cc:IsA('ColorCorrectionEffect') then
+			cc.TintColor = Color3.fromRGB(240, 246, 255)
+			cc.Saturation = 0.06
+		end
+	elseif id == 'meteor' then
+		Lighting.ClockTime = 20.4
+		Lighting.Brightness = 1.9
+		if cc and cc:IsA('ColorCorrectionEffect') then
+			cc.TintColor = Color3.fromRGB(235, 220, 255)
+			cc.Saturation = 0.25
+		end
+	elseif id == 'aurora' then
+		Lighting.ClockTime = 22.5
+		Lighting.Brightness = 2.0
+		if cc and cc:IsA('ColorCorrectionEffect') then
+			cc.TintColor = Color3.fromRGB(200, 255, 235)
+			cc.Saturation = 0.3
+		end
 	else
 		Lighting.ClockTime = 17.35
 		Lighting.Brightness = 2.7

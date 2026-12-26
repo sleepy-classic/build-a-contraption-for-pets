@@ -226,6 +226,36 @@ check('deck raises pen capacity', Formula.penCapacity({ penLvl = 1, deck = 1 }) 
 check('extras new feature tables', (function()
 	return #Extras.weather.types >= 4 and #Extras.contracts.defs >= 5 and #Extras.personalities.order >= 4 and #Extras.sets.order == 5
 end)())
+check('base level defaults to 1', Formula.baseLevel({}) == 1)
+check('base upgrade cost scales', (Formula.baseUpgradeCost({ baseLevel = 2 }) or 0) > (Formula.baseUpgradeCost({ baseLevel = 1 }) or 0))
+check('base upgrade max nil', Formula.baseUpgradeCost({ baseLevel = Extras.base.maxLevel }) == nil)
+check('base title defined', type(Formula.baseTitle({ baseLevel = 3 })) == 'string')
+check('base pen capacity bonus', Formula.penCapacity({ penLvl = 1, baseLevel = 2 }) == 48)
+check('base decor slots grow', Formula.decorSlots({ baseLevel = 3 }) == 4)
+check('base decor slots reach max', Formula.decorSlots({ baseLevel = 10 }) == Extras.decor.maxSlots)
+check('base building boost grows', Formula.buildingBoost({ baseLevel = 5 }) > Formula.buildingBoost({ baseLevel = 1 }))
+check('mutation chance boosted by meteor', Formula.mutationChance({ flags = { meteorUntil = os.time() + 10 }, boosts = {}, pets = {} }) > Formula.mutationChance({ flags = {}, boosts = {}, pets = {} }))
+check('mutations expanded', #Mutations.order == 12, #Mutations.order)
+check('wishing well building', Extras.buildings.well ~= nil and table.find(Extras.buildingsOrder, 'well') ~= nil)
+check('new decor items', #Extras.decor.items == 11, #Extras.decor.items)
+check('decor slot positions cover max slots', #Extras.decor.slotPositions >= Extras.decor.maxSlots)
+check('hats expanded', #Extras.hats.order == 12, #Extras.hats.order)
+check('traits expanded', #Extras.traits.order == 9, #Extras.traits.order)
+check('bonus table complete', Extras.bonus.dailyChest ~= nil and Extras.bonus.parade ~= nil and Extras.bonus.well ~= nil and Extras.bonus.autoFeed ~= nil)
+check('weather expanded', #Extras.weather.types == 9, #Extras.weather.types)
+check('parade boosts luck', (function()
+	local parade = { launcher = { tier = 1, luckLvl = 1, speedLvl = 1, valueLvl = 1 }, gears = 0, parts = {}, pets = {}, passes = {}, flags = { paradeUntil = os.time() + 30 }, boosts = {} }
+	local plain = { launcher = { tier = 1, luckLvl = 1, speedLvl = 1, valueLvl = 1 }, gears = 0, parts = {}, pets = {}, passes = {}, flags = {}, boosts = {} }
+	return Formula.luck(parade, {}) > Formula.luck(plain, {})
+end)())
+check('new codes exist', (function()
+	for _, code in { 'BASEUP', 'PETCAFE', 'LUCKYCAT', 'FEATURES' } do
+		if Shop.codes[code] == nil then
+			return false
+		end
+	end
+	return true
+end)())
 
 if failures > 0 then
 	error('TESTS FAILED: ' .. tostring(failures))

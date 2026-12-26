@@ -269,6 +269,12 @@ function Game.resolveHatch(player: Player, entry: any, choice: string): any
 	local petId = entry.petId
 	local rarity = entry.rarity
 	local mutation = entry.mutation
+	state.flags.hatchLog = state.flags.hatchLog or {}
+	table.insert(state.flags.hatchLog, 1, { petId = petId, rarity = rarity, mutation = mutation, at = os.time() })
+	while #state.flags.hatchLog > ExtrasAny.bonus.hatchLogMax do
+		table.remove(state.flags.hatchLog)
+	end
+	state.stats.hatches = (state.stats.hatches or 0) + 1
 	state.index[petId] = state.index[petId] or { count = 0, mutated = false }
 	local idx = state.index[petId]
 	idx.count += 1
@@ -299,7 +305,18 @@ function Game.resolveHatch(player: Player, entry: any, choice: string): any
 	local value = Formula.sellValue(rarity, mutation)
 	if choice == 'sell' then
 		state.coins += value
+		state.stats.sold = (state.stats.sold or 0) + 1
 		return { status = 'sold', coins = value, count = 0 }
+	end
+
+	if state.settings and state.settings.autoSellDupes == true then
+		for _, existing in state.pets do
+			if existing.petId == petId and existing.mutation == mutation then
+				state.coins += value
+				state.stats.sold = (state.stats.sold or 0) + 1
+				return { status = 'sold', coins = value, count = 0 }
+			end
+		end
 	end
 
 	if Formula.penUsed(state) >= Formula.penCapacity(state) then
@@ -518,6 +535,54 @@ function Game.start()
 							state.stats.feeds += 1
 							World.updateBase(player.UserId, state)
 							Game.sync(player)
+						end
+					end
+				end
+			end
+			if ticks % ExtrasAny.bonus.autoFeed.interval == 0 then
+				for _, player in Players:GetPlayers() do
+					local state = Data.get(player)
+					if state and state.settings and state.settings.autoFeed == true then
+						local picked = nil
+						for _, pet in state.pets do
+							if (pet.grow or 0) < Extras.grow.max and (picked == nil or (pet.grow or 0) < (picked.grow or 0)) then
+								picked = pet
+							end
+						end
+						if picked then
+							local cost = Formula.feedCost(picked.rarity, picked.grow or 0)
+							if cost and state.coins >= cost then
+								state.coins -= cost
+								picked.grow = (picked.grow or 0) + 1
+								state.stats.feeds += 1
+								World.updateBase(player.UserId, state)
+								Game.sync(player)
+							end
+						end
+					end
+				end
+			end
+			if ticks % ExtrasAny.bonus.well.seconds == 0 then
+				for _, player in Players:GetPlayers() do
+					local state = Data.get(player)
+					if state then
+						local level = Formula.buildingLevel(state, 'well')
+						if level > 0 then
+							local coins = math.floor(level * ExtrasAny.bonus.well.coinsPerLevel * Formula.buildingBoost(state))
+							state.coins += coins
+							Game.toast(player, 'Wishing Well tossed up ' .. Format.num(coins) .. ' coins', 'good')
+							Game.sync(player)
+						end
+					end
+				end
+			end
+			if ticks % ExtrasAny.bonus.well.affinityEvery == 0 then
+				for _, player in Players:GetPlayers() do
+					local state = Data.get(player)
+					if state and Formula.buildingLevel(state, 'well') > 0 then
+						local cap = ExtrasAny.affinity.maxLevel * ExtrasAny.affinity.pointsPerLevel
+						for _, entry in state.pets do
+							entry.affinity = math.min(cap, (entry.affinity or 0) + 1)
 						end
 					end
 				end

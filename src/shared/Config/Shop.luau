@@ -31,6 +31,10 @@ local codes: { [string]: any } = {
 	SKYHARBOR = { coins = 8000, gears = 2 },
 	GOLDENPET = { coins = 3000, luckyBalls = 1 },
 	THANKYOU = { coins = 5000 },
+	BASEUP = { coins = 10000, gears = 2 },
+	PETCAFE = { coins = 3500, luckyBalls = 1 },
+	LUCKYCAT = { coins = 4500 },
+	FEATURES = { coins = 7500, luckyBalls = 1 },
 }
 
 local passById: { [string]: any } = {}

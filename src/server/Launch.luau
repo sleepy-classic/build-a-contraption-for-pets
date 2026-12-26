@@ -27,7 +27,7 @@ end
 local function rollOne(state: any, luck: number, forcedRarity: string?, forcedPity: boolean): any
 	local rarity = forcedRarity or Formula.rollRarity(luck, forcedPity, nextRandom)
 	local pet = Formula.pickPet(rarity, state.unlockedTiers, nextRandom)
-	local mutation = Formula.rollMutation(nextRandom)
+	local mutation = Formula.rollMutationWithChance(Formula.mutationChance(state), nextRandom)
 	return { petId = pet.id, petName = pet.name, rarity = rarity, mutation = mutation, trait = Game.rollTrait() }
 end
 

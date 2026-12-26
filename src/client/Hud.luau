@@ -60,10 +60,10 @@ local compact = false
 local verticalNav = false
 
 local WALLET_CHIPS = {
-	{ key = 'coins', kind = 'coins', color = Theme.gold, width = 122 },
-	{ key = 'luck', kind = 'clover', color = Theme.sky, width = 92 },
-	{ key = 'gears', kind = 'gears', color = Theme.green, width = 80 },
-	{ key = 'pets', kind = 'pets', color = Theme.violet, width = 112 },
+	{ key = 'coins', kind = 'coins', color = Theme.gold, width = 132 },
+	{ key = 'luck', kind = 'clover', color = Theme.sky, width = 100 },
+	{ key = 'gears', kind = 'gears', color = Theme.green, width = 86 },
+	{ key = 'pets', kind = 'pets', color = Theme.violet, width = 118 },
 }
 local NAV_ITEMS = {
 	{ key = 'shop', kind = 'shop', panel = 'shop', label = 'Shop', color = Theme.sky },
@@ -87,28 +87,28 @@ local function glassCard(name: string, parent: Instance, color: Color3?, transpa
 end
 
 local function buildWallet(parent: Frame)
-	wallet = Ui.new('Frame', { Name = 'Wallet', Size = UDim2.fromOffset(308, 38), Position = UDim2.fromOffset(8, 8), BackgroundTransparency = 1, Parent = parent })
+	wallet = Ui.new('Frame', { Name = 'Wallet', Size = UDim2.fromOffset(454, 44), Position = UDim2.fromOffset(8, 8), BackgroundTransparency = 1, Parent = parent })
 	walletScale = Instance.new('UIScale')
 	walletScale.Parent = wallet
 	local x = 0
 	for _, def in WALLET_CHIPS do
 		local chip = glassCard('Chip_' .. def.key, wallet, nil, 0.2)
-		chip.Size = UDim2.fromOffset(def.width, 38)
+		chip.Size = UDim2.fromOffset(def.width, 44)
 		chip.Position = UDim2.fromOffset(x, 0)
-		Ui.corner(chip, 19)
+		Ui.corner(chip, 22)
 		x += def.width + 6
-		local iconBox = Ui.new('Frame', { Name = 'Icon', Size = UDim2.fromOffset(26, 26), Position = UDim2.fromOffset(6, 6), BackgroundTransparency = 1, Parent = chip })
-		Ui.icon(iconBox, def.kind, 18, def.color)
+		local iconBox = Ui.new('Frame', { Name = 'Icon', Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(8, 7), BackgroundTransparency = 1, Parent = chip })
+		Ui.icon(iconBox, def.kind, 22, def.color)
 		local label = Ui.label(chip, {
 			name = 'Value',
 			text = '0',
-			position = UDim2.fromOffset(34, 0),
-			size = UDim2.new(1, -38, 1, 0),
-			textSize = 18,
+			position = UDim2.fromOffset(42, 0),
+			size = UDim2.new(1, -48, 1, 0),
+			textSize = 22,
 			font = Theme.fontDisplay,
 			color = Theme.white,
 		})
-		label.TextStrokeTransparency = 0.2
+		label.TextStrokeTransparency = 0.1
 		label.TextStrokeColor3 = Theme.line
 		if def.key == 'coins' then
 			coinsLabel = label
@@ -123,13 +123,13 @@ local function buildWallet(parent: Frame)
 end
 
 local function buildTopRight(parent: Frame)
-	topRight = Ui.new('Frame', { Name = 'TopRight', Size = UDim2.fromOffset(246, 44), BackgroundTransparency = 1, Parent = parent })
+	topRight = Ui.new('Frame', { Name = 'TopRight', Size = UDim2.fromOffset(284, 52), BackgroundTransparency = 1, Parent = parent })
 	topRightScale = Instance.new('UIScale')
 	topRightScale.Parent = topRight
 	local gift = Ui.iconButton(topRight, {
 		name = 'Rewards',
 		kind = 'gift',
-		size = 44,
+		size = 52,
 		position = UDim2.fromOffset(0, 0),
 		color = Theme.gold,
 		transparency = 0,
@@ -144,8 +144,8 @@ local function buildTopRight(parent: Frame)
 	local settings = Ui.iconButton(topRight, {
 		name = 'Settings',
 		kind = 'gear',
-		size = 44,
-		position = UDim2.fromOffset(50, 0),
+		size = 52,
+		position = UDim2.fromOffset(58, 0),
 		color = Theme.violet,
 		transparency = 0,
 		iconColor = Theme.white,
@@ -161,8 +161,8 @@ local function buildTopRight(parent: Frame)
 	local photo = Ui.iconButton(topRight, {
 		name = 'Photo',
 		kind = 'spark',
-		size = 44,
-		position = UDim2.fromOffset(100, 0),
+		size = 52,
+		position = UDim2.fromOffset(116, 0),
 		color = Theme.sky,
 		transparency = 0,
 		iconColor = Theme.white,
@@ -177,8 +177,8 @@ local function buildTopRight(parent: Frame)
 	local musicBtn = Ui.iconButton(topRight, {
 		name = 'Music',
 		kind = 'note',
-		size = 44,
-		position = UDim2.fromOffset(150, 0),
+		size = 52,
+		position = UDim2.fromOffset(174, 0),
 		color = Theme.pink,
 		transparency = 0,
 		iconColor = Theme.white,
@@ -198,8 +198,8 @@ local function buildTopRight(parent: Frame)
 	local expeditions = Ui.iconButton(topRight, {
 		name = 'Expeditions',
 		kind = 'compass',
-		size = 44,
-		position = UDim2.fromOffset(200, 0),
+		size = 52,
+		position = UDim2.fromOffset(232, 0),
 		color = Theme.green,
 		transparency = 0,
 		iconColor = Theme.white,
@@ -277,12 +277,12 @@ local function buildLaunch(parent: Frame)
 	launchButton = Ui.button(rings, {
 		name = 'LaunchButton',
 		text = 'LAUNCH',
-		size = UDim2.fromOffset(92, 92),
+		size = UDim2.fromOffset(104, 104),
 		position = UDim2.fromScale(0.5, 0.5),
 		anchor = Vector2.new(0.5, 0.5),
 		color = Theme.sky,
 		textColor = Theme.onAccent,
-		textSize = 22,
+		textSize = 26,
 		font = Theme.fontDisplay,
 		corner = 999,
 		strokeTransparency = 0.5,
@@ -301,23 +301,24 @@ end
 
 local function buildEvent(parent: Frame)
 	eventFrame = glassCard('EventBanner', parent, Theme.glass, 0.1)
-	eventFrame.Size = UDim2.fromOffset(280, 32)
+	eventFrame.Size = UDim2.fromOffset(340, 40)
 	eventFrame.Visible = false
-	Ui.corner(eventFrame, 16)
+	Ui.corner(eventFrame, 20)
 	Ui.gradient(eventFrame, Color3.fromRGB(255, 128, 96), Color3.fromRGB(255, 84, 168), 90)
-	eventLabel = Ui.label(eventFrame, { text = '', position = UDim2.fromOffset(12, 0), size = UDim2.new(1, -70, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.white })
-	eventLabel.TextStrokeTransparency = 0.2
+	eventLabel = Ui.label(eventFrame, { text = '', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -80, 1, 0), textSize = 16, font = Theme.fontBold, color = Theme.white })
+	eventLabel.TextStrokeTransparency = 0.1
 	eventLabel.TextStrokeColor3 = Theme.line
-	eventTimer = Ui.label(eventFrame, { text = '', position = UDim2.new(1, -62, 0, 0), size = UDim2.fromOffset(50, 30), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.gold, alignX = Enum.TextXAlignment.Right })
-	eventTimer.TextStrokeTransparency = 0.2
+	eventTimer = Ui.label(eventFrame, { text = '', position = UDim2.new(1, -70, 0, 0), size = UDim2.fromOffset(58, 40), textSize = 16, font = Theme.fontBold, color = Theme.gold, alignX = Enum.TextXAlignment.Right })
+	eventTimer.TextStrokeTransparency = 0.1
 	eventTimer.TextStrokeColor3 = Theme.line
 
-	boostFrame = glassCard('BoostBanner', parent, Theme.glass, 0.22)
-	boostFrame.Size = UDim2.fromOffset(280, 26)
+	boostFrame = glassCard('BoostBanner', parent, Theme.glass, 0.08)
+	boostFrame.Size = UDim2.fromOffset(340, 36)
 	boostFrame.Visible = false
-	Ui.corner(boostFrame, 13)
-	boostLabel = Ui.label(boostFrame, { text = '', position = UDim2.fromOffset(10, 0), size = UDim2.new(1, -20, 1, 0), textSize = 11, font = Theme.fontBold, color = Theme.gold, alignX = Enum.TextXAlignment.Center })
-	boostLabel.TextStrokeTransparency = 0.25
+	Ui.corner(boostFrame, 18)
+	Ui.gradient(boostFrame, Color3.fromRGB(72, 122, 255), Color3.fromRGB(170, 96, 255), 90)
+	boostLabel = Ui.label(boostFrame, { text = '', position = UDim2.fromOffset(12, 0), size = UDim2.new(1, -24, 1, 0), textSize = 15, font = Theme.fontBold, color = Theme.white, alignX = Enum.TextXAlignment.Center })
+	boostLabel.TextStrokeTransparency = 0.12
 	boostLabel.TextStrokeColor3 = Theme.line
 end
 
@@ -394,36 +395,36 @@ function Hud.layout()
 	topRight.AnchorPoint = Vector2.new(1, 0)
 	topRight.Position = UDim2.new(1, -8, 0, 8)
 
-	local walletH = 38 * scale
+	local walletH = 44 * scale
 
 	navScale.Scale = scale
-	local navIconSize = if compact then 20 else 22
+	local navIconSize = if compact then 26 else 30
 	for _, item in NAV_ITEMS do
 		local entry = navButtons[item.key]
 		local button = entry.button
-		local bw = if verticalNav then 72 else 68
-		local bh = if verticalNav then 60 else 58
+		local bw = if verticalNav then 82 else 80
+		local bh = if verticalNav then 74 else 74
 		button.Size = UDim2.fromOffset(bw, bh)
 		entry.icon:ClearAllChildren()
-		Ui.icon(entry.icon, item.kind, navIconSize, entry.color)
+		Ui.icon(entry.icon, item.kind, navIconSize, Theme.white)
 		entry.icon.Size = UDim2.fromOffset(navIconSize + 4, navIconSize + 4)
 		entry.icon.Position = UDim2.fromScale(0.5, 0.36)
-		entry.label.TextSize = if compact then 10 else Theme.text.tiny
-		entry.label.Position = UDim2.new(0.5, 0, 1, -4)
+		entry.label.TextSize = if compact then 11 else 14
+		entry.label.Position = UDim2.new(0.5, 0, 1, -5)
 	end
 	if verticalNav then
-		nav.Size = UDim2.fromOffset(72, 60 * #NAV_ITEMS + 8 * (#NAV_ITEMS - 1))
+		nav.Size = UDim2.fromOffset(82, 74 * #NAV_ITEMS + 6 * (#NAV_ITEMS - 1))
 		nav.Position = UDim2.fromOffset(10, math.floor(8 + walletH + 14))
 		for index, item in NAV_ITEMS do
 			local entry = navButtons[item.key]
-			entry.button.Position = UDim2.fromOffset(0, (index - 1) * 68)
+			entry.button.Position = UDim2.fromOffset(0, (index - 1) * 80)
 		end
 	else
-		nav.Size = UDim2.fromOffset(68 * #NAV_ITEMS + 6 * (#NAV_ITEMS - 1), 58)
+		nav.Size = UDim2.fromOffset(80 * #NAV_ITEMS + 4 * (#NAV_ITEMS - 1), 74)
 		nav.Position = UDim2.fromOffset(8, math.floor(8 + walletH + 8))
 		for index, item in NAV_ITEMS do
 			local entry = navButtons[item.key]
-			entry.button.Position = UDim2.fromOffset((index - 1) * 74, 0)
+			entry.button.Position = UDim2.fromOffset((index - 1) * 84, 0)
 		end
 	end
 
@@ -431,14 +432,14 @@ function Hud.layout()
 	launchHolder.AnchorPoint = Vector2.new(0.5, 1)
 	launchHolder.Position = UDim2.new(0.5, 0, 1, -10)
 
-	local bannerTop = if verticalNav then 8 else math.floor(8 + walletH + 8 + 58 * scale + 8)
+	local bannerTop = if verticalNav then 8 else math.floor(8 + walletH + 8 + 74 * scale + 8)
 	eventFrame.Position = UDim2.new(0.5, 0, 0, bannerTop)
 	eventFrame.AnchorPoint = Vector2.new(0.5, 0)
-	eventFrame.Size = UDim2.fromOffset(math.clamp(w - 360, 220, 320), 30)
+	eventFrame.Size = UDim2.fromOffset(math.clamp(w - 300, 260, 380), 40)
 	bannerTopY = bannerTop
 	boostFrame.AnchorPoint = Vector2.new(0.5, 0)
 	boostFrame.Position = UDim2.new(0.5, 0, 0, bannerTop)
-	boostFrame.Size = UDim2.fromOffset(math.clamp(w - 360, 220, 320), 26)
+	boostFrame.Size = UDim2.fromOffset(math.clamp(w - 300, 260, 380), 36)
 
 	announceFrame.Size = UDim2.fromOffset(math.clamp(w - 40, 220, 380), 44)
 	toastHolder.Size = UDim2.fromOffset(math.clamp(w - 40, 240, 360), 0)
@@ -688,7 +689,7 @@ function Hud.update(dt: number)
 			if boostLabel.Text ~= text then
 				boostLabel.Text = text
 			end
-			boostFrame.Position = UDim2.new(0.5, 0, 0, bannerTopY + (if eventOn then 34 else 0))
+			boostFrame.Position = UDim2.new(0.5, 0, 0, bannerTopY + (if eventOn then 46 else 0))
 		else
 			boostFrame.Visible = false
 		end

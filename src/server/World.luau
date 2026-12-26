@@ -30,11 +30,11 @@ type Skin = {
 
 local skins: { [string]: Skin } = {
 	Day = {
-		grass = Color3.fromRGB(122, 206, 138),
-		cliff = Color3.fromRGB(156, 122, 98),
-		deck = Color3.fromRGB(236, 242, 252),
-		rail = Color3.fromRGB(70, 92, 130),
-		accent = Color3.fromRGB(64, 196, 255),
+		grass = Color3.fromRGB(84, 220, 92),
+		cliff = Color3.fromRGB(176, 126, 92),
+		deck = Color3.fromRGB(255, 252, 242),
+		rail = Color3.fromRGB(64, 90, 140),
+		accent = Color3.fromRGB(72, 226, 255),
 	},
 	Sunset = {
 		grass = Color3.fromRGB(255, 178, 140),
@@ -124,7 +124,7 @@ local function block(name: string, size: Vector3, color: Color3, material: Enum.
 	end
 	if material ~= Enum.Material.Neon and material ~= Enum.Material.Glass then
 		local h, s, v = color:ToHSV()
-		color = Color3.fromHSV(h, math.min(1, s * 1.16), math.min(1, v * 1.03))
+		color = Color3.fromHSV(h, math.min(1, s * 1.32), math.min(1, v * 1.02))
 	end
 	local p = newPart(name, Enum.PartType.Block, size, color, material, cf, parent)
 	if collide then
@@ -1137,6 +1137,9 @@ local function addSecretGarden(origin: Vector3, pos: Vector3, parent: Instance)
 end
 
 local function buildVoxelIsland(parent: Instance, center: Vector3, radius: number, cell: number, topColor: Color3, topMat: Enum.Material, cliffColor: Color3, seed: number): Model
+	if topMat == Enum.Material.Grass then
+		topMat = Enum.Material.SmoothPlastic
+	end
 	local model = Instance.new('Model')
 	model.Name = 'Terrain'
 	model.Parent = parent
@@ -1270,7 +1273,7 @@ local function buildHub()
 	folder.Name = 'Hub'
 	folder.Parent = Workspace
 	local origin = HUB_POS
-	local main = buildVoxelIsland(folder, origin, 105, 12, Color3.fromRGB(124, 206, 136), Enum.Material.Grass, Color3.fromRGB(150, 118, 94), 7)
+	local main = buildVoxelIsland(folder, origin, 105, 12, Color3.fromRGB(86, 224, 94), Enum.Material.Grass, Color3.fromRGB(168, 122, 90), 7)
 	main.Name = 'Harbor'
 
 	block('HarborPlaza', Vector3.new(44, 0.5, 44), BRICK, Enum.Material.Slate, CFrame.new(origin + Vector3.new(0, 0.25, 0)), main, true).CastShadow = true
@@ -1387,16 +1390,16 @@ local function buildHub()
 	block('FerryConnector', Vector3.new(9, 0.4, 6), WOOD, Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(0, 0.2, 47)), main, true)
 
 	local spec: { any } = {
-		{ name = 'WaterfallIsle', title = 'Waterfall Isle', y = 6, radius = 52, top = Color3.fromRGB(120, 214, 190) },
-		{ name = 'FrostPeak', title = 'Frost Peak', y = 12, radius = 52, top = Color3.fromRGB(206, 234, 255) },
-		{ name = 'CrystalCavern', title = 'Crystal Cavern', y = 14, radius = 52, top = Color3.fromRGB(110, 106, 176) },
-		{ name = 'CandyKingdom', title = 'Candy Kingdom', y = 10, radius = 52, top = Color3.fromRGB(255, 196, 226) },
-		{ name = 'Greenhouse', title = 'Greenhouse', y = 10, radius = 52, top = Color3.fromRGB(132, 214, 132) },
-		{ name = 'VolcanoForge', title = 'Volcano Forge', y = 8, radius = 52, top = Color3.fromRGB(184, 156, 142) },
-		{ name = 'ClockworkTower', title = 'Clockwork Tower', y = 16, radius = 52, top = Color3.fromRGB(170, 150, 130) },
-		{ name = 'BeanstalkIsle', title = 'Giant Beanstalk', y = 12, radius = 52, top = Color3.fromRGB(146, 222, 138) },
-		{ name = 'WindmillRidge', title = 'Windmill Ridge', y = 4, radius = 52, top = Color3.fromRGB(146, 210, 136) },
-		{ name = 'PetSanctuary', title = 'Pet Sanctuary', y = 12, radius = 52, top = Color3.fromRGB(150, 226, 150) },
+		{ name = 'WaterfallIsle', title = 'Waterfall Isle', y = 6, radius = 52, top = Color3.fromRGB(86, 226, 196) },
+		{ name = 'FrostPeak', title = 'Frost Peak', y = 12, radius = 52, top = Color3.fromRGB(200, 236, 255) },
+		{ name = 'CrystalCavern', title = 'Crystal Cavern', y = 14, radius = 52, top = Color3.fromRGB(128, 114, 232) },
+		{ name = 'CandyKingdom', title = 'Candy Kingdom', y = 10, radius = 52, top = Color3.fromRGB(255, 166, 226) },
+		{ name = 'Greenhouse', title = 'Greenhouse', y = 10, radius = 52, top = Color3.fromRGB(104, 226, 106) },
+		{ name = 'VolcanoForge', title = 'Volcano Forge', y = 8, radius = 52, top = Color3.fromRGB(204, 152, 128) },
+		{ name = 'ClockworkTower', title = 'Clockwork Tower', y = 16, radius = 52, top = Color3.fromRGB(200, 164, 128) },
+		{ name = 'BeanstalkIsle', title = 'Giant Beanstalk', y = 12, radius = 52, top = Color3.fromRGB(102, 230, 98) },
+		{ name = 'WindmillRidge', title = 'Windmill Ridge', y = 4, radius = 52, top = Color3.fromRGB(114, 224, 98) },
+		{ name = 'PetSanctuary', title = 'Pet Sanctuary', y = 12, radius = 52, top = Color3.fromRGB(116, 236, 116) },
 	}
 	local islandDist = 176
 	for index, def in spec do
@@ -1653,7 +1656,7 @@ local function buildHub()
 		local r = 190 + (i % 3) * 60
 		local y = 60 + (i % 4) * 40
 		local fpos = origin + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
-		local isle = buildVoxelIsland(folder, fpos, 26 + (i % 3) * 8, 12, Color3.fromRGB(124, 206, 136), Enum.Material.Grass, Color3.fromRGB(140, 112, 92), i * 3.7)
+		local isle = buildVoxelIsland(folder, fpos, 26 + (i % 3) * 8, 12, Color3.fromRGB(90, 222, 94), Enum.Material.Grass, Color3.fromRGB(140, 112, 92), i * 3.7)
 		isle.Name = 'HubIsleFar'
 		addTree(fpos, Vector3.new(0, 0, 0), 2.0, isle)
 		bob(isle, 1.4, 0.3)
@@ -2096,12 +2099,12 @@ function World.setup()
 	if not atmosphere then
 		atmosphere = Instance.new('Atmosphere')
 	end
-	atmosphere.Density = 0.26
+	atmosphere.Density = 0.14
 	atmosphere.Offset = 0.22
 	atmosphere.Color = Color3.fromRGB(186, 218, 250)
 	atmosphere.Decay = Color3.fromRGB(255, 206, 226)
-	atmosphere.Glare = 0.22
-	atmosphere.Haze = 0.12
+	atmosphere.Glare = 0.18
+	atmosphere.Haze = 0.06
 	atmosphere.Parent = Lighting
 
 	local bloom: any = Lighting:FindFirstChildOfClass('BloomEffect')
@@ -2128,8 +2131,8 @@ function World.setup()
 		cc.Parent = Lighting
 	end
 	cc.Brightness = 0
-	cc.Contrast = 0.08
-	cc.Saturation = 0.22
+	cc.Contrast = 0.12
+	cc.Saturation = 0.3
 	cc.TintColor = Color3.fromRGB(255, 252, 246)
 
 	local oldToon = Workspace:FindFirstChild('ToonSky')

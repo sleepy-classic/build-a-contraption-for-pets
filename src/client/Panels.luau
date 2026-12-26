@@ -3388,7 +3388,9 @@ function Panels.build()
 	badge = Ui.new('Frame', { Name = 'Badge', Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(14, 13), BackgroundColor3 = Theme.paperAlt, BorderSizePixel = 0, Parent = header })
 	Ui.corner(badge, 12)
 	badgeIcon = Ui.new('Frame', { Name = 'Icon', Size = UDim2.fromOffset(36, 36), BackgroundTransparency = 1, Parent = badge })
-	titleLabel = Ui.label(header, { name = 'Title', text = '', position = UDim2.fromOffset(60, 0), size = UDim2.new(1, -124, 1, 0), textSize = 26, font = Theme.fontDisplay, color = Theme.ink })
+	titleLabel = Ui.label(header, { name = 'Title', text = '', position = UDim2.fromOffset(60, 0), size = UDim2.new(1, -124, 1, 0), textSize = 30, font = Theme.fontDisplay, color = Theme.ink })
+	titleLabel.TextStrokeTransparency = 0.2
+	titleLabel.TextStrokeColor3 = Theme.line
 	local closeButton = Ui.iconButton(header, {
 		name = 'Close',
 		kind = 'close',

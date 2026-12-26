@@ -575,7 +575,7 @@ function PetFactory.build(petId: string, mutation: string?, scaleFactor: number?
 	local def = Pets.byId[petId]
 	assert(def, 'unknown pet ' .. tostring(petId))
 	local rarity = Rarities.defs[def.rarity]
-	local scale = 0.72 + 0.05 * (rarity.index - 1)
+	local scale = 0.98 + 0.07 * (rarity.index - 1)
 	local cell = 0.6 * scale
 	local hash = hashFor(def.id)
 	local mutationDef = mutation and Mutations.defs[mutation] or nil

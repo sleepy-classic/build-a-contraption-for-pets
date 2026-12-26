@@ -377,9 +377,26 @@ local function buildPartsTab()
 	end)
 	addRow(padRow)
 
-	local info = card(104)
+	local info = card(168)
 	local title = Ui.label(info, { text = '', position = UDim2.fromOffset(14, 10), size = UDim2.new(1, -28, 0, 22), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
 	local sub = Ui.label(info, { text = '', position = UDim2.fromOffset(14, 32), size = UDim2.new(1, -28, 0, 18), textSize = Theme.text.tiny, color = Theme.softInk })
+	Ui.label(info, { text = 'Build mode: 1-stud grid snap, 15 degree rotation', position = UDim2.fromOffset(14, 96), size = UDim2.new(1, -28, 0, 16), textSize = 10, font = Theme.fontBold, color = Theme.softInk })
+	local nudgeDefs = { { 'X-', -1, 0, 0 }, { 'X+', 1, 0, 0 }, { 'Z-', 0, -1, 0 }, { 'Z+', 0, 1, 0 }, { 'Rot-', 0, 0, -math.pi / 12 }, { 'Rot+', 0, 0, math.pi / 12 } }
+	local nudgeButtons: { TextButton } = {}
+	for i, nd in nudgeDefs do
+		local nudgeBtn = Ui.button(info, {
+			text = nd[1],
+			size = UDim2.fromOffset(62, 32),
+			position = UDim2.fromOffset(12 + (i - 1) * 68, 122),
+			color = if i <= 4 then Theme.sky else Theme.violet,
+			textColor = if i <= 4 then Theme.onAccent else Theme.white,
+			textSize = Theme.text.small,
+			onClick = function()
+				Remotes.PartRequest:FireServer({ action = 'nudge', padId = buildSelectedPad, dx = nd[2], dz = nd[3], drot = nd[4] })
+			end,
+		})
+		nudgeButtons[i] = nudgeBtn
+	end
 	local upgradeButton = Ui.button(info, {
 		text = 'Upgrade',
 		size = UDim2.fromOffset(104, 36),
@@ -437,6 +454,9 @@ local function buildPartsTab()
 			Ui.setButtonEnabled(upgradeButton, cost ~= nil and state.coins >= cost)
 			Ui.setButtonEnabled(moveButton, true)
 			Ui.setButtonEnabled(sellButton, true)
+			for _, nb in nudgeButtons do
+				Ui.setButtonEnabled(nb, true)
+			end
 		else
 			title.Text = 'Pad ' .. tostring(buildSelectedPad) .. ' - empty'
 			sub.Text = 'Pick a part below to place it here.'
@@ -444,6 +464,9 @@ local function buildPartsTab()
 			Ui.setButtonEnabled(upgradeButton, false)
 			Ui.setButtonEnabled(moveButton, false)
 			Ui.setButtonEnabled(sellButton, false)
+			for _, nb in nudgeButtons do
+				Ui.setButtonEnabled(nb, false)
+			end
 		end
 		if buildMoveFrom == buildSelectedPad then
 			Ui.setButtonColor(moveButton, Theme.gold)
@@ -927,7 +950,7 @@ local function buildDecorTab()
 		end)
 		addRow(row)
 	end
-	section('Decor slots')
+	section('Decor slots - build mode (1-stud grid, 15 degree rotation)')
 	for slot = 1, (ExtrasAny.decor.maxSlots or ExtrasAny.decor.slots) do
 		local row = card(100)
 		local label = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 8), size = UDim2.new(1, -180, 0, 32), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink, wrapped = true })
@@ -971,13 +994,14 @@ local function buildDecorTab()
 				Remotes.MetaAction:FireServer('decor_place', slot, '')
 			end,
 		}))
-		local moves = { { 'x-', 'X-' }, { 'x+', 'X+' }, { 'z-', 'Z-' }, { 'z+', 'Z+' }, { 'rot', 'Rotate' } }
+		local moves = { { 'x-', 'X-' }, { 'x+', 'X+' }, { 'z-', 'Z-' }, { 'z+', 'Z+' }, { 'rot-', 'Rot-' }, { 'rot+', 'Rot+' } }
 		for mi, move in moves do
 			table.insert(slotButtons, Ui.button(row, {
 				text = move[2],
-				size = UDim2.fromOffset(if mi == 5 then 76 else 50, 32),
-				position = UDim2.fromOffset(12 + (mi - 1) * 56, 58),
-				color = Theme.violet,
+				size = UDim2.fromOffset(56, 32),
+				position = UDim2.fromOffset(12 + (mi - 1) * 62, 58),
+				color = if mi <= 4 then Theme.sky else Theme.violet,
+				textColor = if mi <= 4 then Theme.onAccent else Theme.white,
 				textSize = 11,
 				onClick = function()
 					Remotes.MetaAction:FireServer('decor_move', slot, move[1])

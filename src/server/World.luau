@@ -2832,7 +2832,7 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 	for pad = 1, WorldCfg.padCount do
 		local placed = padParts[pad]
 		if placed then
-			sigParts[#sigParts + 1] = tostring(pad) .. ':' .. tostring(placed.id) .. ':' .. tostring(placed.level)
+			sigParts[#sigParts + 1] = tostring(pad) .. ':' .. tostring(placed.id) .. ':' .. tostring(placed.level) .. ':' .. tostring(placed.buildX or '') .. ':' .. tostring(placed.buildZ or '') .. ':' .. tostring(placed.buildRot or '')
 		end
 	end
 	local partsSig = table.concat(sigParts, '|')
@@ -2845,7 +2845,11 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 				model.Name = 'PadPart_' .. pad
 				model:SetAttribute('Pad', pad)
 				model:SetAttribute('Level', placed.level)
-				model:PivotTo(CFrame.new(origin + WorldCfg.padPos(pad)))
+				if type(placed.buildX) == 'number' and type(placed.buildZ) == 'number' then
+					model:PivotTo(CFrame.new(origin + Vector3.new(placed.buildX, 0.06, placed.buildZ)) * CFrame.Angles(0, tonumber(placed.buildRot) or 0, 0))
+				else
+					model:PivotTo(CFrame.new(origin + WorldCfg.padPos(pad)))
+				end
 				model.Parent = base
 				CollectionService:AddTag(model, 'IdlePart')
 			end

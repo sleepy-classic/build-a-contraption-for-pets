@@ -255,6 +255,30 @@ function Contraption.handlePart(player: Player, payload: any)
 			return
 		end
 		part.pad = padId
+		part.buildX = nil
+		part.buildZ = nil
+		part.buildRot = nil
+		World.updateBase(player.UserId, state, true)
+		Game.sync(player)
+	elseif action == 'nudge' then
+		local part = partOnPad(padId)
+		if not part then
+			return
+		end
+		local dx = tonumber(payload.dx) or 0
+		local dz = tonumber(payload.dz) or 0
+		local drot = tonumber(payload.drot) or 0
+		local base = WorldCfg.padPos(padId)
+		local x = if type(part.buildX) == 'number' then part.buildX else base.X
+		local z = if type(part.buildZ) == 'number' then part.buildZ else base.Z
+		local rot = if type(part.buildRot) == 'number' then part.buildRot else 0
+		local limit = WorldCfg.islandSize / 2 - 22
+		x = math.clamp(math.floor(x + dx + 0.5), -limit, limit)
+		z = math.clamp(math.floor(z + dz + 0.5), -limit, limit)
+		rot = (rot + drot) % (math.pi * 2)
+		part.buildX = x
+		part.buildZ = z
+		part.buildRot = rot
 		World.updateBase(player.UserId, state, true)
 		Game.sync(player)
 	end

@@ -9,6 +9,7 @@ local Formula = require(Shared:WaitForChild('Formula'))
 local Format = require(Shared:WaitForChild('Format'))
 local Extras = require(Config:WaitForChild('Extras'))
 local ExtrasAny: any = Extras
+local WorldCfg = require(Config:WaitForChild('World'))
 
 local Data = require(script.Parent.Data)
 local Game = require(script.Parent.Game)
@@ -341,20 +342,28 @@ local function moveDecor(player: Player, state: any, slot: any, dir: any)
 	local x = tonumber(pos.x) or 0
 	local z = tonumber(pos.z) or 0
 	local rot = tonumber(pos.rot) or 0
+	local rotStep = math.pi / 12
 	if dir == 'x+' then
-		x += 4
+		x += 1
 	elseif dir == 'x-' then
-		x -= 4
+		x -= 1
 	elseif dir == 'z+' then
-		z += 4
+		z += 1
 	elseif dir == 'z-' then
-		z -= 4
+		z -= 1
+	elseif dir == 'rot+' then
+		rot = (rot + rotStep) % (math.pi * 2)
+	elseif dir == 'rot-' then
+		rot = (rot - rotStep) % (math.pi * 2)
 	elseif dir == 'rot' then
 		rot = (rot + math.pi / 4) % (math.pi * 2)
 	else
 		return
 	end
-	state.decor.pos[slot] = { x = math.clamp(x, -64, 64), z = math.clamp(z, -64, 64), rot = rot }
+	local limit = WorldCfg.islandSize / 2 - 22
+	x = math.clamp(math.floor(x + 0.5), -limit, limit)
+	z = math.clamp(math.floor(z + 0.5), -limit, limit)
+	state.decor.pos[slot] = { x = x, z = z, rot = rot }
 	World.updateBase(player.UserId, state)
 	Game.sync(player)
 end

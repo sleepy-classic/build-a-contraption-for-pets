@@ -45,6 +45,9 @@ local steps: { any } = {
 	{ text = 'Spin the Daily Wheel in Rewards for a free prize.', anchor = 'gift', praise = 'Lucky spin!', check = function(state: any)
 		return (state.stats.wheelSpins or 0) >= 1
 	end },
+	{ text = 'Hop on the Sky Ferry beside your spawn to visit Sky Harbor and its six islands.', anchor = nil, praise = 'See you up there!', check = function(_state: any, elapsed: number)
+		return elapsed > 4.4
+	end },
 	{ text = 'Your rarest pets stand on the pedestals. Feed, equip and evolve them. Have fun!', anchor = nil, praise = 'Welcome to the workshop!', check = function(_state: any, elapsed: number)
 		return elapsed > 4.2
 	end },

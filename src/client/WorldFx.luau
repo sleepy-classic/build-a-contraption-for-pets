@@ -17,7 +17,7 @@ local showPets: { [Instance]: any } = {}
 local wildPets: { [Instance]: any } = {}
 local idleParts: { [Instance]: any } = {}
 local bobParts: { [Instance]: any } = {}
-local spinParts: { [BasePart]: any } = {}
+local spinParts: { [Instance]: any } = {}
 local flickerLights: { [PointLight]: any } = {}
 local companions: { [Player]: any } = {}
 local ambient: Part? = nil
@@ -77,11 +77,14 @@ local function addBob(inst: Instance)
 end
 
 local function addSpin(part: Instance)
-	if not part:IsA('BasePart') then
+	local isModel = part:IsA('Model')
+	if not isModel and not part:IsA('BasePart') then
 		return
 	end
+	local base = if isModel then (part :: Model):GetPivot() else (part :: BasePart).CFrame
 	spinParts[part] = {
-		cf = part.CFrame,
+		isModel = isModel,
+		cf = base,
 		speed = part:GetAttribute('SpinSpeed') or 1,
 		axis = part:GetAttribute('SpinAxis') or 'y',
 	}
@@ -380,7 +383,12 @@ local function update(dt: number)
 		if not part.Parent then
 			spinParts[part] = nil
 		elseif (info.cf.Position - camPos).Magnitude < 240 then
-			part.CFrame = info.cf * spinCF(info.axis, t * info.speed)
+			local cf = info.cf * spinCF(info.axis, t * info.speed)
+			if info.isModel then
+				(part :: Model):PivotTo(cf)
+			else
+				(part :: BasePart).CFrame = cf
+			end
 		end
 	end
 

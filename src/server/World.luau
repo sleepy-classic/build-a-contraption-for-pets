@@ -67,11 +67,27 @@ local skins: { [string]: Skin } = {
 
 local WOOD = Color3.fromRGB(156, 114, 78)
 local DARKWOOD = Color3.fromRGB(112, 80, 54)
+local LIGHTWOOD = Color3.fromRGB(188, 148, 106)
 local METAL = Color3.fromRGB(62, 74, 100)
+local DARKMETAL = Color3.fromRGB(44, 52, 72)
+local STEEL = Color3.fromRGB(196, 206, 224)
 local STONE = Color3.fromRGB(152, 162, 182)
+local DARKSTONE = Color3.fromRGB(108, 118, 140)
 local WATER = Color3.fromRGB(78, 186, 244)
 local GLASS = Color3.fromRGB(176, 230, 255)
+local BRICK = Color3.fromRGB(206, 214, 230)
+local LEAF = Color3.fromRGB(76, 174, 100)
+local LEAF_DARK = Color3.fromRGB(56, 144, 86)
+local LEAF_LIGHT = Color3.fromRGB(104, 198, 116)
 local HUB_POS = Vector3.new(200, 440, -700)
+local HUB_ARRIVAL = HUB_POS + Vector3.new(0, 4, 49)
+
+local ferryCooldown: { [number]: number } = {}
+
+local function hash01(n: number): number
+	local x = math.sin(n * 127.1 + 311.7) * 43758.5453
+	return x - math.floor(x)
+end
 
 local function newPart(name: string, shape: Enum.PartType, size: Vector3, color: Color3, material: Enum.Material, cf: CFrame, parent: Instance): Part
 	local p = Instance.new('Part')
@@ -95,47 +111,17 @@ local function block(name: string, size: Vector3, color: Color3, material: Enum.
 	local p = newPart(name, Enum.PartType.Block, size, color, material, cf, parent)
 	if collide then
 		p.CanCollide = true
-	end
-	if transparency then
-		p.Transparency = transparency
-	end
-	if not collide then
-		p.CastShadow = false
-	end
-	return p
-end
-
-local function flatDisc(name: string, diameter: number, thickness: number, color: Color3, material: Enum.Material, pos: Vector3, parent: Instance, collide: boolean?): Part
-	local p = newPart(name, Enum.PartType.Cylinder, Vector3.new(thickness, diameter, diameter), color, material, CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)), parent)
-	if collide then
-		p.CanCollide = true
 	else
 		p.CastShadow = false
 	end
-	return p
-end
-
-local function sphere(name: string, diameter: number, color: Color3, material: Enum.Material, pos: Vector3, parent: Instance, transparency: number?): Part
-	local p = newPart(name, Enum.PartType.Ball, Vector3.new(diameter, diameter, diameter), color, material, CFrame.new(pos), parent)
-	p.CastShadow = false
 	if transparency then
 		p.Transparency = transparency
 	end
 	return p
 end
 
-local function uprightCyl(name: string, diameter: number, height: number, color: Color3, material: Enum.Material, pos: Vector3, parent: Instance, collide: boolean?): Part
-	local p = newPart(name, Enum.PartType.Cylinder, Vector3.new(height, diameter, diameter), color, material, CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)), parent)
-	if collide then
-		p.CanCollide = true
-	else
-		p.CastShadow = false
-	end
-	return p
-end
-
-local function faceDisc(name: string, diameter: number, thickness: number, color: Color3, material: Enum.Material, pos: Vector3, parent: Instance): Part
-	local p = newPart(name, Enum.PartType.Cylinder, Vector3.new(thickness, diameter, diameter), color, material, CFrame.new(pos) * CFrame.Angles(0, math.rad(90), 0), parent)
+local function cyl(name: string, diameter: number, length: number, color: Color3, material: Enum.Material, cf: CFrame, parent: Instance): Part
+	local p = newPart(name, Enum.PartType.Cylinder, Vector3.new(length, diameter, diameter), color, material, cf, parent)
 	p.CastShadow = false
 	return p
 end
@@ -152,17 +138,17 @@ local function bob(inst: Instance, amp: number, speed: number): Instance
 	return inst
 end
 
-local function spin(part: BasePart, speed: number, axis: string?): BasePart
-	part:SetAttribute('SpinSpeed', speed)
-	part:SetAttribute('SpinAxis', axis or 'y')
-	CollectionService:AddTag(part, 'SpinPart')
-	return part
+local function spin(inst: Instance, speed: number, axis: string?): Instance
+	inst:SetAttribute('SpinSpeed', speed)
+	inst:SetAttribute('SpinAxis', axis or 'y')
+	CollectionService:AddTag(inst, 'SpinPart')
+	return inst
 end
 
-local function label3D(board: BasePart, title: string, subtitle: string, accent: Color3)
+local function label3D(board: BasePart, title: string, subtitle: string, accent: Color3, face: Enum.NormalId?)
 	local surface = Instance.new('SurfaceGui')
 	surface.Name = 'Sign'
-	surface.Face = Enum.NormalId.Front
+	surface.Face = face or Enum.NormalId.Front
 	surface.CanvasSize = Vector2.new(400, 200)
 	surface.LightInfluence = 0
 	surface.Parent = board
@@ -186,34 +172,131 @@ local function label3D(board: BasePart, title: string, subtitle: string, accent:
 	sub.Parent = surface
 end
 
+local function signBoard(parent: Instance, pos: Vector3, size: Vector3, rotY: number, title: string, subtitle: string, accent: Color3): Part
+	local board = block('SignBoard', size, Color3.fromRGB(28, 38, 64), Enum.Material.Metal, CFrame.new(pos) * CFrame.Angles(0, rotY, 0), parent)
+	label3D(board, title, subtitle, accent, Enum.NormalId.Front)
+	label3D(board, title, subtitle, accent, Enum.NormalId.Back)
+	return board
+end
+
+local function makePrompt(parent: BasePart, name: string, objectText: string, actionText: string, hold: number, onTrigger: (Player) -> ()): ProximityPrompt
+	local prompt = Instance.new('ProximityPrompt')
+	prompt.Name = name
+	prompt.ActionText = actionText
+	prompt.ObjectText = objectText
+	prompt.HoldDuration = hold
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = parent
+	prompt.Triggered:Connect(function(player: Player)
+		onTrigger(player)
+	end)
+	return prompt
+end
+
+local function teleportCharacter(player: Player, pos: Vector3)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local now = os.clock()
+	if now < (ferryCooldown[player.UserId] or 0) then
+		return
+	end
+	ferryCooldown[player.UserId] = now + 1.5
+	character:PivotTo(CFrame.new(pos + Vector3.new(0, 3, 0)))
+end
+
+local function addGear(parent: Instance, pos: Vector3, radius: number, thickness: number, bodyColor: Color3, toothColor: Color3, axis: string, speed: number?): Model
+	local model = Instance.new('Model')
+	model.Name = 'Gear'
+	model.Parent = parent
+	local hub = block('GearHub', Vector3.new(radius * 0.9, radius * 0.9, thickness * 1.3), toothColor, Enum.Material.Metal, CFrame.new(0, 0, 0), model)
+	local teeth = 8
+	for i = 0, teeth - 1 do
+		local a = (i / teeth) * math.pi * 2
+		local offset = Vector3.new(math.cos(a) * radius * 0.8, math.sin(a) * radius * 0.8, 0)
+		local tooth = if axis == 'y'
+			then CFrame.new(math.cos(a) * radius * 0.8, 0, math.sin(a) * radius * 0.8) * CFrame.Angles(0, -a, 0)
+			else CFrame.new(offset) * CFrame.Angles(0, 0, a)
+		block('GearTooth', Vector3.new(radius * 0.42, radius * 0.42, thickness), bodyColor, Enum.Material.Metal, tooth, model)
+	end
+	model.PrimaryPart = hub
+	model:PivotTo(CFrame.new(pos))
+	if speed then
+		spin(model, speed, axis)
+	end
+	return model
+end
+
 local function addTree(origin: Vector3, pos: Vector3, scale: number, parent: Instance)
 	local basePos = origin + pos
-	uprightCyl('Trunk', 2.0 * scale, 6.4 * scale, Color3.fromRGB(126, 90, 62), Enum.Material.Wood, basePos + Vector3.new(0, 3.2 * scale, 0), parent)
-	sphere('Leaves', 9 * scale, Color3.fromRGB(76, 174, 100), Enum.Material.Grass, basePos + Vector3.new(0, 8.6 * scale, 0), parent)
-	sphere('Leaves', 6.4 * scale, Color3.fromRGB(98, 196, 114), Enum.Material.Grass, basePos + Vector3.new(2.2 * scale, 6.8 * scale, 1.4 * scale), parent)
-	sphere('Leaves', 5.8 * scale, Color3.fromRGB(60, 150, 92), Enum.Material.Grass, basePos + Vector3.new(-2.4 * scale, 7.2 * scale, -1.2 * scale), parent)
+	local seed = hash01(basePos.X * 0.17 + basePos.Z * 0.23)
+	local trunkColor = Color3.fromRGB(118, 84, 58)
+	block('TreeRoot', Vector3.new(2.8 * scale, 0.8 * scale, 2.8 * scale), trunkColor, Enum.Material.Wood, CFrame.new(basePos + Vector3.new(0, 0.4 * scale, 0)), parent)
+	if seed < 0.45 then
+		block('TreeTrunk', Vector3.new(1.7 * scale, 3.6 * scale, 1.7 * scale), trunkColor, Enum.Material.Wood, CFrame.new(basePos + Vector3.new(0, 2.4 * scale, 0)), parent)
+		local greens = { LEAF_DARK, LEAF, LEAF_LIGHT }
+		local tiers = { { 5.8, 4.9 }, { 4.6, 7.1 }, { 3.2, 9.0 }, { 1.9, 10.5 } }
+		for i, tier in tiers do
+			local size = tier[1] * scale
+			block('TreeLeaves', Vector3.new(size, 1.7 * scale, size), greens[(i % 3) + 1], Enum.Material.Grass, CFrame.new(basePos + Vector3.new(0, tier[2] * scale, 0)) * CFrame.Angles(0, seed * 1.2 + i * 0.4, 0), parent).CastShadow = true
+		end
+	else
+		block('TreeTrunk', Vector3.new(2.0 * scale, 5.0 * scale, 2.0 * scale), trunkColor, Enum.Material.Wood, CFrame.new(basePos + Vector3.new(0, 2.9 * scale, 0)), parent)
+		block('TreeBranch', Vector3.new(2.6 * scale, 0.8 * scale, 0.8 * scale), trunkColor, Enum.Material.Wood, CFrame.new(basePos + Vector3.new(1.2 * scale, 4.6 * scale, 0.2)) * CFrame.Angles(0, 0.3, math.rad(-22)), parent)
+		block('TreeLeaves', Vector3.new(6.4 * scale, 4.4 * scale, 6.4 * scale), LEAF, Enum.Material.Grass, CFrame.new(basePos + Vector3.new(0, 7.6 * scale, 0)), parent).CastShadow = true
+		block('TreeLeaves', Vector3.new(3.8 * scale, 3.2 * scale, 3.8 * scale), LEAF_LIGHT, Enum.Material.Grass, CFrame.new(basePos + Vector3.new(2.3 * scale, 6.8 * scale, 1.5 * scale)), parent)
+		block('TreeLeaves', Vector3.new(3.6 * scale, 3.0 * scale, 3.6 * scale), LEAF_DARK, Enum.Material.Grass, CFrame.new(basePos + Vector3.new(-2.2 * scale, 7.0 * scale, -1.4 * scale)), parent)
+		block('TreeLeaves', Vector3.new(3.4 * scale, 2.6 * scale, 3.4 * scale), LEAF_LIGHT, Enum.Material.Grass, CFrame.new(basePos + Vector3.new(0.2 * scale, 10.0 * scale, 0.2 * scale)), parent)
+	end
 end
 
 local function addBush(origin: Vector3, pos: Vector3, scale: number, parent: Instance)
 	local basePos = origin + pos
-	sphere('Bush', 3.4 * scale, Color3.fromRGB(68, 162, 96), Enum.Material.Grass, basePos + Vector3.new(0, 1.2 * scale, 0), parent)
-	sphere('Bush', 2.4 * scale, Color3.fromRGB(88, 182, 108), Enum.Material.Grass, basePos + Vector3.new(1.4 * scale, 0.9 * scale, 0.6 * scale), parent)
+	block('Bush', Vector3.new(3.2 * scale, 2.0 * scale, 3.2 * scale), LEAF, Enum.Material.Grass, CFrame.new(basePos + Vector3.new(0, 1.0 * scale, 0)) * CFrame.Angles(0, 0.2, 0), parent)
+	block('Bush', Vector3.new(2.2 * scale, 1.5 * scale, 2.2 * scale), LEAF_DARK, Enum.Material.Grass, CFrame.new(basePos + Vector3.new(1.4 * scale, 0.75 * scale, 0.6 * scale)) * CFrame.Angles(0, 0.6, 0), parent)
+	block('Bush', Vector3.new(1.8 * scale, 1.2 * scale, 1.8 * scale), LEAF_LIGHT, Enum.Material.Grass, CFrame.new(basePos + Vector3.new(-1.1 * scale, 0.6 * scale, -0.8 * scale)) * CFrame.Angles(0, 0.9, 0), parent)
 end
 
 local function addRock(origin: Vector3, pos: Vector3, scale: number, parent: Instance)
-	sphere('Rock', 3.0 * scale, STONE, Enum.Material.Slate, origin + pos + Vector3.new(0, 1.0 * scale, 0), parent)
+	local basePos = origin + pos
+	block('Rock', Vector3.new(3.2 * scale, 2.2 * scale, 2.8 * scale), STONE, Enum.Material.Slate, CFrame.new(basePos + Vector3.new(0, 1.0 * scale, 0)) * CFrame.Angles(0.1, 0.4, 0.08), parent).CastShadow = true
+	block('RockSmall', Vector3.new(1.6 * scale, 1.2 * scale, 1.5 * scale), DARKSTONE, Enum.Material.Slate, CFrame.new(basePos + Vector3.new(1.7 * scale, 0.5 * scale, 0.9 * scale)) * CFrame.Angles(0, 0.9, 0.15), parent)
 end
 
 local function addFlower(origin: Vector3, pos: Vector3, color: Color3, parent: Instance)
 	local basePos = origin + pos
-	uprightCyl('Stem', 0.22, 1.2, Color3.fromRGB(76, 156, 96), Enum.Material.Grass, basePos + Vector3.new(0, 0.6, 0), parent)
-	sphere('Petal', 0.9, color, Enum.Material.SmoothPlastic, basePos + Vector3.new(0, 1.35, 0), parent)
+	block('Stem', Vector3.new(0.18, 1.1, 0.18), Color3.fromRGB(76, 156, 96), Enum.Material.Grass, CFrame.new(basePos + Vector3.new(0, 0.55, 0)), parent)
+	for i = 0, 3 do
+		local a = i * math.pi / 2 + 0.4
+		block('Petal', Vector3.new(0.42, 0.3, 0.42), color, Enum.Material.SmoothPlastic, CFrame.new(basePos + Vector3.new(math.cos(a) * 0.32, 1.25, math.sin(a) * 0.32)), parent)
+	end
+	block('FlowerCore', Vector3.new(0.28, 0.32, 0.28), Color3.fromRGB(255, 224, 120), Enum.Material.Neon, CFrame.new(basePos + Vector3.new(0, 1.3, 0)), parent)
+end
+
+local function addMushroom(origin: Vector3, pos: Vector3, parent: Instance)
+	local basePos = origin + pos
+	block('MushroomStem', Vector3.new(0.7, 1.1, 0.7), Color3.fromRGB(244, 238, 224), Enum.Material.SmoothPlastic, CFrame.new(basePos + Vector3.new(0, 0.55, 0)), parent)
+	block('MushroomCap', Vector3.new(2.1, 0.7, 2.1), Color3.fromRGB(236, 82, 90), Enum.Material.SmoothPlastic, CFrame.new(basePos + Vector3.new(0, 1.4, 0)), parent)
+	block('MushroomCap', Vector3.new(1.2, 0.45, 1.2), Color3.fromRGB(250, 108, 112), Enum.Material.SmoothPlastic, CFrame.new(basePos + Vector3.new(0, 1.95, 0)), parent)
+	block('MushroomSpot', Vector3.new(0.3, 0.12, 0.3), Color3.fromRGB(255, 246, 236), Enum.Material.SmoothPlastic, CFrame.new(basePos + Vector3.new(0.6, 1.78, 0.5)), parent)
+	block('MushroomSpot', Vector3.new(0.28, 0.12, 0.28), Color3.fromRGB(255, 246, 236), Enum.Material.SmoothPlastic, CFrame.new(basePos + Vector3.new(-0.6, 1.78, -0.3)), parent)
 end
 
 local function addLamp(origin: Vector3, pos: Vector3, accent: Color3, parent: Instance)
 	local basePos = origin + pos
-	uprightCyl('LampPost', 0.5, 6, METAL, Enum.Material.Metal, basePos + Vector3.new(0, 3, 0), parent)
-	local bulb = sphere('LampBulb', 1.5, accent, Enum.Material.Neon, basePos + Vector3.new(0, 6.3, 0), parent)
+	block('LampBase', Vector3.new(1.8, 0.5, 1.8), METAL, Enum.Material.Metal, CFrame.new(basePos + Vector3.new(0, 0.25, 0)), parent)
+	block('LampPost', Vector3.new(0.6, 5.0, 0.6), METAL, Enum.Material.Metal, CFrame.new(basePos + Vector3.new(0, 3.0, 0)), parent)
+	block('LampRing', Vector3.new(0.95, 0.22, 0.95), accent, Enum.Material.Metal, CFrame.new(basePos + Vector3.new(0, 1.2, 0)), parent)
+	block('LampRing', Vector3.new(0.95, 0.22, 0.95), accent, Enum.Material.Metal, CFrame.new(basePos + Vector3.new(0, 4.8, 0)), parent)
+	block('LampFrame', Vector3.new(1.5, 0.24, 1.5), DARKMETAL, Enum.Material.Metal, CFrame.new(basePos + Vector3.new(0, 5.6, 0)), parent)
+	for _, off in { Vector3.new(-0.62, 0, -0.62), Vector3.new(0.62, 0, -0.62), Vector3.new(-0.62, 0, 0.62), Vector3.new(0.62, 0, 0.62) } do
+		block('LampFrame', Vector3.new(0.18, 1.15, 0.18), DARKMETAL, Enum.Material.Metal, CFrame.new(basePos + Vector3.new(0, 6.28, 0) + off), parent)
+	end
+	local bulb = block('LampBulb', Vector3.new(0.86, 0.86, 0.86), accent, Enum.Material.Neon, CFrame.new(basePos + Vector3.new(0, 6.28, 0)), parent)
+	block('LampCap', Vector3.new(1.8, 0.3, 1.8), DARKMETAL, Enum.Material.Metal, CFrame.new(basePos + Vector3.new(0, 7.0, 0)), parent)
+	block('LampFinial', Vector3.new(0.5, 0.45, 0.5), accent, Enum.Material.Metal, CFrame.new(basePos + Vector3.new(0, 7.35, 0)), parent)
 	local light = Instance.new('PointLight')
 	light.Name = 'LampLight'
 	light.Color = accent
@@ -222,7 +305,6 @@ local function addLamp(origin: Vector3, pos: Vector3, accent: Color3, parent: In
 	light.Parent = bulb
 	light:SetAttribute('FlickerBase', 1.0)
 	CollectionService:AddTag(light, 'FlickerLight')
-	flatDisc('LampCap', 2.6, 0.4, METAL, Enum.Material.Metal, basePos + Vector3.new(0, 7.2, 0), parent)
 end
 
 local function fenceRun(origin: Vector3, a: Vector2, b: Vector2, parent: Instance, posts: number)
@@ -233,12 +315,13 @@ local function fenceRun(origin: Vector3, a: Vector2, b: Vector2, parent: Instanc
 	local dir = (b - a).Unit
 	for i = 0, posts do
 		local p = a + dir * (length * i / posts)
-		uprightCyl('FencePost', 0.55, 2.3, WOOD, Enum.Material.Wood, origin + Vector3.new(p.X, 1.15, p.Y), parent)
+		block('FencePost', Vector3.new(0.7, 2.4, 0.7), WOOD, Enum.Material.Wood, CFrame.new(origin + Vector3.new(p.X, 1.2, p.Y)), parent)
+		block('FenceCap', Vector3.new(0.9, 0.22, 0.9), LIGHTWOOD, Enum.Material.Wood, CFrame.new(origin + Vector3.new(p.X, 2.5, p.Y)), parent)
 	end
-	for _, y in { 0.95, 1.7 } do
+	for _, y in { 0.95, 1.75 } do
 		local mid = (a + b) / 2
 		local cf = CFrame.lookAt(origin + Vector3.new(mid.X, y, mid.Y), origin + Vector3.new(b.X, y, b.Y))
-		block('FenceRail', Vector3.new(0.28, 0.28, length), WOOD, Enum.Material.Wood, cf, parent)
+		block('FenceRail', Vector3.new(0.3, 0.3, length), LIGHTWOOD, Enum.Material.Wood, cf, parent)
 	end
 end
 
@@ -250,10 +333,13 @@ local function railing(a: Vector3, b: Vector3, parent: Instance, color: Color3, 
 	local count = math.max(2, math.floor(length / 4) + 1)
 	for i = 0, count - 1 do
 		local p = a:Lerp(b, i / (count - 1))
-		uprightCyl('RailPost', 0.36, height, color, Enum.Material.Wood, p + Vector3.new(0, height / 2, 0), parent)
+		block('RailPost', Vector3.new(0.45, height, 0.45), color, Enum.Material.Wood, CFrame.new(p + Vector3.new(0, height / 2, 0)), parent)
+		block('RailCap', Vector3.new(0.65, 0.18, 0.65), color, Enum.Material.Wood, CFrame.new(p + Vector3.new(0, height + 0.09, 0)), parent)
 	end
-	local mid = (a + b) / 2
-	block('RailTop', Vector3.new(0.24, 0.24, length), color, Enum.Material.Wood, CFrame.lookAt(mid + Vector3.new(0, height, 0), b + Vector3.new(0, height, 0)), parent)
+	for _, frac in { 0.55, 1.0 } do
+		local mid = (a + b) / 2
+		block('RailBar', Vector3.new(0.3, 0.24, length), color, Enum.Material.Wood, CFrame.lookAt(mid + Vector3.new(0, height * frac, 0), b + Vector3.new(0, height * frac, 0)), parent)
+	end
 end
 
 local function crystalCluster(basePos: Vector3, seed: number, parent: Instance, scale: number?)
@@ -263,22 +349,24 @@ local function crystalCluster(basePos: Vector3, seed: number, parent: Instance, 
 		local color = crystalColors[(seed + j) % 4 + 1]
 		local height = (3.2 + j * 1.1) * s
 		local offset = Vector3.new((j - 2) * 1.3 * s, height / 2, (j % 2) * 1.1 * s)
-		local crystal = newPart('Crystal', Enum.PartType.Block, Vector3.new(1.1 * s, height, 1.1 * s), color, Enum.Material.Neon, CFrame.new(basePos + offset) * CFrame.Angles(math.rad((j - 2) * 12), math.rad(seed * 40 + j * 25), math.rad((j - 2) * -16)), parent)
+		local crystal = block('Crystal', Vector3.new(1.1 * s, height, 1.1 * s), color, Enum.Material.Neon, CFrame.new(basePos + offset) * CFrame.Angles(math.rad((j - 2) * 12), math.rad(seed * 40 + j * 25), math.rad((j - 2) * -16)), parent)
 		crystal.Transparency = 0.15
 	end
-	skinPart(sphere('CrystalRock', 3.4 * s, Color3.fromRGB(92, 100, 126), Enum.Material.Slate, basePos + Vector3.new(0, 0.5 * s, 0), parent), 'cliff')
+	skinPart(block('CrystalRock', Vector3.new(3.8 * s, 1.2 * s, 3.4 * s), Color3.fromRGB(92, 100, 126), Enum.Material.Slate, CFrame.new(basePos + Vector3.new(0, 0.55 * s, 0)) * CFrame.Angles(0, seed * 0.7, 0), parent), 'cliff')
 end
 
 local function waterfallInto(top: Vector3, bottom: Vector3, width: number, parent: Instance)
 	local height = math.max(1, top.Y - bottom.Y)
-	local stream = block('Waterfall', Vector3.new(width, height, 0.8), WATER, Enum.Material.Glass, CFrame.new((top.X + bottom.X) / 2, (top.Y + bottom.Y) / 2, (top.Z + bottom.Z) / 2), parent, false, 0.22)
+	local stream = block('Waterfall', Vector3.new(width, height, 0.7), WATER, Enum.Material.Glass, CFrame.new((top.X + bottom.X) / 2, (top.Y + bottom.Y) / 2, (top.Z + bottom.Z) / 2), parent, false, 0.24)
 	stream.CastShadow = false
 	for i = 1, 5 do
 		local y = bottom.Y + height * (i / 5)
-		local foam = sphere('WaterFoam', width * (0.34 + 0.05 * i), Color3.fromRGB(230, 248, 255), Enum.Material.Neon, Vector3.new(top.X, y, top.Z + 0.4), parent, 0.55)
+		local foam = block('WaterFoam', Vector3.new(width * 0.42, 0.55, 0.8), Color3.fromRGB(230, 248, 255), Enum.Material.Neon, CFrame.new(top.X, y, top.Z + 0.42), parent, false, 0.45)
 		foam.CastShadow = false
+		bob(foam, 0.4, 1.4 + i * 0.2)
 	end
-	sphere('WaterSplash', width * 1.4, Color3.fromRGB(214, 242, 255), Enum.Material.Glass, bottom + Vector3.new(0, 0.6, 0), parent, 0.45)
+	local splash = block('WaterSplash', Vector3.new(width * 1.25, 0.4, width * 0.8), Color3.fromRGB(214, 242, 255), Enum.Material.Glass, CFrame.new(bottom.X, bottom.Y + 0.25, bottom.Z + 0.5), parent, false, 0.45)
+	splash.CastShadow = false
 end
 
 local function bridge(from: Vector3, to: Vector3, parent: Instance)
@@ -288,65 +376,234 @@ local function bridge(from: Vector3, to: Vector3, parent: Instance)
 		return
 	end
 	local cf = CFrame.lookAt(mid, to)
-	block('BridgeDeck', Vector3.new(9, 0.9, length), WOOD, Enum.Material.WoodPlanks, cf, parent, true)
-	block('BridgeGlow', Vector3.new(0.5, 0.14, length - 2), Color3.fromRGB(110, 226, 255), Enum.Material.Neon, cf * CFrame.new(0, 0.55, 0), parent).Transparency = 0.25
-	block('BridgeRail', Vector3.new(0.3, 0.3, length), DARKWOOD, Enum.Material.Wood, cf * CFrame.new(4.4, 2.2, 0), parent)
-	block('BridgeRail', Vector3.new(0.3, 0.3, length), DARKWOOD, Enum.Material.Wood, cf * CFrame.new(-4.4, 2.2, 0), parent)
-	local posts = math.max(2, math.floor(length / 10))
+	block('BridgeDeck', Vector3.new(9, 0.8, length), WOOD, Enum.Material.WoodPlanks, cf, parent, true).CastShadow = true
+	block('BridgeBeam', Vector3.new(0.6, 0.7, length), DARKWOOD, Enum.Material.Wood, cf * CFrame.new(4.3, -0.1, 0), parent)
+	block('BridgeBeam', Vector3.new(0.6, 0.7, length), DARKWOOD, Enum.Material.Wood, cf * CFrame.new(-4.3, -0.1, 0), parent)
+	block('BridgeGlow', Vector3.new(0.4, 0.1, length - 2), Color3.fromRGB(110, 226, 255), Enum.Material.Neon, cf * CFrame.new(0, 0.47, 0), parent).Transparency = 0.25
+	block('BridgeRail', Vector3.new(0.32, 0.32, length), DARKWOOD, Enum.Material.Wood, cf * CFrame.new(4.3, 2.2, 0), parent)
+	block('BridgeRail', Vector3.new(0.32, 0.32, length), DARKWOOD, Enum.Material.Wood, cf * CFrame.new(-4.3, 2.2, 0), parent)
+	local posts = math.max(2, math.floor(length / 8))
 	for i = 0, posts do
-		local p = from:Lerp(to, i / posts)
-		for _, x in { -4.4, 4.4 } do
-			local wp = cf:PointToWorldSpace(Vector3.new(x, 0, cf:PointToObjectSpace(p).Z))
-			uprightCyl('BridgePost', 0.5, 2.6, DARKWOOD, Enum.Material.Wood, wp + Vector3.new(0, 1.3, 0), parent)
+		local t = i / posts
+		local p = from:Lerp(to, t)
+		local rel = cf:PointToObjectSpace(p)
+		for _, x in { -4.3, 4.3 } do
+			local post = cf:PointToWorldSpace(Vector3.new(x, 0, rel.Z))
+			block('BridgePost', Vector3.new(0.55, 2.5, 0.55), DARKWOOD, Enum.Material.Wood, CFrame.new(post + Vector3.new(0, 1.15, 0)), parent)
+			block('BridgeCap', Vector3.new(0.8, 0.2, 0.8), LIGHTWOOD, Enum.Material.Wood, CFrame.new(post + Vector3.new(0, 2.5, 0)), parent)
 		end
-		if i % 2 == 0 then
-			local sup = cf:PointToWorldSpace(Vector3.new(0, 0, cf:PointToObjectSpace(p).Z))
-			uprightCyl('BridgeStrut', 0.7, 9, METAL, Enum.Material.Metal, sup + Vector3.new(0, -5, 0), parent)
+		if i % 2 == 0 and i > 0 and i < posts then
+			local sup = cf:PointToWorldSpace(Vector3.new(0, 0, rel.Z))
+			block('BridgeStrut', Vector3.new(0.8, 8, 0.8), METAL, Enum.Material.Metal, CFrame.new(sup + Vector3.new(0, -4.4, 0)), parent)
 		end
 	end
 end
 
-local function hubIsland(name: string, pos: Vector3, radius: number, parent: Instance, topColor: Color3?): Model
+local function cloudCluster(pos: Vector3, size: number, parent: Instance, transparency: number?)
+	local cloud = Instance.new('Model')
+	cloud.Name = 'Cloud'
+	cloud.Parent = parent
+	local spread = size * 0.55
+	local main = block('CloudPuff', Vector3.new(size, size * 0.5, size * 0.8), Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, CFrame.new(pos), cloud, false, transparency or 0.35)
+	block('CloudPuff', Vector3.new(size * 0.62, size * 0.36, size * 0.6), Color3.fromRGB(240, 246, 255), Enum.Material.SmoothPlastic, CFrame.new(pos + Vector3.new(-spread, size * 0.06, 0.4)), cloud, false, transparency or 0.35)
+	block('CloudPuff', Vector3.new(size * 0.7, size * 0.4, size * 0.62), Color3.fromRGB(246, 250, 255), Enum.Material.SmoothPlastic, CFrame.new(pos + Vector3.new(spread, size * 0.02, -0.5)), cloud, false, transparency or 0.35)
+	cloud.PrimaryPart = main
+	bob(cloud, 1.6, 0.26)
+	return cloud
+end
+
+local function pathRun(origin: Vector3, a: Vector2, b: Vector2, width: number, parent: Instance, colorA: Color3, colorB: Color3, material: Enum.Material)
+	local delta = b - a
+	local length = delta.Magnitude
+	if length < 2 then
+		return
+	end
+	local dir = delta.Unit
+	local step = 4
+	local count = math.floor(length / step)
+	local target = origin + Vector3.new(b.X, 0.1, b.Y)
+	for i = 0, count - 1 do
+		local p = a + dir * (i * step + step / 2)
+		local color = if i % 2 == 0 then colorA else colorB
+		block('PathTile', Vector3.new(width, 0.24, step - 0.25), color, material, CFrame.lookAt(origin + Vector3.new(p.X, 0.12, p.Y), target), parent, true)
+	end
+end
+
+local function buildVoxelIsland(parent: Instance, center: Vector3, radius: number, cell: number, topColor: Color3, topMat: Enum.Material, cliffColor: Color3, seed: number): Model
 	local model = Instance.new('Model')
-	model.Name = name
+	model.Name = 'Terrain'
 	model.Parent = parent
-	flatDisc('Top', radius * 2, 4, topColor or Color3.fromRGB(124, 208, 140), Enum.Material.Grass, pos + Vector3.new(0, -2, 0), model, true).CastShadow = true
-	flatDisc('Rim', radius * 2 - 3, 6, Color3.fromRGB(156, 122, 98), Enum.Material.Slate, pos + Vector3.new(0, -6.4, 0), model).CastShadow = true
-	sphere('Rock', radius * 1.3, Color3.fromRGB(140, 108, 88), Enum.Material.Slate, pos + Vector3.new(0, -radius * 0.6, 0), model)
-	sphere('Rock', radius * 0.6, Color3.fromRGB(120, 92, 78), Enum.Material.Slate, pos + Vector3.new(radius * 0.4, -radius * 0.8, -radius * 0.2), model)
+	local n = math.ceil(radius / cell)
+	local inside: { [string]: boolean } = {}
+	local cells: { { number } } = {}
+	for gx = -n, n do
+		for gz = -n, n do
+			local x = gx * cell
+			local z = gz * cell
+			local d = math.sqrt(x * x + z * z)
+			local jitter = (hash01(gx * 31.7 + gz * 17.3 + seed * 13.1) - 0.5) * cell * 0.7
+			if d <= radius + cell * 0.45 + jitter then
+				inside[tostring(gx) .. ':' .. tostring(gz)] = true
+				table.insert(cells, { gx, gz })
+			end
+		end
+	end
+	for _, c in cells do
+		local gx = c[1]
+		local gz = c[2]
+		local pos = center + Vector3.new(gx * cell, 0, gz * cell)
+		skinPart(block('Ground', Vector3.new(cell, 4, cell), topColor, topMat, CFrame.new(pos + Vector3.new(0, -2, 0)), model, true), 'grass')
+		local edge = not inside[tostring(gx + 1) .. ':' .. tostring(gz)]
+			or not inside[tostring(gx - 1) .. ':' .. tostring(gz)]
+			or not inside[tostring(gx) .. ':' .. tostring(gz + 1)]
+			or not inside[tostring(gx) .. ':' .. tostring(gz - 1)]
+		if edge then
+			skinPart(block('Cliff', Vector3.new(cell + 0.24, 5.4, cell + 0.24), cliffColor, Enum.Material.Slate, CFrame.new(pos + Vector3.new(0, -6.6, 0)), model), 'cliff').CastShadow = true
+			if hash01(gx * 7.1 + gz * 5.3 + seed) > 0.3 then
+				local twist = math.rad((hash01(gx * 2.3 + gz * 9.7 + seed) - 0.5) * 20)
+				skinPart(block('CliffDeep', Vector3.new(cell * 0.86, 4.2, cell * 0.86), cliffColor, Enum.Material.Slate, CFrame.new(pos + Vector3.new(0, -11.2, 0)) * CFrame.Angles(0, twist, 0), model), 'cliff').CastShadow = true
+			end
+		end
+	end
+	local diameter = radius * 2
+	local layers = {
+		{ 0.86, -8.5, 6.0, 0.16 },
+		{ 0.68, -14.5, 6.0, -0.24 },
+		{ 0.48, -20.5, 6.5, 0.3 },
+		{ 0.28, -27, 7.5, -0.12 },
+	}
+	for _, layer in layers do
+		local w = diameter * layer[1]
+		skinPart(block('IslandCore', Vector3.new(w, layer[3], w), cliffColor, Enum.Material.Slate, CFrame.new(center + Vector3.new(0, layer[2], 0)) * CFrame.Angles(0, layer[4], 0), model), 'cliff').CastShadow = true
+	end
 	return model
 end
 
+local function getBase(userId: number): Folder?
+	local bases = Workspace:FindFirstChild('Bases')
+	if not bases then
+		return nil
+	end
+	return bases:FindFirstChild('Base_' .. tostring(userId)) :: Folder?
+end
+
+local function originOf(base: Folder): Vector3
+	local origin = base:FindFirstChild('Origin')
+	if origin and origin:IsA('BasePart') then
+		return origin.Position
+	end
+	return Vector3.new(0, WorldCfg.baseHeight, 0)
+end
+
+local function baseSpawnPosition(userId: number): Vector3
+	local base = getBase(userId)
+	if base then
+		return originOf(base) + WorldCfg.spawnPos
+	end
+	return Vector3.new(0, 60, 0)
+end
+
+local function buildFerryDock(parent: Instance, pos: Vector3, accent: Color3, title: string, subtitle: string, actionText: string, onTrigger: (Player) -> ())
+	block('FerryDock', Vector3.new(12, 0.6, 12), BRICK, Enum.Material.Slate, CFrame.new(pos + Vector3.new(0, 0.1, 0)), parent, true).CastShadow = true
+	block('FerryInlay', Vector3.new(9.6, 0.16, 9.6), DARKSTONE, Enum.Material.Slate, CFrame.new(pos + Vector3.new(0, 0.45, 0)), parent)
+	for _, off in { Vector3.new(-5.4, 0, -5.4), Vector3.new(5.4, 0, -5.4), Vector3.new(-5.4, 0, 5.4), Vector3.new(5.4, 0, 5.4) } do
+		block('DockPillar', Vector3.new(1.0, 1.4, 1.0), WOOD, Enum.Material.Wood, CFrame.new(pos + off + Vector3.new(0, 1.1, 0)), parent)
+		block('DockPillarCap', Vector3.new(1.3, 0.22, 1.3), LIGHTWOOD, Enum.Material.Wood, CFrame.new(pos + off + Vector3.new(0, 1.9, 0)), parent)
+	end
+	for _, side in { -1, 1 } do
+		block('FerryPost', Vector3.new(1.1, 8.4, 1.1), DARKWOOD, Enum.Material.Wood, CFrame.new(pos + Vector3.new(side * 4.2, 4.4, -4.8)), parent)
+		block('FerryPostBand', Vector3.new(1.4, 0.5, 1.4), accent, Enum.Material.Neon, CFrame.new(pos + Vector3.new(side * 4.2, 6.2, -4.8)), parent).Transparency = 0.2
+	end
+	block('FerryBeam', Vector3.new(10.4, 1.1, 1.1), LIGHTWOOD, Enum.Material.Wood, CFrame.new(pos + Vector3.new(0, 8.9, -4.8)), parent)
+	block('FerryBeamGlow', Vector3.new(8.4, 0.22, 0.3), accent, Enum.Material.Neon, CFrame.new(pos + Vector3.new(0, 8.2, -4.3)), parent).Transparency = 0.2
+	signBoard(parent, pos + Vector3.new(0, 10.6, -4.8), Vector3.new(8.6, 2.4, 0.5), 0, title, subtitle, accent)
+	local pad = block('FerryPad', Vector3.new(5.4, 0.24, 5.4), accent, Enum.Material.Neon, CFrame.new(pos + Vector3.new(0, 0.55, 0)), parent)
+	pad.Transparency = 0.25
+	for _, off in { Vector3.new(-2.9, 0, 0), Vector3.new(2.9, 0, 0), Vector3.new(0, 0, -2.9), Vector3.new(0, 0, 2.9) } do
+		block('FerryPadEdge', Vector3.new(0.4, 0.3, 0.4), accent, Enum.Material.Neon, CFrame.new(pos + Vector3.new(0, 0.72, 0) + off), parent)
+	end
+	makePrompt(pad, 'FerryPrompt', 'Sky Ferry', actionText, 0.3, onTrigger)
+	return pad
+end
+
 local function buildHub()
-	local hub = Workspace:FindFirstChild('Hub')
-	if hub then
-		hub:Destroy()
+	local existing = Workspace:FindFirstChild('Hub')
+	if existing then
+		existing:Destroy()
 	end
 	local folder = Instance.new('Folder')
 	folder.Name = 'Hub'
 	folder.Parent = Workspace
 	local origin = HUB_POS
-	local main = hubIsland('Harbor', origin, 84, folder)
-	flatDisc('HarborStage', 40, 0.5, Color3.fromRGB(238, 244, 255), Enum.Material.Marble, origin + Vector3.new(0, 0.25, 0), main, true)
-	flatDisc('HarborRing', 44, 0.24, Color3.fromRGB(110, 226, 255), Enum.Material.Neon, origin + Vector3.new(0, 0.4, 0), main).Transparency = 0.3
-	flatDisc('HarborCore', 16, 0.3, Color3.fromRGB(255, 208, 92), Enum.Material.Neon, origin + Vector3.new(0, 0.5, 0), main).Transparency = 0.3
-	for _, side in { -1, 1 } do
-		uprightCyl('HarborArchPost', 1.2, 10, WOOD, Enum.Material.Wood, origin + Vector3.new(side * 7, 5, -12), main)
-	end
-	block('HarborArch', Vector3.new(18, 1.4, 1.4), Color3.fromRGB(186, 140, 96), Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(0, 10.4, -12)), main)
-	block('HarborGlow', Vector3.new(14, 0.3, 0.4), Color3.fromRGB(110, 226, 255), Enum.Material.Neon, CFrame.new(origin + Vector3.new(0, 9.6, -12)), main)
-	local signBoard = block('HarborSign', Vector3.new(12, 4, 0.6), Color3.fromRGB(30, 40, 72), Enum.Material.Metal, CFrame.new(origin + Vector3.new(0, 15, -12)), main)
-	label3D(signBoard, 'SKY HARBOR', 'Seven islands, one workshop', Color3.fromRGB(120, 232, 255))
-	for i = 1, 8 do
-		local a = (i / 8) * math.pi * 2
-		addLamp(origin, Vector3.new(math.cos(a) * 46, 0, math.sin(a) * 46), Color3.fromRGB(120, 232, 255), main)
-	end
-	for i = 1, 6 do
-		local a = i * 1.05 + 0.4
-		addTree(origin, Vector3.new(math.cos(a) * 58, 0, math.sin(a) * 58), 1.2 + (i % 3) * 0.2, main)
+	local main = buildVoxelIsland(folder, origin, 84, 12, Color3.fromRGB(124, 206, 136), Enum.Material.Grass, Color3.fromRGB(150, 118, 94), 7)
+	main.Name = 'Harbor'
+
+	block('HarborPlaza', Vector3.new(44, 0.5, 44), BRICK, Enum.Material.Slate, CFrame.new(origin + Vector3.new(0, 0.25, 0)), main, true).CastShadow = true
+	block('HarborPlazaTurn', Vector3.new(32, 0.56, 32), DARKSTONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, math.rad(45), 0), main)
+	block('HarborPlazaCore', Vector3.new(16, 0.62, 16), Color3.fromRGB(232, 238, 250), Enum.Material.Marble, CFrame.new(origin + Vector3.new(0, 0.26, 0)), main)
+	for _, off in { Vector3.new(-14, 0, 0), Vector3.new(14, 0, 0), Vector3.new(0, 0, -14), Vector3.new(0, 0, 14) } do
+		block('HarborInlay', Vector3.new(5.5, 0.14, 0.5), Color3.fromRGB(110, 226, 255), Enum.Material.Neon, CFrame.new(origin + Vector3.new(0, 0.58, 0) + off), main).Transparency = 0.2
 	end
 
-	local spec = {
+	local monBase = block('MonumentBase', Vector3.new(10, 1.4, 10), STONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(0, 0.7, 0)), main, true)
+	monBase.CastShadow = true
+	block('MonumentStep', Vector3.new(7.4, 1.2, 7.4), BRICK, Enum.Material.Marble, CFrame.new(origin + Vector3.new(0, 1.9, 0)), main)
+	block('MonumentPillar', Vector3.new(3.4, 8.4, 3.4), Color3.fromRGB(72, 86, 126), Enum.Material.Metal, CFrame.new(origin + Vector3.new(0, 6.6, 0)), main).CastShadow = true
+	block('MonumentTrim', Vector3.new(4.4, 0.5, 4.4), Color3.fromRGB(255, 208, 92), Enum.Material.Metal, CFrame.new(origin + Vector3.new(0, 10.7, 0)), main)
+	block('MonumentTop', Vector3.new(4.6, 1.1, 4.6), Color3.fromRGB(186, 140, 96), Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(0, 11.5, 0)), main)
+	local beacon = block('MonumentBeacon', Vector3.new(2.2, 2.2, 2.2), Color3.fromRGB(110, 226, 255), Enum.Material.Neon, CFrame.new(origin + Vector3.new(0, 13.4, 0)), main)
+	bob(beacon, 0.35, 1.3)
+	local beaconLight = Instance.new('PointLight')
+	beaconLight.Color = Color3.fromRGB(120, 226, 255)
+	beaconLight.Brightness = 1.6
+	beaconLight.Range = 30
+	beaconLight.Parent = beacon
+	beaconLight:SetAttribute('FlickerBase', 1.6)
+	CollectionService:AddTag(beaconLight, 'FlickerLight')
+	addGear(main, origin + Vector3.new(0, 6.6, 2.2), 3.4, 0.7, Color3.fromRGB(255, 200, 96), Color3.fromRGB(255, 224, 140), 'z', 0.9)
+	addGear(main, origin + Vector3.new(0, 6.6, -2.2), 3.4, 0.7, Color3.fromRGB(255, 200, 96), Color3.fromRGB(255, 224, 140), 'z', -0.9)
+	for _, off in { Vector3.new(-8, 0, -8), Vector3.new(8, 0, -8), Vector3.new(-8, 0, 8), Vector3.new(8, 0, 8) } do
+		block('HarborPylon', Vector3.new(2.4, 4.6, 2.4), BRICK, Enum.Material.Marble, CFrame.new(origin + off + Vector3.new(0, 2.3, 0)), main, true)
+		local gem = block('HarborGem', Vector3.new(1.1, 1.1, 1.1), Color3.fromRGB(255, 208, 92), Enum.Material.Neon, CFrame.new(origin + off + Vector3.new(0, 5.3, 0)), main)
+		bob(gem, 0.22, 1.6)
+	end
+
+	for i = 1, 8 do
+		local a = (i / 8) * math.pi * 2 + 0.39
+		addLamp(origin, Vector3.new(math.cos(a) * 25, 0, math.sin(a) * 25), Color3.fromRGB(120, 232, 255), main)
+	end
+	for i = 1, 6 do
+		local a = i * 1.05 + 0.74
+		addTree(origin, Vector3.new(math.cos(a) * 58, 0, math.sin(a) * 58), 1.2 + (i % 3) * 0.2, main)
+	end
+	for i = 1, 8 do
+		local a = i * 0.79
+		addBush(origin, Vector3.new(math.cos(a) * 46, 0, math.sin(a) * 46), 1.0 + (i % 2) * 0.2, main)
+		addRock(origin, Vector3.new(math.cos(a + 0.4) * 66, 0, math.sin(a + 0.4) * 66), 1.2 + (i % 3) * 0.25, main)
+	end
+	local hubFlowerColors = { Color3.fromRGB(255, 138, 160), Color3.fromRGB(255, 214, 102), Color3.fromRGB(160, 190, 255), Color3.fromRGB(255, 255, 255) }
+	for i = 1, 16 do
+		local a = i * 0.95 + 0.2
+		local r = 34 + (i % 3) * 6
+		addFlower(origin, Vector3.new(math.cos(a) * r, 0, math.sin(a) * r), hubFlowerColors[(i % 4) + 1], main)
+	end
+
+	block('HarborArchPost', Vector3.new(1.5, 8.2, 1.5), DARKWOOD, Enum.Material.Wood, CFrame.new(origin + Vector3.new(-5.6, 4.1, 28)), main)
+	block('HarborArchPost', Vector3.new(1.5, 8.2, 1.5), DARKWOOD, Enum.Material.Wood, CFrame.new(origin + Vector3.new(5.6, 4.1, 28)), main)
+	block('HarborArch', Vector3.new(14, 1.4, 1.5), LIGHTWOOD, Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(0, 8.6, 28)), main)
+	block('HarborArchGlow', Vector3.new(10, 0.26, 0.4), Color3.fromRGB(110, 226, 255), Enum.Material.Neon, CFrame.new(origin + Vector3.new(0, 7.8, 28.5)), main).Transparency = 0.2
+	signBoard(main, origin + Vector3.new(0, 11.4, 28), Vector3.new(12, 3.2, 0.6), 0, 'SKY HARBOR', 'Six islands above the clouds', Color3.fromRGB(120, 232, 255))
+	pathRun(origin, Vector2.new(0, 22), Vector2.new(0, 50), 5, main, BRICK, DARKSTONE, Enum.Material.Slate)
+
+	buildFerryDock(main, origin + Vector3.new(0, 0, 56), Color3.fromRGB(110, 226, 255), 'SKY FERRY', 'Return to your base', 'Return to base', function(player: Player)
+		if not getBase(player.UserId) then
+			return
+		end
+		teleportCharacter(player, baseSpawnPosition(player.UserId))
+	end)
+	block('FerryConnector', Vector3.new(9, 0.4, 6), WOOD, Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(0, 0.2, 47)), main, true)
+
+	local spec: { any } = {
 		{ name = 'WaterfallIsle', angle = 0.1, dist = 128, y = 6, radius = 42, top = Color3.fromRGB(120, 214, 190) },
 		{ name = 'CrystalCavern', angle = 1.15, dist = 130, y = 14, radius = 40, top = Color3.fromRGB(110, 106, 176) },
 		{ name = 'Greenhouse', angle = 2.2, dist = 128, y = 10, radius = 40, top = Color3.fromRGB(132, 214, 132) },
@@ -356,65 +613,107 @@ local function buildHub()
 	}
 	for _, def in spec do
 		local pos = origin + Vector3.new(math.cos(def.angle) * def.dist, def.y, math.sin(def.angle) * def.dist)
-		local isle = hubIsland(def.name, pos, def.radius, folder, def.top)
+		local isle = buildVoxelIsland(folder, pos, def.radius, 10, def.top, Enum.Material.Grass, Color3.fromRGB(132, 108, 94), def.dist + def.y)
+		isle.Name = def.name
 		local edge = origin + Vector3.new(math.cos(def.angle) * 82, 0, math.sin(def.angle) * 82)
-		local landEdge = pos + Vector3.new(-math.cos(def.angle) * (def.radius - 6), 0, -math.sin(def.angle) * (def.radius - 6))
+		local landEdge = pos + Vector3.new(-math.cos(def.angle) * (def.radius - 8), 0, -math.sin(def.angle) * (def.radius - 8))
 		bridge(edge, landEdge, folder)
 		if def.name == 'WaterfallIsle' then
-			local cliff = block('FallCliff', Vector3.new(22, 26, 14), STONE, Enum.Material.Slate, CFrame.new(pos + Vector3.new(0, 13, -8)), isle, true)
-			cliff.CastShadow = true
-			flatDisc('FallPool', 26, 0.4, WATER, Enum.Material.Glass, pos + Vector3.new(0, 0.3, 8), isle).Transparency = 0.2
-			flatDisc('FallPoolRim', 30, 0.6, STONE, Enum.Material.Slate, pos + Vector3.new(0, 0.1, 8), isle)
-			waterfallInto(pos + Vector3.new(0, 25.5, -1), pos + Vector3.new(0, 0.6, 7), 7, isle)
+			for i = 0, 2 do
+				for j = 0, 2 do
+					local h = 22 - j * 7 + (i % 2) * 2
+					block('FallCliff', Vector3.new(8, h, 8), i % 2 == 0 and STONE or DARKSTONE, Enum.Material.Slate, CFrame.new(pos + Vector3.new((i - 1) * 7.6, h / 2, -10 - j * 2.2)), isle, true).CastShadow = true
+				end
+			end
+			block('FallCliffTop', Vector3.new(26, 1.2, 10), Color3.fromRGB(120, 214, 190), Enum.Material.Grass, CFrame.new(pos + Vector3.new(0, 23.4, -12.2)), isle)
+			block('FallPoolRim', Vector3.new(30, 0.7, 22), STONE, Enum.Material.Slate, CFrame.new(pos + Vector3.new(0, 0.35, 9)), isle)
+			block('FallPool', Vector3.new(26, 0.3, 18), WATER, Enum.Material.Glass, CFrame.new(pos + Vector3.new(0, 0.7, 9)), isle, false, 0.24)
+			waterfallInto(pos + Vector3.new(0, 22.4, -6.5), pos + Vector3.new(0, 0.9, 2.5), 7, isle)
 			for i = 1, 4 do
 				local a = i * 1.4
-				addTree(pos, Vector3.new(math.cos(a) * 24, 0, math.sin(a) * 24), 1.3, isle)
+				addTree(pos, Vector3.new(math.cos(a) * 26, 0, math.sin(a) * 26), 1.2, isle)
 			end
 		elseif def.name == 'CrystalCavern' then
 			for i = 0, 5 do
 				local a = (i / 6) * math.pi * 2
 				local p = pos + Vector3.new(math.cos(a) * 18, 0, math.sin(a) * 18)
-				block('CavernPillar', Vector3.new(5, 18, 5), Color3.fromRGB(88, 84, 140), Enum.Material.Slate, CFrame.new(p + Vector3.new(0, 9, 0)) * CFrame.Angles(math.rad((i % 3 - 1) * 6), a, math.rad((i % 2) * 5)), isle, true).CastShadow = true
+				block('CavernPillar', Vector3.new(5, 14, 5), Color3.fromRGB(88, 84, 140), Enum.Material.Slate, CFrame.new(p + Vector3.new(0, 7, 0)) * CFrame.Angles(0, a, 0), isle, true).CastShadow = true
+				block('CavernPillarCap', Vector3.new(6.2, 1.6, 6.2), Color3.fromRGB(112, 106, 170), Enum.Material.Slate, CFrame.new(p + Vector3.new(0, 14.6, 0)) * CFrame.Angles(0, a + 0.4, 0), isle)
 			end
 			for i = 1, 5 do
 				local a = i * 1.25
 				crystalCluster(pos + Vector3.new(math.cos(a) * 10, 0, math.sin(a) * 10), i, isle, 1.6)
 			end
-			sphere('CavernGlow', 6, Color3.fromRGB(150, 112, 255), Enum.Material.Neon, pos + Vector3.new(0, 22, 0), isle, 0.35)
+			local glow = block('CavernGlow', Vector3.new(4, 4, 4), Color3.fromRGB(150, 112, 255), Enum.Material.Neon, CFrame.new(pos + Vector3.new(0, 20, 0)), isle, false, 0.3)
+			bob(glow, 0.6, 0.8)
 		elseif def.name == 'Greenhouse' then
-			uprightCyl('GreenBase', 26, 1.2, STONE, Enum.Material.Slate, pos + Vector3.new(0, 0.6, 0), isle, true)
-			local dome = sphere('GreenDome', 24, GLASS, Enum.Material.Glass, pos + Vector3.new(0, 1.2, 0), isle, 0.55)
-			dome.CastShadow = false
-			for i = 0, 7 do
-				local a = (i / 8) * math.pi * 2
-				uprightCyl('GreenFrame', 0.5, 12, Color3.fromRGB(220, 238, 240), Enum.Material.Metal, pos + Vector3.new(math.cos(a) * 11.6, 7.2, math.sin(a) * 11.6), isle)
+			block('GreenBase', Vector3.new(28, 1.0, 22), STONE, Enum.Material.Slate, CFrame.new(pos + Vector3.new(0, 0.5, 0)), isle, true)
+			for _, off in { Vector3.new(-12, 0, -9), Vector3.new(12, 0, -9), Vector3.new(-12, 0, 9), Vector3.new(12, 0, 9) } do
+				block('GreenFrame', Vector3.new(0.8, 11, 0.8), Color3.fromRGB(220, 238, 240), Enum.Material.Metal, CFrame.new(pos + off + Vector3.new(0, 6, 0)), isle)
+				block('GreenFrame', Vector3.new(0.8, 11, 0.8), Color3.fromRGB(220, 238, 240), Enum.Material.Metal, CFrame.new(pos + Vector3.new(-off.X, 6, off.Z)), isle)
 			end
+			block('GreenWall', Vector3.new(23.2, 9.6, 0.4), GLASS, Enum.Material.Glass, CFrame.new(pos + Vector3.new(0, 6, -9)), isle, false, 0.55)
+			block('GreenWall', Vector3.new(23.2, 9.6, 0.4), GLASS, Enum.Material.Glass, CFrame.new(pos + Vector3.new(0, 6, 9)), isle, false, 0.55)
+			block('GreenWall', Vector3.new(0.4, 9.6, 17.2), GLASS, Enum.Material.Glass, CFrame.new(pos + Vector3.new(-12, 6, 0)), isle, false, 0.55)
+			block('GreenWall', Vector3.new(0.4, 9.6, 17.2), GLASS, Enum.Material.Glass, CFrame.new(pos + Vector3.new(12, 6, 0)), isle, false, 0.55)
+			block('GreenRoof', Vector3.new(13.4, 0.5, 20.4), GLASS, Enum.Material.Glass, CFrame.new(pos + Vector3.new(-6, 13.4, 0)) * CFrame.Angles(0, 0, math.rad(32)), isle, false, 0.5)
+			block('GreenRoof', Vector3.new(13.4, 0.5, 20.4), GLASS, Enum.Material.Glass, CFrame.new(pos + Vector3.new(6, 13.4, 0)) * CFrame.Angles(0, 0, math.rad(-32)), isle, false, 0.5)
+			block('GreenRidge', Vector3.new(1.0, 0.6, 21), Color3.fromRGB(220, 238, 240), Enum.Material.Metal, CFrame.new(pos + Vector3.new(0, 17, 0)), isle)
 			for i = 1, 6 do
 				local a = i * 1.1
-				addFlower(pos, Vector3.new(math.cos(a) * 6, 1.3, math.sin(a) * 6), Color3.fromRGB(255, 150, 200), isle)
-				addBush(pos, Vector3.new(math.cos(a + 0.5) * 8, 1.2, math.sin(a + 0.5) * 8), 1.0, isle)
+				local px = math.cos(a) * 6
+				local pz = math.sin(a) * 6
+				addFlower(pos, Vector3.new(px, 1.0, pz), Color3.fromRGB(255, 150, 200), isle)
+				addBush(pos, Vector3.new(math.cos(a + 0.5) * 8, 1.0, math.sin(a + 0.5) * 8), 0.8, isle)
 			end
 		elseif def.name == 'ClockworkTower' then
-			uprightCyl('TowerBase', 18, 4, STONE, Enum.Material.Slate, pos + Vector3.new(0, 2, 0), isle, true)
-			uprightCyl('TowerBody', 12, 34, Color3.fromRGB(176, 140, 104), Enum.Material.WoodPlanks, pos + Vector3.new(0, 19, 0), isle, true)
-			flatDisc('TowerDeck', 20, 1.4, Color3.fromRGB(206, 170, 126), Enum.Material.WoodPlanks, pos + Vector3.new(0, 37, 0), isle)
-			block('TowerRoof', Vector3.new(16, 2, 16), Color3.fromRGB(186, 92, 80), Enum.Material.Slate, CFrame.new(pos + Vector3.new(0, 44, 0)) * CFrame.Angles(0, math.rad(45), 0), isle)
-			sphere('TowerCap', 6, Color3.fromRGB(255, 208, 92), Enum.Material.Neon, pos + Vector3.new(0, 46.4, 0), isle)
-			for _, y in { 12, 22, 30 } do
-				spin(faceDisc('TowerGear', 11, 1.4, Color3.fromRGB(255, 200, 96), Enum.Material.Metal, pos + Vector3.new(0, y, -6.6), isle), 0.9 + y * 0.02, 'x')
-				spin(faceDisc('TowerGear', 6, 1.4, Color3.fromRGB(110, 226, 255), Enum.Material.Neon, pos + Vector3.new(4.4, y + 2.4, -6.9), isle), -1.4, 'x')
+			block('TowerBase', Vector3.new(20, 4, 20), STONE, Enum.Material.Slate, CFrame.new(pos + Vector3.new(0, 2, 0)), isle, true).CastShadow = true
+			local heights = { 12, 12, 10, 8, 8, 6 }
+			local y = 4
+			for i, h in heights do
+				local w = 13 - i * 0.9
+				local bodyColor = if i % 2 == 0 then Color3.fromRGB(176, 140, 104) else Color3.fromRGB(206, 170, 126)
+				block('TowerBody', Vector3.new(w, h, w), bodyColor, Enum.Material.WoodPlanks, CFrame.new(pos + Vector3.new(0, y + h / 2, 0)), isle, true).CastShadow = true
+				block('TowerBand', Vector3.new(w + 0.6, 0.6, w + 0.6), METAL, Enum.Material.Metal, CFrame.new(pos + Vector3.new(0, y + h, 0)), isle)
+				y += h
 			end
-			block('TowerClock', Vector3.new(8, 8, 0.8), Color3.fromRGB(240, 246, 255), Enum.Material.SmoothPlastic, CFrame.new(pos + Vector3.new(0, 40.6, -7.2)), isle)
-			block('TowerHand', Vector3.new(0.6, 4, 0.4), Color3.fromRGB(30, 40, 70), Enum.Material.Metal, CFrame.new(pos + Vector3.new(0, 42, -7.8)), isle)
+			block('TowerDeck', Vector3.new(14, 1.2, 14), Color3.fromRGB(206, 170, 126), Enum.Material.WoodPlanks, CFrame.new(pos + Vector3.new(0, y + 0.6, 0)), isle)
+			block('TowerRoof', Vector3.new(12, 2.2, 12), Color3.fromRGB(186, 92, 80), Enum.Material.Slate, CFrame.new(pos + Vector3.new(0, y + 3.2, 0)) * CFrame.Angles(0, math.rad(45), 0), isle)
+			block('TowerRoof', Vector3.new(8, 2.0, 8), Color3.fromRGB(170, 78, 70), Enum.Material.Slate, CFrame.new(pos + Vector3.new(0, y + 5.2, 0)) * CFrame.Angles(0, math.rad(45), 0), isle)
+			block('TowerRoof', Vector3.new(4, 2.0, 4), Color3.fromRGB(154, 68, 62), Enum.Material.Slate, CFrame.new(pos + Vector3.new(0, y + 7, 0)) * CFrame.Angles(0, math.rad(45), 0), isle)
+			block('TowerCap', Vector3.new(2.0, 2.0, 2.0), Color3.fromRGB(255, 208, 92), Enum.Material.Neon, CFrame.new(pos + Vector3.new(0, y + 9.4, 0)), isle)
+			for _, gy in { 12, 22, 30 } do
+				local z = pos.Z - 6.6
+				addGear(isle, Vector3.new(pos.X, pos.Y + gy, z), 4.6, 1.4, Color3.fromRGB(255, 200, 96), METAL, 'z', 0.9 + gy * 0.02)
+				addGear(isle, Vector3.new(pos.X + 3.6, pos.Y + gy + 2.4, z - 0.3), 2.6, 1.4, Color3.fromRGB(110, 226, 255), METAL, 'z', -1.4)
+			end
+			block('TowerClock', Vector3.new(9, 9, 0.8), Color3.fromRGB(240, 246, 255), Enum.Material.SmoothPlastic, CFrame.new(pos + Vector3.new(0, y + 1.2, -7.4)), isle)
+			block('TowerHand', Vector3.new(0.7, 4.4, 0.5), Color3.fromRGB(30, 40, 70), Enum.Material.Metal, CFrame.new(pos + Vector3.new(0, y + 2.8, -8.0)), isle)
+			block('TowerHand', Vector3.new(3.2, 0.7, 0.5), Color3.fromRGB(30, 40, 70), Enum.Material.Metal, CFrame.new(pos + Vector3.new(1.2, y + 1.2, -8.0)), isle)
 		elseif def.name == 'WindmillRidge' then
-			uprightCyl('MillTower', 12, 28, Color3.fromRGB(238, 232, 220), Enum.Material.SmoothPlastic, pos + Vector3.new(0, 14, 0), isle, true)
-			block('MillCap', Vector3.new(12, 2, 12), Color3.fromRGB(180, 96, 84), Enum.Material.Slate, CFrame.new(pos + Vector3.new(0, 29, 0)) * CFrame.Angles(0, math.rad(45), 0), isle)
-			local hubPos = pos + Vector3.new(0, 24, -7.4)
-			sphere('MillHub', 3.2, Color3.fromRGB(255, 208, 92), Enum.Material.Metal, hubPos, isle)
-			for i = 0, 3 do
-				block('MillBlade', Vector3.new(2.4, 18, 0.5), Color3.fromRGB(255, 246, 230), Enum.Material.SmoothPlastic, CFrame.new(hubPos) * CFrame.Angles(0, 0, i * math.pi / 2) * CFrame.new(0, 9, -0.4), isle)
+			local sections = { { 15, 9 }, { 12.6, 8 }, { 10.2, 8 }, { 8, 8 } }
+			local y = 0
+			for i, s in sections do
+				local color = if i % 2 == 0 then Color3.fromRGB(238, 232, 220) else Color3.fromRGB(224, 218, 206)
+				block('MillTower', Vector3.new(s[1], s[2], s[1]), color, Enum.Material.SmoothPlastic, CFrame.new(pos + Vector3.new(0, y + s[2] / 2, 0)), isle, true).CastShadow = true
+				y += s[2]
 			end
-			spin(faceDisc('MillSpin', 3.0, 0.6, Color3.fromRGB(255, 208, 92), Enum.Material.Metal, hubPos + Vector3.new(0, 0, -1.2), isle), 0.7, 'x')
+			block('MillCap', Vector3.new(9.4, 1.8, 9.4), Color3.fromRGB(180, 96, 84), Enum.Material.Slate, CFrame.new(pos + Vector3.new(0, y + 0.9, 0)) * CFrame.Angles(0, math.rad(45), 0), isle)
+			block('MillCap', Vector3.new(5.4, 1.8, 5.4), Color3.fromRGB(160, 80, 72), Enum.Material.Slate, CFrame.new(pos + Vector3.new(0, y + 2.6, 0)) * CFrame.Angles(0, math.rad(45), 0), isle)
+			local hubPos = pos + Vector3.new(0, 27, -6.2)
+			local rotor = Instance.new('Model')
+			rotor.Name = 'MillRotor'
+			rotor.Parent = isle
+			local hubPart = block('MillHub', Vector3.new(2.4, 2.4, 1.6), Color3.fromRGB(255, 208, 92), Enum.Material.Metal, CFrame.new(0, 0, 0), rotor)
+			for i = 0, 3 do
+				local a = i * math.pi / 2
+				block('MillBlade', Vector3.new(2.4, 15, 0.5), Color3.fromRGB(255, 246, 230), Enum.Material.SmoothPlastic, CFrame.new(math.cos(a) * 7.5, math.sin(a) * 7.5, 0) * CFrame.Angles(0, 0, a - math.pi / 2), rotor)
+				block('MillBladeEdge', Vector3.new(2.8, 1.0, 0.7), Color3.fromRGB(180, 96, 84), Enum.Material.WoodPlanks, CFrame.new(math.cos(a) * 13.5, math.sin(a) * 13.5, 0) * CFrame.Angles(0, 0, a - math.pi / 2), rotor)
+			end
+			rotor.PrimaryPart = hubPart
+			rotor:PivotTo(CFrame.new(hubPos))
+			spin(rotor, 0.7, 'z')
+			block('MillDoor', Vector3.new(3.2, 4.4, 0.5), Color3.fromRGB(150, 104, 68), Enum.Material.WoodPlanks, CFrame.new(pos + Vector3.new(0, 4.6, -7.8)), isle)
 			for i = 1, 5 do
 				local a = i * 1.3
 				addTree(pos, Vector3.new(math.cos(a) * 26, 0, math.sin(a) * 26), 1.1, isle)
@@ -424,15 +723,19 @@ local function buildHub()
 			fenceRun(pos, Vector2.new(-24, 24), Vector2.new(24, 24), isle, 8)
 			fenceRun(pos, Vector2.new(-24, -24), Vector2.new(-24, 24), isle, 8)
 			fenceRun(pos, Vector2.new(24, -24), Vector2.new(24, 24), isle, 8)
-			flatDisc('SanctuaryStage', 18, 0.4, Color3.fromRGB(236, 244, 252), Enum.Material.Marble, pos + Vector3.new(0, 0.25, 0), isle)
-			block('PawStatue', Vector3.new(4, 4, 4), Color3.fromRGB(255, 208, 92), Enum.Material.Metal, CFrame.new(pos + Vector3.new(0, 2.6, 0)), isle)
-			sphere('PawToe', 2.2, Color3.fromRGB(255, 224, 140), Enum.Material.Metal, pos + Vector3.new(0, 5.4, 0), isle)
+			block('SanctuaryStage', Vector3.new(18, 0.5, 18), Color3.fromRGB(236, 244, 252), Enum.Material.Marble, CFrame.new(pos + Vector3.new(0, 0.25, 0)), isle)
+			block('PawPad', Vector3.new(5, 1.2, 4.6), Color3.fromRGB(255, 208, 92), Enum.Material.Metal, CFrame.new(pos + Vector3.new(0, 1.2, 0.4)), isle)
+			for _, off in { Vector3.new(-1.8, 0, -2.6), Vector3.new(1.8, 0, -2.6), Vector3.new(-3.1, 0, -1.9), Vector3.new(3.1, 0, -1.9) } do
+				block('PawToe', Vector3.new(1.2, 1.0, 1.2), Color3.fromRGB(255, 224, 140), Enum.Material.Metal, CFrame.new(pos + off + Vector3.new(0, 3.4, 0)), isle)
+			end
+			block('PawHeel', Vector3.new(4.4, 1.2, 1.6), Color3.fromRGB(255, 224, 140), Enum.Material.Metal, CFrame.new(pos + Vector3.new(0, 3.2, -0.6)), isle)
 			for i = 1, 4 do
 				local a = i * math.pi / 2 + 0.4
 				local p = pos + Vector3.new(math.cos(a) * 12, 0, math.sin(a) * 12)
-				block('PetHouse', Vector3.new(4.4, 3.4, 4.4), Color3.fromRGB(236, 190, 140), Enum.Material.WoodPlanks, CFrame.new(p + Vector3.new(0, 1.7, 0)), isle)
-				block('PetHouseRoof', Vector3.new(5.2, 0.8, 5.2), Color3.fromRGB(180, 96, 84), Enum.Material.Slate, CFrame.new(p + Vector3.new(0, 3.8, 0)), isle)
-				block('PetHouseDoor', Vector3.new(1.8, 1.8, 0.3), Color3.fromRGB(60, 46, 40), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 1.1, -2.2)), isle)
+				block('PetHouse', Vector3.new(4.6, 3.4, 4.6), Color3.fromRGB(236, 190, 140), Enum.Material.WoodPlanks, CFrame.new(p + Vector3.new(0, 1.7, 0)), isle, true)
+				block('PetHouseRoof', Vector3.new(5.4, 0.8, 5.4), Color3.fromRGB(180, 96, 84), Enum.Material.Slate, CFrame.new(p + Vector3.new(0, 3.9, 0)), isle)
+				block('PetHouseRoof', Vector3.new(3.6, 0.7, 5.5), Color3.fromRGB(164, 86, 76), Enum.Material.Slate, CFrame.new(p + Vector3.new(0, 4.6, 0)), isle)
+				block('PetHouseDoor', Vector3.new(1.9, 1.9, 0.3), Color3.fromRGB(60, 46, 40), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 1.15, -2.35)), isle)
 			end
 		end
 	end
@@ -441,15 +744,404 @@ local function buildHub()
 		local a = i * 0.52
 		local r = 260 + (i % 4) * 70
 		local y = 40 + (i % 5) * 34
-		local cloud = sphere('HubCloud', 40 + (i % 3) * 16, Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, origin + Vector3.new(math.cos(a) * r, y, math.sin(a) * r), folder, 0.4)
-		bob(cloud, 3.0, 0.24)
+		cloudCluster(origin + Vector3.new(math.cos(a) * r, y, math.sin(a) * r), 34 + (i % 3) * 14, folder, 0.4)
 	end
 	for i = 1, 8 do
 		local a = i * 0.85
 		local r = 190 + (i % 3) * 60
 		local y = 60 + (i % 4) * 40
-		local isle = hubIsland('HubIsleFar', origin + Vector3.new(math.cos(a) * r, y, math.sin(a) * r), 26 + (i % 3) * 8, folder)
-		addTree(origin + Vector3.new(math.cos(a) * r, y, math.sin(a) * r), Vector3.new(0, 0, 0), 2.0, isle)
+		local fpos = origin + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
+		local isle = buildVoxelIsland(folder, fpos, 26 + (i % 3) * 8, 12, Color3.fromRGB(124, 206, 136), Enum.Material.Grass, Color3.fromRGB(140, 112, 92), i * 3.7)
+		isle.Name = 'HubIsleFar'
+		addTree(fpos, Vector3.new(0, 0, 0), 2.0, isle)
+		bob(isle, 1.4, 0.3)
+	end
+end
+
+
+local function buildBoat(parent: Instance, pos: Vector3, skin: Skin)
+	local boat = Instance.new('Model')
+	boat.Name = 'SkyBoat'
+	boat.Parent = parent
+	local hull = block('Hull', Vector3.new(7.0, 1.2, 2.8), DARKWOOD, Enum.Material.WoodPlanks, CFrame.new(pos), boat)
+	block('HullStripe', Vector3.new(7.4, 0.3, 3.0), skin.rail, Enum.Material.Metal, CFrame.new(pos + Vector3.new(0, 0.5, 0)), boat)
+	block('HullBow', Vector3.new(1.6, 1.2, 2.8), LIGHTWOOD, Enum.Material.WoodPlanks, CFrame.new(pos + Vector3.new(3.9, 0.4, 0)) * CFrame.Angles(0, 0, math.rad(20)), boat)
+	block('HullStern', Vector3.new(1.3, 1.2, 2.8), LIGHTWOOD, Enum.Material.WoodPlanks, CFrame.new(pos + Vector3.new(-3.9, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(-18)), boat)
+	block('Deck', Vector3.new(5.6, 0.25, 2.2), LIGHTWOOD, Enum.Material.WoodPlanks, CFrame.new(pos + Vector3.new(0, 0.7, 0)), boat)
+	block('Cabin', Vector3.new(2.2, 1.4, 2.0), BRICK, Enum.Material.SmoothPlastic, CFrame.new(pos + Vector3.new(-1.4, 1.5, 0)), boat)
+	block('CabinRoof', Vector3.new(2.6, 0.25, 2.4), skin.rail, Enum.Material.Metal, CFrame.new(pos + Vector3.new(-1.4, 2.3, 0)), boat)
+	block('CabinWindow', Vector3.new(0.2, 0.6, 1.0), skin.accent, Enum.Material.Neon, CFrame.new(pos + Vector3.new(-0.25, 1.6, 0)), boat)
+	block('Mast', Vector3.new(0.4, 5.0, 0.4), DARKWOOD, Enum.Material.Wood, CFrame.new(pos + Vector3.new(1.4, 3.0, 0)), boat)
+	block('Sail', Vector3.new(0.18, 3.0, 3.0), Color3.fromRGB(248, 250, 255), Enum.Material.SmoothPlastic, CFrame.new(pos + Vector3.new(1.2, 3.6, 0)), boat)
+	block('SailStripe', Vector3.new(0.22, 0.7, 3.04), skin.accent, Enum.Material.Neon, CFrame.new(pos + Vector3.new(1.2, 3.6, 0)), boat)
+	block('Flag', Vector3.new(1.0, 0.7, 0.15), skin.accent, Enum.Material.Neon, CFrame.new(pos + Vector3.new(2.0, 5.6, 0)), boat)
+	boat.PrimaryPart = hull
+	bob(boat, 0.35, 0.9)
+	return boat
+end
+
+local function buildLauncher(base: Folder, origin: Vector3, lx: number, tierDef: any): Model
+	local launcher = Instance.new('Model')
+	launcher.Name = 'Launcher'
+	launcher.Parent = base
+	local cx = origin.X + lx
+	local cy = origin.Y
+	local cz = origin.Z
+	local function at(x: number, y: number, z: number): Vector3
+		return Vector3.new(cx + x, cy + y, cz + z)
+	end
+	block('Plinth', Vector3.new(14, 1.4, 14), STONE, Enum.Material.Slate, CFrame.new(at(0, 0.7, 0)), launcher, true).CastShadow = true
+	block('PlinthTrim', Vector3.new(14.6, 0.3, 14.6), BRICK, Enum.Material.Slate, CFrame.new(at(0, 0.15, 0)), launcher)
+	block('PlinthStep', Vector3.new(7, 0.5, 2.6), BRICK, Enum.Material.Slate, CFrame.new(at(0, 0.25, 8.2)), launcher, true)
+	for _, off in { Vector3.new(-6.5, 0, -6.5), Vector3.new(6.5, 0, -6.5), Vector3.new(-6.5, 0, 6.5), Vector3.new(6.5, 0, 6.5) } do
+		block('PlinthRivet', Vector3.new(0.6, 0.6, 0.6), STEEL, Enum.Material.Metal, CFrame.new(at(off.X, 1.5, off.Z)), launcher)
+	end
+	block('BodyFrame', Vector3.new(9.6, 5.4, 9.6), DARKMETAL, Enum.Material.Metal, CFrame.new(at(0, 4.1, 0)), launcher, true).CastShadow = true
+	for _, side in { -1, 1 } do
+		local panelX = block('BodyPanelX', Vector3.new(0.55, 4.2, 7.8), tierDef.color, Enum.Material.Metal, CFrame.new(at(side * 4.9, 4.1, 0)), launcher)
+		panelX:SetAttribute('TierPart', 'base')
+		local panelZ = block('BodyPanelZ', Vector3.new(7.8, 4.2, 0.55), tierDef.color, Enum.Material.Metal, CFrame.new(at(0, 4.1, side * 4.9)), launcher)
+		panelZ:SetAttribute('TierPart', 'base')
+		block('BodyPillar', Vector3.new(1.0, 5.6, 1.0), METAL, Enum.Material.Metal, CFrame.new(at(side * 4.7, 4.1, side * 4.7)), launcher)
+		block('BodyPillar', Vector3.new(1.0, 5.6, 1.0), METAL, Enum.Material.Metal, CFrame.new(at(side * 4.7, 4.1, -side * 4.7)), launcher)
+	end
+	for _, y in { 1.7, 6.5 } do
+		block('BodyBand', Vector3.new(10.1, 0.5, 10.1), METAL, Enum.Material.Metal, CFrame.new(at(0, y, 0)), launcher)
+	end
+	for _, off in { Vector3.new(-4.9, 2.3, -3.4), Vector3.new(-4.9, 5.9, -3.4), Vector3.new(-4.9, 2.3, 3.4), Vector3.new(-4.9, 5.9, 3.4) } do
+		local rivet = block('Rivet', Vector3.new(0.35, 0.35, 0.35), STEEL, Enum.Material.Metal, CFrame.new(at(off.X, off.Y, off.Z)), launcher)
+		rivet:SetAttribute('TierPart', 'core')
+	end
+	block('Deck', Vector3.new(10.8, 0.7, 10.8), METAL, Enum.Material.Metal, CFrame.new(at(0, 7.15, 0)), launcher).CastShadow = true
+	local deckGlow = block('DeckGlow', Vector3.new(11.0, 0.2, 11.0), tierDef.accent, Enum.Material.Neon, CFrame.new(at(0, 7.55, 0)), launcher)
+	deckGlow:SetAttribute('TierPart', 'core')
+	deckGlow.Transparency = 0.25
+	local dome = block('Dome', Vector3.new(7.2, 5.0, 7.2), tierDef.color:Lerp(Color3.new(1, 1, 1), 0.65), Enum.Material.Glass, CFrame.new(at(0, 10.2, 0)), launcher, false, 0.55)
+	dome:SetAttribute('TierPart', 'dome')
+	for _, off in { Vector3.new(-3.7, 0, -3.7), Vector3.new(3.7, 0, -3.7), Vector3.new(-3.7, 0, 3.7), Vector3.new(3.7, 0, 3.7) } do
+		block('ChamberPost', Vector3.new(0.7, 5.4, 0.7), METAL, Enum.Material.Metal, CFrame.new(at(off.X, 10.2, off.Z)), launcher)
+	end
+	for _, y in { 7.85, 12.55 } do
+		for _, side in { -1, 1 } do
+			block('ChamberRail', Vector3.new(7.9, 0.4, 0.7), METAL, Enum.Material.Metal, CFrame.new(at(0, y, side * 3.7)), launcher)
+			block('ChamberRail', Vector3.new(0.7, 0.4, 7.9), METAL, Enum.Material.Metal, CFrame.new(at(side * 3.7, y, 0)), launcher)
+		end
+	end
+	local core = block('Core', Vector3.new(3.6, 3.6, 3.6), tierDef.accent, Enum.Material.Neon, CFrame.new(at(0, 10.2, 0)), launcher)
+	core:SetAttribute('TierPart', 'core')
+	local crown = block('Crown', Vector3.new(8.6, 0.6, 8.6), tierDef.accent, Enum.Material.Neon, CFrame.new(at(0, 13.1, 0)), launcher)
+	crown:SetAttribute('TierPart', 'crown')
+	crown.Transparency = 1
+	for _, off in { Vector3.new(-3.7, 0, -3.7), Vector3.new(3.7, 0, -3.7), Vector3.new(-3.7, 0, 3.7), Vector3.new(3.7, 0, 3.7) } do
+		block('CrownFinial', Vector3.new(0.7, 0.7, 0.7), METAL, Enum.Material.Metal, CFrame.new(at(off.X, 13.6, off.Z)), launcher)
+	end
+	local barrel = cyl('Barrel', 3.4, 3.8, METAL, Enum.Material.Metal, CFrame.new(at(5.4, 10.2, 0)), launcher)
+	barrel.CanCollide = false
+	for _, bx in { 4.1, 6.2 } do
+		for _, side in { -1, 1 } do
+			local ringH = block('BarrelCollar', Vector3.new(0.5, 0.5, 4.4), tierDef.accent, Enum.Material.Metal, CFrame.new(at(bx, 10.2 + side * 2.0, 0)), launcher)
+			ringH:SetAttribute('TierPart', 'core')
+			local ringV = block('BarrelCollar', Vector3.new(0.5, 3.6, 0.5), tierDef.accent, Enum.Material.Metal, CFrame.new(at(bx, 10.2, side * 2.0)), launcher)
+			ringV:SetAttribute('TierPart', 'core')
+		end
+	end
+	for _, side in { -1, 1 } do
+		block('Muzzle', Vector3.new(0.4, 0.5, 0.5), tierDef.accent, Enum.Material.Neon, CFrame.new(at(7.35, 10.2 + side * 1.5, 1.5)), launcher):SetAttribute('TierPart', 'core')
+		block('Muzzle', Vector3.new(0.4, 0.5, 0.5), tierDef.accent, Enum.Material.Neon, CFrame.new(at(7.35, 10.2 + side * 1.5, -1.5)), launcher):SetAttribute('TierPart', 'core')
+	end
+	local door = block('Door', Vector3.new(0.35, 4.2, 4.4), tierDef.accent, Enum.Material.Metal, CFrame.new(at(7.3, 10.2, 0)), launcher)
+	door:SetAttribute('TierPart', 'door')
+	block('Chimney', Vector3.new(2.0, 5.6, 2.0), METAL, Enum.Material.Metal, CFrame.new(at(-3.0, 15.2, -3.0)), launcher).CastShadow = true
+	local chimneyCap = block('ChimneyCap', Vector3.new(2.8, 0.6, 2.8), tierDef.accent, Enum.Material.Metal, CFrame.new(at(-3.0, 18.3, -3.0)), launcher)
+	chimneyCap:SetAttribute('TierPart', 'core')
+	block('ChimneyRing', Vector3.new(2.3, 0.3, 2.3), METAL, Enum.Material.Metal, CFrame.new(at(-3.0, 16.6, -3.0)), launcher)
+	local smokeA = block('Smoke', Vector3.new(1.4, 1.4, 1.4), Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, CFrame.new(at(-3.0, 20.0, -3.0)), launcher, false, 0.55)
+	local smokeB = block('Smoke', Vector3.new(1.0, 1.0, 1.0), Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, CFrame.new(at(-2.4, 22.0, -3.4)), launcher, false, 0.7)
+	bob(smokeA, 0.5, 0.9)
+	bob(smokeB, 0.7, 0.7)
+	addGear(launcher, at(-2.2, 4.2, -5.2), 2.8, 0.9, tierDef.accent, METAL, 'z', 1.1)
+	addGear(launcher, at(1.9, 4.2, -5.2), 2.0, 0.9, tierDef.accent, DARKMETAL, 'z', -1.5)
+	for _, side in { -1, 1 } do
+		block('Tank', Vector3.new(1.8, 4.2, 1.8), METAL, Enum.Material.Metal, CFrame.new(at(-5.7, 4.1, side * 2.9)), launcher).CastShadow = true
+		block('TankBand', Vector3.new(2.1, 0.35, 2.1), tierDef.accent, Enum.Material.Metal, CFrame.new(at(-5.7, 2.5, side * 2.9)), launcher):SetAttribute('TierPart', 'core')
+		block('TankBand', Vector3.new(2.1, 0.35, 2.1), tierDef.accent, Enum.Material.Metal, CFrame.new(at(-5.7, 5.4, side * 2.9)), launcher):SetAttribute('TierPart', 'core')
+		block('TankCap', Vector3.new(1.3, 0.5, 1.3), STEEL, Enum.Material.Metal, CFrame.new(at(-5.7, 6.45, side * 2.9)), launcher)
+		block('TankPipe', Vector3.new(0.8, 0.8, 1.8), METAL, Enum.Material.Metal, CFrame.new(at(-4.7, 5.0, side * 2.9)), launcher)
+	end
+	block('ConsoleBase', Vector3.new(2.6, 2.4, 1.4), METAL, Enum.Material.Metal, CFrame.new(at(3.6, 1.2, 8.6)), launcher, true)
+	block('ConsolePanel', Vector3.new(2.8, 0.35, 2.0), DARKMETAL, Enum.Material.Metal, CFrame.new(at(3.6, 2.6, 8.35)) * CFrame.Angles(math.rad(-26), 0, 0), launcher)
+	block('ConsoleButton', Vector3.new(0.4, 0.2, 0.4), Color3.fromRGB(120, 255, 140), Enum.Material.Neon, CFrame.new(at(2.8, 2.82, 8.15)), launcher)
+	block('ConsoleButton', Vector3.new(0.4, 0.2, 0.4), Color3.fromRGB(255, 110, 110), Enum.Material.Neon, CFrame.new(at(4.4, 2.82, 8.15)), launcher)
+	block('ConsoleButton', Vector3.new(0.4, 0.2, 0.4), Color3.fromRGB(255, 220, 120), Enum.Material.Neon, CFrame.new(at(3.6, 2.88, 8.0)), launcher)
+	block('ConsoleMeter', Vector3.new(1.0, 0.5, 0.16), STEEL, Enum.Material.Metal, CFrame.new(at(3.6, 2.46, 8.9)) * CFrame.Angles(math.rad(-26), 0, 0), launcher)
+	block('SignPost', Vector3.new(0.4, 1.1, 0.4), METAL, Enum.Material.Metal, CFrame.new(at(-2.0, 8.0, 4.9)), launcher)
+	block('SignPost', Vector3.new(0.4, 1.1, 0.4), METAL, Enum.Material.Metal, CFrame.new(at(2.0, 8.0, 4.9)), launcher)
+	signBoard(launcher, at(0, 9.2, 4.9), Vector3.new(5.4, 1.7, 0.4), 0, 'LAUNCHER', 'Send the ball up', Color3.fromRGB(255, 214, 150))
+	local launcherLight = Instance.new('PointLight')
+	launcherLight.Name = 'Light'
+	launcherLight.Color = tierDef.accent
+	launcherLight.Brightness = 1.5
+	launcherLight.Range = 24
+	launcherLight.Parent = dome
+	local launcherMouth = newPart('Mouth', Enum.PartType.Block, Vector3.new(1, 1, 1), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(origin + WorldCfg.launcherMouth), launcher)
+	launcherMouth.Transparency = 1
+	launcher.PrimaryPart = dome
+	return launcher
+end
+
+local function buildCatcher(base: Folder, origin: Vector3, cx: number): Model
+	local catcher = Instance.new('Model')
+	catcher.Name = 'Catcher'
+	catcher.Parent = base
+	local bx = origin.X + cx
+	local by = origin.Y
+	local bz = origin.Z
+	local function at(x: number, y: number, z: number): Vector3
+		return Vector3.new(bx + x, by + y, bz + z)
+	end
+	block('Plinth', Vector3.new(14, 1.4, 14), STONE, Enum.Material.Slate, CFrame.new(at(0, 0.7, 0)), catcher, true).CastShadow = true
+	block('PlinthTrim', Vector3.new(14.6, 0.3, 14.6), BRICK, Enum.Material.Slate, CFrame.new(at(0, 0.15, 0)), catcher)
+	for _, side in { -1, 1 } do
+		for i = -3, 3 do
+			local color = if i % 2 == 0 then Color3.fromRGB(255, 197, 61) else Color3.fromRGB(42, 48, 66)
+			block('HazardStripe', Vector3.new(1.7, 0.5, 0.22), color, Enum.Material.SmoothPlastic, CFrame.new(at(i * 1.75, 1.15, side * 7.06)), catcher)
+		end
+	end
+	block('Body', Vector3.new(9.2, 5.2, 9.2), Color3.fromRGB(156, 196, 236), Enum.Material.Concrete, CFrame.new(at(0, 4.0, 0)), catcher, true).CastShadow = true
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			block('BodyPillar', Vector3.new(1.0, 5.4, 1.0), METAL, Enum.Material.Metal, CFrame.new(at(sx * 4.4, 4.0, sz * 4.4)), catcher)
+		end
+	end
+	for _, y in { 1.8, 6.2 } do
+		block('BodyBand', Vector3.new(9.7, 0.5, 9.7), METAL, Enum.Material.Metal, CFrame.new(at(0, y, 0)), catcher)
+	end
+	for _, side in { -1, 1 } do
+		for i = 0, 2 do
+			block('Vent', Vector3.new(4.6, 0.32, 0.2), DARKMETAL, Enum.Material.Metal, CFrame.new(at(0, 3.0 + i * 0.62, side * 4.62)), catcher)
+		end
+		block('Gauge', Vector3.new(0.9, 0.5, 0.16), Color3.fromRGB(120, 240, 170), Enum.Material.Neon, CFrame.new(at(2.8, 5.0, side * 4.68)), catcher)
+		block('Gauge', Vector3.new(0.9, 0.5, 0.16), Color3.fromRGB(255, 197, 61), Enum.Material.Neon, CFrame.new(at(-2.8, 5.0, side * 4.68)), catcher)
+	end
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			block('SupportPost', Vector3.new(1.1, 4.4, 1.1), STEEL, Enum.Material.Metal, CFrame.new(at(sx * 3.8, 8.8, sz * 3.8)), catcher)
+		end
+	end
+	block('BasinFloor', Vector3.new(10.4, 0.6, 10.4), STEEL, Enum.Material.Metal, CFrame.new(at(0, 9.4, 0)), catcher).CastShadow = true
+	for _, side in { -1, 1 } do
+		block('BasinWall', Vector3.new(10.8, 1.3, 0.8), STEEL, Enum.Material.Metal, CFrame.new(at(0, 10.3, side * 5.0)), catcher)
+		block('BasinWall', Vector3.new(0.8, 1.3, 10.0), STEEL, Enum.Material.Metal, CFrame.new(at(side * 5.0, 10.3, 0)), catcher)
+	end
+	block('BasinPad', Vector3.new(8.6, 0.25, 8.6), Color3.fromRGB(48, 60, 88), Enum.Material.SmoothPlastic, CFrame.new(at(0, 9.82, 0)), catcher)
+	for _, off in { Vector3.new(-4.9, 0, -4.9), Vector3.new(4.9, 0, -4.9), Vector3.new(-4.9, 0, 4.9), Vector3.new(4.9, 0, 4.9) } do
+		block('BasinCorner', Vector3.new(1.1, 1.5, 1.1), Color3.fromRGB(255, 197, 61), Enum.Material.Metal, CFrame.new(at(off.X, 10.4, off.Z)), catcher)
+	end
+	local lid = block('Lid', Vector3.new(9.8, 0.7, 9.8), Color3.fromRGB(255, 197, 61), Enum.Material.Metal, CFrame.new(at(0, 11.5, 0)), catcher)
+	lid.CastShadow = true
+	local catcherLight = Instance.new('PointLight')
+	catcherLight.Name = 'Light'
+	catcherLight.Color = Color3.fromRGB(255, 197, 61)
+	catcherLight.Brightness = 1.3
+	catcherLight.Range = 20
+	catcherLight.Parent = lid
+	block('LidHinge', Vector3.new(2.4, 0.5, 0.7), DARKMETAL, Enum.Material.Metal, CFrame.new(at(0, 11.1, 5.0)), catcher)
+	block('LidHandle', Vector3.new(2.6, 0.35, 0.5), DARKMETAL, Enum.Material.Metal, CFrame.new(at(0, 12.0, -3.6)), catcher)
+	block('ChuteTop', Vector3.new(3.8, 0.5, 3.8), METAL, Enum.Material.Metal, CFrame.new(at(-5.4, 10.95, 0)), catcher)
+	block('ChuteBottom', Vector3.new(3.8, 0.5, 3.8), METAL, Enum.Material.Metal, CFrame.new(at(-5.4, 8.05, 0)), catcher)
+	for _, side in { -1, 1 } do
+		block('ChuteSide', Vector3.new(3.8, 2.4, 0.5), METAL, Enum.Material.Metal, CFrame.new(at(-5.4, 9.5, side * 1.9)), catcher)
+	end
+	for _, side in { -1, 1 } do
+		block('ChuteCollar', Vector3.new(0.4, 0.4, 4.2), Color3.fromRGB(255, 197, 61), Enum.Material.Neon, CFrame.new(at(-7.15, 9.5 + side * 2.0, 0)), catcher).Transparency = 0.15
+		block('ChuteCollar', Vector3.new(0.4, 3.6, 0.4), Color3.fromRGB(255, 197, 61), Enum.Material.Neon, CFrame.new(at(-7.15, 9.5, side * 2.0)), catcher).Transparency = 0.15
+	end
+	block('SignalPost', Vector3.new(0.5, 2.2, 0.5), METAL, Enum.Material.Metal, CFrame.new(at(0, 12.4, 4.4)), catcher)
+	block('SignalLamp', Vector3.new(0.9, 0.9, 0.9), Color3.fromRGB(255, 197, 61), Enum.Material.Neon, CFrame.new(at(0, 13.9, 4.4)), catcher)
+	for _, off in { Vector3.new(-2.0, 0, 0), Vector3.new(2.0, 0, 0), Vector3.new(0, 0, -2.0), Vector3.new(0, 0, 2.0) } do
+		block('SignalGuard', Vector3.new(0.3, 1.1, 0.3), DARKMETAL, Enum.Material.Metal, CFrame.new(at(0, 13.9, 4.4) + off), catcher)
+	end
+	for _, side in { -1, 1 } do
+		block('ConveyorRail', Vector3.new(0.5, 0.5, 4.8), DARKMETAL, Enum.Material.Metal, CFrame.new(at(side * 1.5, 5.0, 7.1)), catcher)
+		block('ConveyorLeg', Vector3.new(0.5, 4.6, 0.5), METAL, Enum.Material.Metal, CFrame.new(at(side * 1.5, 2.6, 8.6)), catcher)
+	end
+	block('ConveyorBelt', Vector3.new(2.6, 0.25, 4.6), Color3.fromRGB(52, 58, 76), Enum.Material.SmoothPlastic, CFrame.new(at(0, 5.15, 7.1)), catcher)
+	block('ConveyorRoller', Vector3.new(3.4, 0.6, 0.6), STEEL, Enum.Material.Metal, CFrame.new(at(0, 5.15, 9.5)), catcher)
+	block('SignPost', Vector3.new(0.4, 1.2, 0.4), METAL, Enum.Material.Metal, CFrame.new(at(-2.0, 7.2, 4.9)), catcher)
+	block('SignPost', Vector3.new(0.4, 1.2, 0.4), METAL, Enum.Material.Metal, CFrame.new(at(2.0, 7.2, 4.9)), catcher)
+	signBoard(catcher, at(0, 8.5, 4.9), Vector3.new(5.4, 1.7, 0.4), 0, 'CATCHER', 'Prizes land here', Color3.fromRGB(255, 214, 120))
+	local catcherMouth = newPart('Mouth', Enum.PartType.Block, Vector3.new(1, 1, 1), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(origin + WorldCfg.catcherMouth), catcher)
+	catcherMouth.Transparency = 1
+	catcher.PrimaryPart = lid
+	return catcher
+end
+
+local function buildPen(origin: Vector3, pen: Folder, skin: Skin, pc: Vector3, half: number)
+	block('Floor', Vector3.new(WorldCfg.penSize, 0.4, WorldCfg.penSize), Color3.fromRGB(186, 214, 136), Enum.Material.Grass, CFrame.new(origin + Vector3.new(pc.X, 0.2, pc.Z)), pen, true).CastShadow = true
+	for _, side in { -1, 1 } do
+		block('Collider', Vector3.new(0.5, 4, WorldCfg.penSize), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(pc.X - half * side, 2, pc.Z)), pen, true, 1)
+		block('Collider', Vector3.new(WorldCfg.penSize, 4, 0.5), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(pc.X, 2, pc.Z + half * side)), pen, true, 1)
+	end
+	block('PenBorder', Vector3.new(WorldCfg.penSize + 1.2, 0.3, 1.0), skin.accent, Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(pc.X, 0.15, pc.Z + half + 0.4)), pen).Transparency = 0.45
+	block('PenBorder', Vector3.new(WorldCfg.penSize + 1.2, 0.3, 1.0), skin.accent, Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(pc.X, 0.15, pc.Z - half - 0.4)), pen).Transparency = 0.45
+	block('PenBorder', Vector3.new(1.0, 0.3, WorldCfg.penSize + 1.2), skin.accent, Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(pc.X + half + 0.4, 0.15, pc.Z)), pen).Transparency = 0.45
+	block('PenBorder', Vector3.new(1.0, 0.3, WorldCfg.penSize + 1.2), skin.accent, Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(pc.X - half - 0.4, 0.15, pc.Z)), pen).Transparency = 0.45
+	local gateHalf = 2.6
+	local northLen = half - gateHalf
+	block('Collider', Vector3.new(northLen, 4, 0.5), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(pc.X - gateHalf - northLen / 2, 2, pc.Z - half)), pen, true, 1)
+	block('Collider', Vector3.new(northLen, 4, 0.5), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(pc.X + gateHalf + northLen / 2, 2, pc.Z - half)), pen, true, 1)
+	fenceRun(origin, Vector2.new(pc.X - half, pc.Z - half), Vector2.new(pc.X - gateHalf, pc.Z - half), pen, 3)
+	fenceRun(origin, Vector2.new(pc.X + gateHalf, pc.Z - half), Vector2.new(pc.X + half, pc.Z - half), pen, 3)
+	fenceRun(origin, Vector2.new(pc.X - half, pc.Z + half), Vector2.new(pc.X - half, pc.Z - half), pen, 4)
+	fenceRun(origin, Vector2.new(pc.X + half, pc.Z + half), Vector2.new(pc.X + half, pc.Z - half), pen, 4)
+	fenceRun(origin, Vector2.new(pc.X - half, pc.Z + half), Vector2.new(pc.X + half, pc.Z + half), pen, 6)
+	for _, side in { -1, 1 } do
+		block('GatePost', Vector3.new(1.0, 3.4, 1.0), WOOD, Enum.Material.Wood, CFrame.new(origin + Vector3.new(pc.X + side * gateHalf, 1.7, pc.Z - half)), pen)
+		block('GatePostCap', Vector3.new(1.4, 0.3, 1.4), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(pc.X + side * gateHalf, 3.55, pc.Z - half)), pen)
+	end
+	block('Bowl', Vector3.new(2.8, 0.7, 2.2), STEEL, Enum.Material.Metal, CFrame.new(origin + Vector3.new(pc.X - 7, 0.75, pc.Z + half - 2.5)), pen)
+	block('BowlFood', Vector3.new(2.2, 0.24, 1.6), Color3.fromRGB(200, 146, 88), Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(pc.X - 7, 1.06, pc.Z + half - 2.5)), pen)
+	block('BowlLeg', Vector3.new(0.5, 0.6, 0.5), METAL, Enum.Material.Metal, CFrame.new(origin + Vector3.new(pc.X - 7.9, 0.5, pc.Z + half - 2.5)), pen)
+	block('BowlLeg', Vector3.new(0.5, 0.6, 0.5), METAL, Enum.Material.Metal, CFrame.new(origin + Vector3.new(pc.X - 6.1, 0.5, pc.Z + half - 2.5)), pen)
+	block('SignPost', Vector3.new(0.5, 3.0, 0.5), METAL, Enum.Material.Metal, CFrame.new(origin + Vector3.new(pc.X + 8.5, 1.5, pc.Z - half - 1.6)), pen)
+	signBoard(pen, origin + Vector3.new(pc.X + 8.5, 3.6, pc.Z - half - 1.6), Vector3.new(6.0, 2.0, 0.4), 0, 'PET PEN', 'New pets rest here', Color3.fromRGB(120, 236, 160))
+end
+
+local function buildFeeders(origin: Vector3, parent: Instance, skin: Skin)
+	local spots = { Vector3.new(-37, 0.5, 8.6), Vector3.new(-38.6, 0.5, 7.2) }
+	for _, bp in spots do
+		local p = origin + bp
+		block('Barrel', Vector3.new(1.6, 2.0, 1.6), WOOD, Enum.Material.Wood, CFrame.new(p + Vector3.new(0, 1.2, 0)), parent)
+		block('BarrelBand', Vector3.new(1.75, 0.22, 1.75), METAL, Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 0.55, 0)), parent)
+		block('BarrelBand', Vector3.new(1.75, 0.22, 1.75), METAL, Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 1.75, 0)), parent)
+		block('BarrelLid', Vector3.new(1.4, 0.16, 1.4), LIGHTWOOD, Enum.Material.Wood, CFrame.new(p + Vector3.new(0, 2.24, 0)), parent)
+	end
+	for _, cp in { Vector3.new(-42, 0.5, 9), Vector3.new(-43.8, 0.5, 6.4) } do
+		local p = origin + cp
+		block('Crate', Vector3.new(1.7, 1.7, 1.7), WOOD, Enum.Material.WoodPlanks, CFrame.new(p + Vector3.new(0, 0.85, 0)), parent)
+		block('CrateTop', Vector3.new(1.84, 0.18, 1.84), LIGHTWOOD, Enum.Material.Wood, CFrame.new(p + Vector3.new(0, 1.74, 0)), parent)
+		block('CrateStrap', Vector3.new(1.8, 0.2, 1.8), DARKWOOD, Enum.Material.Wood, CFrame.new(p + Vector3.new(0, 0.9, 0)), parent)
+	end
+	block('HayBale', Vector3.new(1.9, 1.4, 1.3), Color3.fromRGB(232, 200, 112), Enum.Material.Fabric, CFrame.new(origin + Vector3.new(43, 1.2, 9.2)), parent)
+	block('HayStrap', Vector3.new(1.95, 1.45, 0.2), DARKWOOD, Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(43, 1.2, 9.2)), parent)
+	block('HayStrap', Vector3.new(0.2, 1.45, 1.35), DARKWOOD, Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(43, 1.2, 9.2)), parent)
+	block('SignPost', Vector3.new(0.5, 2.6, 0.5), WOOD, Enum.Material.Wood, CFrame.new(origin + Vector3.new(-39, 1.8, 4.8)), parent)
+	signBoard(parent, origin + Vector3.new(-39, 3.6, 4.8), Vector3.new(4.4, 1.4, 0.35), 0, 'WORKSHOP', 'Parts and supplies', Color3.fromRGB(255, 214, 150))
+	skinPart(block('ToolRack', Vector3.new(4.2, 2.6, 0.5), DARKWOOD, Enum.Material.Wood, CFrame.new(origin + Vector3.new(-47.2, 2.9, 4.8)), parent), 'rail')
+	for i = 1, 3 do
+		block('Tool', Vector3.new(0.3, 1.5, 0.25), STEEL, Enum.Material.Metal, CFrame.new(origin + Vector3.new(-48.6 + i * 0.95, 3.0, 5.1)), parent)
+	end
+end
+
+local function buildBaseScenery(base: Folder, origin: Vector3, skin: Skin)
+	local pondPos = origin + Vector3.new(-38, 0, -42)
+	block('PondRim', Vector3.new(19, 0.45, 14), STONE, Enum.Material.Slate, CFrame.new(pondPos + Vector3.new(0, 0.12, 0)), base)
+	block('PondWater', Vector3.new(16, 0.3, 11), Color3.fromRGB(74, 178, 240), Enum.Material.Glass, CFrame.new(pondPos + Vector3.new(0, 0.3, 0)), base, false, 0.24)
+	block('PondDeep', Vector3.new(11, 0.16, 7), Color3.fromRGB(48, 132, 200), Enum.Material.SmoothPlastic, CFrame.new(pondPos + Vector3.new(0, 0.2, 0)), base, false, 0.35)
+	for i, off in { Vector3.new(-3.0, 0, 1.6), Vector3.new(3.4, 0, -2.0), Vector3.new(0.8, 0, 3.4) } do
+		block('LilyPad', Vector3.new(1.9, 0.1, 1.9), Color3.fromRGB(74, 172, 100), Enum.Material.SmoothPlastic, CFrame.new(pondPos + off + Vector3.new(0, 0.48, 0)) * CFrame.Angles(0, i * 0.5, 0), base)
+		if i == 1 then
+			block('Lily', Vector3.new(0.5, 0.4, 0.5), Color3.fromRGB(255, 150, 200), Enum.Material.SmoothPlastic, CFrame.new(pondPos + off + Vector3.new(0, 0.72, 0)), base)
+		end
+	end
+	for i = 1, 4 do
+		local angle = i * 1.6
+		local rp = pondPos + Vector3.new(math.cos(angle) * 8.2, 0, math.sin(angle) * 6.2)
+		block('Reed', Vector3.new(0.18, 2.2 + (i % 2) * 0.6, 0.18), Color3.fromRGB(88, 160, 100), Enum.Material.Grass, CFrame.new(rp + Vector3.new(0, 1.2, 0)), base)
+		block('ReedTop', Vector3.new(0.3, 0.5, 0.3), Color3.fromRGB(126, 96, 64), Enum.Material.Wood, CFrame.new(rp + Vector3.new(0, 2.5 + (i % 2) * 0.3, 0)), base)
+	end
+	block('Dock', Vector3.new(2.4, 0.3, 5.4), WOOD, Enum.Material.WoodPlanks, CFrame.new(pondPos + Vector3.new(0, 0.55, 9.4)), base)
+	for _, side in { -1, 1 } do
+		block('DockPost', Vector3.new(0.45, 1.7, 0.45), WOOD, Enum.Material.Wood, CFrame.new(pondPos + Vector3.new(side * 1.1, 0.5, 11.8)), base)
+	end
+	for i = 0, 2 do
+		for j = 0, 2 do
+			local h = 8.4 - j * 2.6 + (i % 2) * 1.0
+			skinPart(block('FallCliff', Vector3.new(5.6, h, 2.8), if (i + j) % 2 == 0 then STONE else DARKSTONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(-43.6 + i * 5.6, h / 2, -55.5 + j * 1.4)), base, true), 'cliff').CastShadow = true
+		end
+	end
+	block('FallCliffTop', Vector3.new(15, 0.6, 6.4), skin.grass, Enum.Material.Grass, CFrame.new(origin + Vector3.new(-38, 8.9, -53.6)), base)
+	waterfallInto(origin + Vector3.new(-38, 8.8, -50.0), origin + Vector3.new(-38, 0.7, -49.4), 6, base)
+	block('FallStream', Vector3.new(5, 0.3, 6.4), WATER, Enum.Material.Glass, CFrame.new(origin + Vector3.new(-38, 0.5, -46.5)), base, false, 0.3)
+
+	local barnPos = origin + Vector3.new(32, 0, 57)
+	block('BarnFloor', Vector3.new(9, 0.4, 7), Color3.fromRGB(200, 174, 132), Enum.Material.WoodPlanks, CFrame.new(barnPos + Vector3.new(0, 0.2, 0)), base, true)
+	for _, off in { Vector3.new(-4, 0, -3), Vector3.new(4, 0, -3), Vector3.new(-4, 0, 3), Vector3.new(4, 0, 3) } do
+		block('BarnPost', Vector3.new(0.5, 4.6, 0.5), Color3.fromRGB(172, 130, 90), Enum.Material.Wood, CFrame.new(barnPos + off + Vector3.new(0, 2.5, 0)), base)
+	end
+	block('BarnBack', Vector3.new(9, 4.4, 0.4), Color3.fromRGB(182, 80, 70), Enum.Material.WoodPlanks, CFrame.new(barnPos + Vector3.new(0, 2.4, 3.3)), base)
+	for _, side in { -1, 1 } do
+		block('BarnSide', Vector3.new(0.4, 4.4, 7), Color3.fromRGB(182, 80, 70), Enum.Material.WoodPlanks, CFrame.new(barnPos + Vector3.new(side * 4.3, 2.4, 0)), base)
+		block('BarnRoof', Vector3.new(5.6, 0.4, 7.8), Color3.fromRGB(154, 62, 56), Enum.Material.Slate, CFrame.new(barnPos + Vector3.new(side * 2.3, 5.9, 0)) * CFrame.Angles(0, 0, math.rad(side * 34)), base)
+	end
+	block('BarnRidge', Vector3.new(1.0, 0.5, 7.9), Color3.fromRGB(124, 50, 48), Enum.Material.Slate, CFrame.new(barnPos + Vector3.new(0, 7.5, 0)), base)
+	block('BarnDoor', Vector3.new(3.4, 3.4, 0.3), Color3.fromRGB(140, 62, 56), Enum.Material.WoodPlanks, CFrame.new(barnPos + Vector3.new(0, 1.9, -3.4)), base)
+	block('BarnWindow', Vector3.new(1.4, 1.4, 0.2), Color3.fromRGB(255, 214, 128), Enum.Material.Neon, CFrame.new(barnPos + Vector3.new(0, 4.4, -3.55)), base)
+	block('HayBale', Vector3.new(1.8, 1.3, 1.2), Color3.fromRGB(232, 200, 112), Enum.Material.Fabric, CFrame.new(barnPos + Vector3.new(-2.6, 0.95, -2.0)), base)
+	block('HayStrap', Vector3.new(1.85, 1.35, 0.2), DARKWOOD, Enum.Material.SmoothPlastic, CFrame.new(barnPos + Vector3.new(-2.6, 0.95, -2.0)), base)
+
+	for _, side in { -1, 1 } do
+		block('ArchPost', Vector3.new(1.0, 7.2, 1.0), WOOD, Enum.Material.Wood, CFrame.new(origin + Vector3.new(-6 + side * 5.0, 3.6, 36)), base)
+		block('ArchPostCap', Vector3.new(1.4, 0.3, 1.4), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(-6 + side * 5.0, 7.35, 36)), base)
+	end
+	block('ArchBeam', Vector3.new(12.4, 1.1, 1.1), Color3.fromRGB(182, 138, 96), Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(-6, 7.4, 36)), base)
+	skinPart(block('ArchGlow', Vector3.new(9.6, 0.22, 0.3), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(-6, 6.75, 36)), base), 'accent')
+
+	for _, mp in { Vector3.new(-60, 0, -12), Vector3.new(62, 0, -6), Vector3.new(-12, 0, -62), Vector3.new(58, 0, 32) } do
+		addMushroom(origin, mp, base)
+	end
+	local balloonColors = { Color3.fromRGB(255, 138, 160), Color3.fromRGB(255, 214, 102), Color3.fromRGB(160, 190, 255), Color3.fromRGB(255, 255, 255) }
+	for i, bp in { Vector3.new(-28, 0, -24), Vector3.new(16, 0, -30), Vector3.new(-48, 0, 30), Vector3.new(8, 0, 52) } do
+		local basePos = origin + bp
+		block('BalloonString', Vector3.new(0.12, 7.4, 0.12), Color3.fromRGB(90, 98, 116), Enum.Material.SmoothPlastic, CFrame.new(basePos + Vector3.new(0, 3.7, 0)), base)
+		local balloon = Instance.new('Model')
+		balloon.Name = 'Balloon'
+		balloon.Parent = base
+		local color = balloonColors[(i % #balloonColors) + 1]
+		local body = block('BalloonBody', Vector3.new(2.2, 2.4, 2.2), color, Enum.Material.SmoothPlastic, CFrame.new(basePos + Vector3.new(0, 8.4, 0)), balloon)
+		block('BalloonTop', Vector3.new(1.3, 0.6, 1.3), color, Enum.Material.SmoothPlastic, CFrame.new(basePos + Vector3.new(0, 9.8, 0)), balloon)
+		block('BalloonKnot', Vector3.new(0.5, 0.4, 0.5), color, Enum.Material.SmoothPlastic, CFrame.new(basePos + Vector3.new(0, 7.1, 0)), balloon)
+		balloon.PrimaryPart = body
+		bob(balloon, 0.4, 1.1)
+	end
+	for i = 1, 7 do
+		local a = i * 0.9 + 0.3
+		local r = 64 + (i % 3) * 8
+		local lpos = origin + Vector3.new(math.cos(a) * r, 14 + (i % 3) * 5, math.sin(a) * r)
+		local lantern = block('Lantern', Vector3.new(1.1, 1.3, 1.1), Color3.fromRGB(255, 214, 128), Enum.Material.Neon, CFrame.new(lpos), base)
+		lantern.Transparency = 0.1
+		block('LanternCap', Vector3.new(1.5, 0.25, 1.5), DARKMETAL, Enum.Material.Metal, CFrame.new(lpos + Vector3.new(0, 0.8, 0)), base)
+		block('LanternBase', Vector3.new(1.5, 0.25, 1.5), DARKMETAL, Enum.Material.Metal, CFrame.new(lpos + Vector3.new(0, -0.8, 0)), base)
+		block('LanternRibbon', Vector3.new(0.1, 6, 0.1), Color3.fromRGB(255, 240, 200), Enum.Material.SmoothPlastic, CFrame.new(lpos + Vector3.new(0, 4.2, 0)), base).Transparency = 0.5
+		bob(lantern, 1.4, 0.7 + (i % 2) * 0.2)
+	end
+	for i = 1, 26 do
+		local a = i * 0.72
+		local r = 180 + (i % 6) * 40
+		local star = block('Star', Vector3.new(1.3, 1.3, 1.3), Color3.fromRGB(255, 250, 230), Enum.Material.Neon, CFrame.new(origin + Vector3.new(math.cos(a) * r, 220 + (i % 5) * 18, math.sin(a) * r)), base)
+		star.Transparency = 0.2
+	end
+	local farSpots = { Vector3.new(-260, -26, -240), Vector3.new(270, 6, -200), Vector3.new(-170, 36, 280), Vector3.new(230, 64, 250), Vector3.new(0, 96, -330), Vector3.new(-320, 44, 40), Vector3.new(320, 20, 70) }
+	for i, fp in farSpots do
+		local size = 27 + (i % 3) * 9
+		local sky = buildVoxelIsland(base, origin + fp, size, 12, skin.grass, Enum.Material.Grass, skin.cliff, i * 2.9)
+		sky.Name = 'SkyIsland'
+		addTree(origin + fp, Vector3.new(0, 0, 0), 2.2 + (i % 2) * 0.6, sky)
+		if i == 2 then
+			block('SkyFall', Vector3.new(3.6, 30, 1.2), WATER, Enum.Material.Glass, CFrame.new(origin + fp + Vector3.new(0, -12, -size * 0.36)), sky, false, 0.3)
+		end
+		bob(sky, 1.8, 0.4)
+	end
+	for i = 1, 7 do
+		local angle = i * 1.15 + 0.4
+		cloudCluster(origin + Vector3.new(math.cos(angle) * 190, 46 + i * 12, math.sin(angle) * 190), 26 + (i % 2) * 12, base, 0.35)
+	end
+	for i = 1, 4 do
+		local angle = i * math.pi / 2 + 0.6
+		cloudCluster(origin + Vector3.new(math.cos(angle) * 102, -12 + (i % 2) * 7, math.sin(angle) * 102), 20, base, 0.45)
+	end
+	for i, cp in { Vector3.new(-32, 0, -58), Vector3.new(52, 0, -32), Vector3.new(64, 0, 6), Vector3.new(-58, 0, -18), Vector3.new(2, 0, 60) } do
+		crystalCluster(origin + cp, i, base, 1)
 	end
 end
 
@@ -521,19 +1213,7 @@ function World.setup()
 end
 
 function World.getBase(userId: number): Folder?
-	local bases = Workspace:FindFirstChild('Bases')
-	if not bases then
-		return nil
-	end
-	return bases:FindFirstChild('Base_' .. tostring(userId)) :: Folder?
-end
-
-local function originOf(base: Folder): Vector3
-	local origin = base:FindFirstChild('Origin')
-	if origin and origin:IsA('BasePart') then
-		return origin.Position
-	end
-	return Vector3.new(0, WorldCfg.baseHeight, 0)
+	return getBase(userId)
 end
 
 function World.createBase(slot: number, userId: number): Folder
@@ -541,6 +1221,8 @@ function World.createBase(slot: number, userId: number): Folder
 	local bases = Workspace:WaitForChild('Bases')
 	local skin = skins.Day
 	local tierDef = Launchers.tiers[1]
+	local pc = WorldCfg.penCenter
+	local half = WorldCfg.penSize / 2
 
 	local base = Instance.new('Folder')
 	base.Name = 'Base_' .. tostring(userId)
@@ -550,111 +1232,61 @@ function World.createBase(slot: number, userId: number): Folder
 	local originPart = newPart('Origin', Enum.PartType.Block, Vector3.new(1, 1, 1), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(origin), base)
 	originPart.Transparency = 1
 
-	local island = skinPart(flatDisc('Island', WorldCfg.islandSize, 4, skin.grass, Enum.Material.Grass, origin + Vector3.new(0, -2, 0), base, true), 'grass')
-	island.CastShadow = true
-	skinPart(flatDisc('IslandRim', WorldCfg.islandSize - 2, 5, skin.cliff, Enum.Material.Slate, origin + Vector3.new(0, -5.8, 0), base), 'cliff').CastShadow = true
-	skinPart(sphere('IslandRock', 96, skin.cliff, Enum.Material.Slate, origin + Vector3.new(0, -42, 0), base), 'cliff')
-	skinPart(sphere('IslandRock', 38, skin.cliff, Enum.Material.Slate, origin + Vector3.new(36, -54, -20), base), 'cliff')
-	skinPart(sphere('IslandRock', 30, skin.cliff, Enum.Material.Slate, origin + Vector3.new(-40, -50, 22), base), 'cliff')
-
-	local lobes = {
-		{ -44, 34, 64 },
-		{ 46, 44, 58 },
-		{ 0, -54, 66 },
-		{ -52, -22, 52 },
-		{ 52, -24, 52 },
-		{ -14, 60, 48 },
-		{ 26, 64, 44 },
-	}
-	for _, lobe in lobes do
-		local part = skinPart(flatDisc('IslandLobe', lobe[3], 4, skin.grass, Enum.Material.Grass, origin + Vector3.new(lobe[1], -2.06, lobe[2]), base, true), 'grass')
-		part.CastShadow = true
-		skinPart(flatDisc('IslandLobeRim', lobe[3] - 2, 4.6, skin.cliff, Enum.Material.Slate, origin + Vector3.new(lobe[1], -5.4, lobe[2]), base), 'cliff')
-	end
-
-	for i = 1, 4 do
-		local angle = (i / 4) * math.pi * 2 + 0.6
-		local cloud = sphere('Cloud', 26, Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, origin + Vector3.new(math.cos(angle) * 102, -14 + (i % 2) * 7, math.sin(angle) * 102), base, 0.45)
-		bob(cloud, 1.2, 0.3)
+	local terrain = buildVoxelIsland(base, origin, WorldCfg.islandSize / 2, 10, skin.grass, Enum.Material.Grass, skin.cliff, slot * 3.3 + 1)
+	terrain.Name = 'IslandTerrain'
+	for i = 1, 6 do
+		local a = i * 1.05 + slot
+		block('FloatingRock', Vector3.new(5 + (i % 3) * 2, 4 + (i % 2) * 2, 4.5), skin.cliff, Enum.Material.Slate, CFrame.new(origin + Vector3.new(math.cos(a) * 84, -18 - (i % 3) * 7, math.sin(a) * 84) ) * CFrame.Angles(0.2, a, 0.15), base).CastShadow = true
 	end
 
 	local plaza = skinPart(block('Plaza', Vector3.new(104, 0.5, 28), skin.deck, Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(-1, 0.25, 0)), base, true), 'deck')
 	plaza.CastShadow = true
+	for x = -48, 48, 8 do
+		skinPart(block('PlazaSeam', Vector3.new(0.32, 0.12, 27.4), skin.rail, Enum.Material.Wood, CFrame.new(origin + Vector3.new(x - 1, 0.51, 0)), base), 'rail')
+	end
 	for _, z in { -14, 14 } do
-		local trim = skinPart(block('PlazaTrim', Vector3.new(104, 0.2, 0.5), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(-1, 0.56, z)), base), 'accent')
-		trim.Transparency = 0.3
+		skinPart(block('PlazaTrim', Vector3.new(104, 0.2, 0.5), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(-1, 0.56, z)), base), 'accent').Transparency = 0.3
 	end
 	for _, x in { -53, 51 } do
-		local trim = skinPart(block('PlazaTrim', Vector3.new(0.5, 0.2, 28), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(x, 0.56, 0)), base), 'accent')
-		trim.Transparency = 0.3
+		skinPart(block('PlazaTrim', Vector3.new(0.5, 0.2, 28), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(x, 0.56, 0)), base), 'accent').Transparency = 0.3
+	end
+	skinPart(block('TrackLane', Vector3.new(66, 0.1, 16), Color3.fromRGB(206, 214, 232), Enum.Material.Metal, CFrame.new(origin + Vector3.new(0, 0.52, 0)), base), 'deck').Transparency = 0.35
+	for _, z in { -8.4, 8.4 } do
+		skinPart(block('TrackEdge', Vector3.new(66, 0.12, 0.45), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(0, 0.58, z)), base), 'accent').Transparency = 0.25
 	end
 	for _, z in { -13.6, 13.6 } do
 		railing(origin + Vector3.new(-50, 0.5, z), origin + Vector3.new(46, 0.5, z), base, skin.rail, 2.4)
 	end
-	local boardwalk = skinPart(block('Boardwalk', Vector3.new(9, 0.3, 30), skin.deck, Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(-6, 0.15, 29)), base, true), 'deck')
-	boardwalk.CastShadow = true
-	railing(origin + Vector3.new(-10.4, 0.3, 16), origin + Vector3.new(-10.4, 0.3, 42), base, skin.rail, 2.2)
-	railing(origin + Vector3.new(-1.6, 0.3, 16), origin + Vector3.new(-1.6, 0.3, 42), base, skin.rail, 2.2)
+	block('Boardwalk', Vector3.new(9, 0.3, 26), skin.deck, Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(-6, 0.15, 27)), base, true).CastShadow = true
+	for z = 17, 37, 5 do
+		skinPart(block('BoardwalkSeam', Vector3.new(8.6, 0.1, 0.3), skin.rail, Enum.Material.Wood, CFrame.new(origin + Vector3.new(-6, 0.32, z)), base), 'rail')
+	end
+	railing(origin + Vector3.new(-10.4, 0.3, 15.4), origin + Vector3.new(-10.4, 0.3, 39.4), base, skin.rail, 2.2)
+	railing(origin + Vector3.new(-1.6, 0.3, 15.4), origin + Vector3.new(-1.6, 0.3, 39.4), base, skin.rail, 2.2)
 
 	local terraces = Instance.new('Folder')
 	terraces.Name = 'Terraces'
 	terraces.Parent = base
 	local leftTerrace = skinPart(block('TerraceLeft', Vector3.new(24, 3, 20), STONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(-58, 1.5, -24)), terraces, true), 'cliff')
 	leftTerrace.CastShadow = true
-	skinPart(block('TerraceLeftTop', Vector3.new(23.4, 0.3, 19.4), skin.grass, Enum.Material.Grass, CFrame.new(origin + Vector3.new(-58, 3.1, -24)), terraces), 'grass')
+	skinPart(block('TerraceLeftTop', Vector3.new(24.6, 0.4, 20.6), skin.grass, Enum.Material.Grass, CFrame.new(origin + Vector3.new(-58, 3.2, -24)), terraces), 'grass')
+	skinPart(block('TerraceLeftBand', Vector3.new(25.0, 0.35, 21.0), BRICK, Enum.Material.Slate, CFrame.new(origin + Vector3.new(-58, 1.1, -24)), terraces), 'deck')
 	for step = 1, 3 do
 		block('TerraceStep', Vector3.new(6, 0.75 * step, 1.1), STONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(-58, 0.375 * step, -14.6 + step * 1.1)), terraces, true)
 	end
-	addTree(origin + Vector3.new(-62, 3.2, -28), Vector3.new(0, 0, 0), 1.4, terraces)
-	addLamp(origin, Vector3.new(-50, 3.2, -20), skin.accent, terraces)
+	addTree(origin + Vector3.new(-62, 3.4, -28), Vector3.new(0, 0, 0), 1.4, terraces)
+	addLamp(origin, Vector3.new(-50, 3.4, -20), skin.accent, terraces)
+	addRock(origin, Vector3.new(-66, 3.4, -20), 1.2, terraces)
 	local rightTerrace = skinPart(block('TerraceRight', Vector3.new(22, 2.2, 18), STONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(58, 1.1, -30)), terraces, true), 'cliff')
 	rightTerrace.CastShadow = true
-	skinPart(block('TerraceRightTop', Vector3.new(21.4, 0.3, 17.4), skin.grass, Enum.Material.Grass, CFrame.new(origin + Vector3.new(58, 2.3, -30)), terraces), 'grass')
+	skinPart(block('TerraceRightTop', Vector3.new(22.6, 0.4, 18.6), skin.grass, Enum.Material.Grass, CFrame.new(origin + Vector3.new(58, 2.4, -30)), terraces), 'grass')
 	for step = 1, 2 do
 		block('TerraceStep', Vector3.new(6, 0.7 * step, 1.1), STONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(58, 0.35 * step, -21.4 + step * 1.1)), terraces, true)
 	end
-	crystalCluster(origin + Vector3.new(60, 2.4, -34), 3, terraces, 1.3)
-	addLamp(origin, Vector3.new(50, 2.4, -24), skin.accent, terraces)
+	crystalCluster(origin + Vector3.new(60, 2.6, -34), 3, terraces, 1.3)
+	addLamp(origin, Vector3.new(50, 2.6, -24), skin.accent, terraces)
 
-	local launcher = Instance.new('Model')
-	launcher.Name = 'Launcher'
-	launcher.Parent = base
-
-	local lx = -40
-	flatDisc('Step', 15, 1.2, STONE, Enum.Material.Concrete, origin + Vector3.new(lx, 1.2, 0), launcher, true).CastShadow = true
-	local lBase = block('Base', Vector3.new(8, 6, 8), tierDef.color, Enum.Material.Metal, CFrame.new(origin + Vector3.new(lx, 4.4, 0)), launcher, true)
-	lBase.CastShadow = true
-	lBase:SetAttribute('TierPart', 'base')
-	block('Belt', Vector3.new(8.5, 0.8, 8.5), METAL, Enum.Material.Metal, CFrame.new(origin + Vector3.new(lx, 1.7, 0)), launcher)
-	flatDisc('Collar', 10.6, 0.9, METAL, Enum.Material.Metal, origin + Vector3.new(lx, 7.6, 0), launcher)
-	local dome = sphere('Dome', 8.6, tierDef.color:Lerp(Color3.new(1, 1, 1), 0.65), Enum.Material.Glass, origin + Vector3.new(lx, 11.2, 0), launcher, 0.3)
-	dome:SetAttribute('TierPart', 'dome')
-	local core = sphere('Core', 3.6, tierDef.accent, Enum.Material.Neon, origin + Vector3.new(lx, 11.2, 0), launcher)
-	core:SetAttribute('TierPart', 'core')
-	local crown = flatDisc('Crown', 11.4, 0.5, tierDef.accent, Enum.Material.Neon, origin + Vector3.new(lx, 15.4, 0), launcher)
-	crown.Transparency = 1
-	crown:SetAttribute('TierPart', 'crown')
-	newPart('Barrel', Enum.PartType.Cylinder, Vector3.new(4.2, 3.8, 3.8), METAL, Enum.Material.Metal, CFrame.new(origin + Vector3.new(lx + 5.4, 10.5, 0)), launcher)
-	flatDisc('BarrelRing', 4.8, 0.5, tierDef.accent, Enum.Material.Neon, origin + Vector3.new(lx + 3.6, 10.5, 0), launcher).Transparency = 0.2
-	local door = block('Door', Vector3.new(0.4, 3.8, 4.0), tierDef.accent, Enum.Material.Metal, CFrame.new(origin + Vector3.new(lx + 7.8, 10.5, 0)), launcher)
-	door:SetAttribute('TierPart', 'door')
-	for i = 1, 2 do
-		local gear = faceDisc('Gear', 2.8, 0.5, tierDef.accent, Enum.Material.Metal, origin + Vector3.new(lx - 1.6 + i * 2.6, 4.4, -4.25), launcher)
-		gear:SetAttribute('TierPart', 'core')
-		spin(gear, if i == 1 then 1.1 else -1.5, 'x')
-		sphere('GearHub', 1.0, METAL, Enum.Material.Metal, origin + Vector3.new(lx - 1.6 + i * 2.6, 4.4, -4.5), launcher)
-	end
-	uprightCyl('Chimney', 1.5, 4.4, METAL, Enum.Material.Metal, origin + Vector3.new(lx - 2.6, 15.6, -2.6), launcher)
-	flatDisc('ChimneyCap', 2.4, 0.5, tierDef.accent, Enum.Material.Metal, origin + Vector3.new(lx - 2.6, 18.0, -2.6), launcher)
-	local launcherLight = Instance.new('PointLight')
-	launcherLight.Name = 'Light'
-	launcherLight.Color = tierDef.accent
-	launcherLight.Brightness = 1.5
-	launcherLight.Range = 22
-	launcherLight.Parent = dome
-	local launcherMouth = newPart('Mouth', Enum.PartType.Block, Vector3.new(1, 1, 1), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(origin + WorldCfg.launcherMouth), launcher)
-	launcherMouth.Transparency = 1
-	launcher.PrimaryPart = dome
+	buildLauncher(base, origin, -40, tierDef)
 
 	local railFolder = Instance.new('Folder')
 	railFolder.Name = 'Rail'
@@ -671,74 +1303,51 @@ function World.createBase(slot: number, userId: number): Folder
 		local length = (b - a).Magnitude
 		if length > 0.5 then
 			skinPart(block('Beam', Vector3.new(0.45, 0.45, length), skin.rail, Enum.Material.Metal, CFrame.lookAt(mid, b), railFolder), 'rail')
-			local strip = skinPart(block('Strip', Vector3.new(0.22, 0.1, math.max(0.5, length - 1.2)), skin.accent, Enum.Material.Neon, CFrame.lookAt(mid - Vector3.new(0, 0.32, 0), b - Vector3.new(0, 0.32, 0)), railFolder), 'accent')
-			strip.Transparency = 0.2
+			skinPart(block('Strip', Vector3.new(0.24, 0.12, math.max(0.5, length - 1.2)), skin.accent, Enum.Material.Neon, CFrame.lookAt(mid - Vector3.new(0, 0.32, 0), b - Vector3.new(0, 0.32, 0)), railFolder), 'accent').Transparency = 0.2
 		end
 	end
+	for pad = 1, WorldCfg.padCount do
+		local pos = origin + WorldCfg.padPos(pad)
+		block('RailPost', Vector3.new(0.4, 0.9, 0.4), skin.rail, Enum.Material.Metal, CFrame.new(Vector3.new(pos.X, origin.Y + 2.75, pos.Z)), railFolder)
+	end
+	skinPart(block('RailPost', Vector3.new(0.4, 4.0, 0.4), skin.rail, Enum.Material.Metal, CFrame.new(origin + Vector3.new(-30, 2.5, 0)), railFolder), 'rail')
+	skinPart(block('RailPost', Vector3.new(0.4, 4.0, 0.4), skin.rail, Enum.Material.Metal, CFrame.new(origin + Vector3.new(30, 2.5, 0)), railFolder), 'rail')
 
 	local padsFolder = Instance.new('Folder')
 	padsFolder.Name = 'Pads'
 	padsFolder.Parent = base
 	for pad = 1, WorldCfg.padCount do
 		local pos = origin + WorldCfg.padPos(pad)
-		local padPart = newPart('Pad' .. pad, Enum.PartType.Cylinder, Vector3.new(0.4, 6.2, 6.2), Color3.fromRGB(54, 176, 255), Enum.Material.Neon, CFrame.new(pos + Vector3.new(0, -0.2, 0)) * CFrame.Angles(0, 0, math.rad(90)), padsFolder)
+		local padPart = block('Pad' .. pad, Vector3.new(6, 0.4, 6), Color3.fromRGB(54, 176, 255), Enum.Material.Neon, CFrame.new(pos + Vector3.new(0, -0.2, 0)), padsFolder)
 		padPart:SetAttribute('Pad', pad)
-		flatDisc('PadRim' .. pad, 8.4, 0.4, METAL, Enum.Material.Metal, pos + Vector3.new(0, -0.62, 0), padsFolder)
-		uprightCyl('PadPost', 2.2, 2.3, METAL, Enum.Material.Metal, pos + Vector3.new(0, -1.85, 0), padsFolder)
+		padPart.Transparency = 0.55
+		block('PadRim', Vector3.new(6.8, 0.34, 6.8), METAL, Enum.Material.Metal, CFrame.new(pos + Vector3.new(0, -0.46, 0)), padsFolder)
+		for _, off in { Vector3.new(-2.9, 0, -2.9), Vector3.new(2.9, 0, -2.9), Vector3.new(-2.9, 0, 2.9), Vector3.new(2.9, 0, 2.9) } do
+			block('PadClamp', Vector3.new(0.6, 0.55, 0.6), DARKMETAL, Enum.Material.Metal, CFrame.new(pos + Vector3.new(0, -0.22, 0) + off), padsFolder)
+		end
+		block('PadPost', Vector3.new(2.6, 2.6, 2.6), METAL, Enum.Material.Metal, CFrame.new(Vector3.new(pos.X, origin.Y + 1.8, pos.Z)), padsFolder)
+		block('PadFoot', Vector3.new(3.8, 0.35, 3.8), DARKMETAL, Enum.Material.Metal, CFrame.new(Vector3.new(pos.X, origin.Y + 0.65, pos.Z)), padsFolder)
+		local surface = Instance.new('SurfaceGui')
+		surface.Face = Enum.NormalId.Back
+		surface.CanvasSize = Vector2.new(100, 100)
+		surface.LightInfluence = 0
+		surface.Parent = padPart
+		local numberLabel = Instance.new('TextLabel')
+		numberLabel.BackgroundTransparency = 1
+		numberLabel.Size = UDim2.fromScale(1, 1)
+		numberLabel.Text = tostring(pad)
+		numberLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+		numberLabel.Font = Enum.Font.GothamBlack
+		numberLabel.TextScaled = true
+		numberLabel.Parent = surface
 	end
 
-	local catcher = Instance.new('Model')
-	catcher.Name = 'Catcher'
-	catcher.Parent = base
-	local cx = 38
-	flatDisc('Step', 15, 1.2, STONE, Enum.Material.Concrete, origin + Vector3.new(cx, 1.2, 0), catcher, true).CastShadow = true
-	local cBase = block('Base', Vector3.new(8.4, 6, 8.4), Color3.fromRGB(156, 196, 236), Enum.Material.Concrete, CFrame.new(origin + Vector3.new(cx, 4.4, 0)), catcher, true)
-	cBase.CastShadow = true
-	for _, off in { Vector3.new(-3.2, 0, -3.2), Vector3.new(3.2, 0, -3.2), Vector3.new(-3.2, 0, 3.2), Vector3.new(3.2, 0, 3.2) } do
-		uprightCyl('Post', 1.0, 4.2, Color3.fromRGB(210, 218, 230), Enum.Material.Metal, origin + Vector3.new(cx, 7.6, 0) + off, catcher)
-	end
-	flatDisc('Basin', 10.4, 1.4, Color3.fromRGB(210, 218, 230), Enum.Material.Metal, origin + Vector3.new(cx, 10.0, 0), catcher)
-	flatDisc('BasinInner', 7.4, 1.5, Color3.fromRGB(40, 52, 78), Enum.Material.Metal, origin + Vector3.new(cx, 10.05, 0), catcher)
-	local lid = block('Lid', Vector3.new(8, 0.7, 8), Color3.fromRGB(255, 197, 61), Enum.Material.Metal, CFrame.new(origin + Vector3.new(cx, 11.2, 0)), catcher)
-	newPart('Chute', Enum.PartType.Cylinder, Vector3.new(3.4, 3.2, 3.2), METAL, Enum.Material.Metal, CFrame.new(origin + Vector3.new(cx - 4.6, 9.5, 0)), catcher)
-	newPart('ChuteRing', Enum.PartType.Cylinder, Vector3.new(0.45, 4.2, 4.2), Color3.fromRGB(255, 197, 61), Enum.Material.Neon, CFrame.new(origin + Vector3.new(cx - 6.35, 9.5, 0)), catcher).Transparency = 0.15
-	local catcherMouth = newPart('Mouth', Enum.PartType.Block, Vector3.new(1, 1, 1), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(origin + WorldCfg.catcherMouth), catcher)
-	catcherMouth.Transparency = 1
-	uprightCyl('Signal', 0.6, 3.2, Color3.fromRGB(255, 197, 61), Enum.Material.Neon, origin + Vector3.new(cx, 13.2, 3.4), catcher)
-	local catcherLight = Instance.new('PointLight')
-	catcherLight.Name = 'Light'
-	catcherLight.Color = Color3.fromRGB(255, 197, 61)
-	catcherLight.Brightness = 1.3
-	catcherLight.Range = 20
-	catcherLight.Parent = lid
-	catcher.PrimaryPart = lid
+	buildCatcher(base, origin, 38)
 
 	local pen = Instance.new('Folder')
 	pen.Name = 'Pen'
 	pen.Parent = base
-	local pc = WorldCfg.penCenter
-	local half = WorldCfg.penSize / 2
-	block('Floor', Vector3.new(WorldCfg.penSize, 0.4, WorldCfg.penSize), Color3.fromRGB(200, 218, 144), Enum.Material.Grass, CFrame.new(origin + Vector3.new(pc.X, 0.2, pc.Z)), pen, true).CastShadow = true
-	block('Collider', Vector3.new(0.5, 4, WorldCfg.penSize), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(pc.X - half, 2, pc.Z)), pen, true, 1)
-	block('Collider', Vector3.new(0.5, 4, WorldCfg.penSize), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(pc.X + half, 2, pc.Z)), pen, true, 1)
-	block('Collider', Vector3.new(WorldCfg.penSize, 4, 0.5), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(pc.X, 2, pc.Z + half)), pen, true, 1)
-	local gateHalf = 2.6
-	local northLen = half - gateHalf
-	block('Collider', Vector3.new(northLen, 4, 0.5), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(pc.X - gateHalf - northLen / 2, 2, pc.Z - half)), pen, true, 1)
-	block('Collider', Vector3.new(northLen, 4, 0.5), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(pc.X + gateHalf + northLen / 2, 2, pc.Z - half)), pen, true, 1)
-	fenceRun(origin, Vector2.new(pc.X - half, pc.Z - half), Vector2.new(pc.X - gateHalf, pc.Z - half), pen, 3)
-	fenceRun(origin, Vector2.new(pc.X + gateHalf, pc.Z - half), Vector2.new(pc.X + half, pc.Z - half), pen, 3)
-	fenceRun(origin, Vector2.new(pc.X - half, pc.Z + half), Vector2.new(pc.X - half, pc.Z - half), pen, 4)
-	fenceRun(origin, Vector2.new(pc.X + half, pc.Z + half), Vector2.new(pc.X + half, pc.Z - half), pen, 4)
-	fenceRun(origin, Vector2.new(pc.X - half, pc.Z + half), Vector2.new(pc.X + half, pc.Z + half), pen, 6)
-	for _, side in { -1, 1 } do
-		uprightCyl('GatePost', 0.9, 3.2, WOOD, Enum.Material.Wood, origin + Vector3.new(pc.X + side * gateHalf, 1.6, pc.Z - half), pen)
-	end
-	flatDisc('Bowl', 2.6, 0.5, Color3.fromRGB(210, 218, 230), Enum.Material.Metal, origin + Vector3.new(pc.X - 7, 0.6, pc.Z + half - 2.5), pen)
-	flatDisc('BowlFood', 1.8, 0.55, Color3.fromRGB(200, 146, 88), Enum.Material.SmoothPlastic, origin + Vector3.new(pc.X - 7, 0.62, pc.Z + half - 2.5), pen)
-	local penBoard = block('Sign', Vector3.new(6, 2.2, 0.4), Color3.fromRGB(30, 40, 68), Enum.Material.Metal, CFrame.new(origin + Vector3.new(pc.X + 8.5, 3.6, pc.Z - half - 1.6)), pen)
-	label3D(penBoard, 'PET PEN', 'New pets rest here', Color3.fromRGB(120, 236, 160))
-	uprightCyl('SignPost', 0.5, 2.8, METAL, Enum.Material.Metal, origin + Vector3.new(pc.X + 8.5, 1.4, pc.Z - half - 1.6), pen)
+	buildPen(origin, pen, skin, pc, half)
 	local penPets = Instance.new('Folder')
 	penPets.Name = 'PenPets'
 	penPets.Parent = pen
@@ -751,28 +1360,27 @@ function World.createBase(slot: number, userId: number): Folder
 		ped.Name = 'Pedestal' .. i
 		ped.Parent = pedestals
 		local p = origin + offset
-		skinPart(flatDisc('Base', 5.4, 0.7, Color3.fromRGB(240, 244, 252), Enum.Material.Marble, p + Vector3.new(0, 0.35, 0), ped), 'deck')
-		skinPart(uprightCyl('Stem', 3.0, 1.0, Color3.fromRGB(226, 232, 244), Enum.Material.Marble, p + Vector3.new(0, 1.1, 0), ped), 'deck')
-		flatDisc('Top', 4.6, 0.35, Color3.fromRGB(255, 197, 61), Enum.Material.Neon, p + Vector3.new(0, 1.62, 0), ped).Transparency = 0.1
+		skinPart(block('Base', Vector3.new(7, 0.7, 7), Color3.fromRGB(240, 244, 252), Enum.Material.Marble, CFrame.new(p + Vector3.new(0, 0.35, 0)), ped, true), 'deck')
+		skinPart(block('BaseTrim', Vector3.new(7.6, 0.25, 7.6), Color3.fromRGB(196, 206, 228), Enum.Material.Marble, CFrame.new(p + Vector3.new(0, 0.14, 0)), ped), 'deck')
+		skinPart(block('Stem', Vector3.new(4.6, 0.85, 4.6), Color3.fromRGB(226, 232, 244), Enum.Material.Marble, CFrame.new(p + Vector3.new(0, 1.12, 0)), ped), 'deck')
+		skinPart(block('Top', Vector3.new(4.2, 0.32, 4.2), Color3.fromRGB(255, 197, 61), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 1.66, 0)), ped), 'accent').Transparency = 0.08
 	end
 
 	local boardBase = origin + Vector3.new(WorldCfg.skyBoardPos.X, 0, WorldCfg.skyBoardPos.Z)
-	local skyBoard = block('SkyBoard', Vector3.new(8, 4.4, 0.5), Color3.fromRGB(30, 40, 68), Enum.Material.Metal, CFrame.new(boardBase + Vector3.new(0, 6.4, 0)), base)
+	block('SkyBoardLeg', Vector3.new(0.8, 4.6, 0.8), METAL, Enum.Material.Metal, CFrame.new(boardBase + Vector3.new(-3.2, 2.3, 0)), base)
+	block('SkyBoardLeg', Vector3.new(0.8, 4.6, 0.8), METAL, Enum.Material.Metal, CFrame.new(boardBase + Vector3.new(3.2, 2.3, 0)), base)
+	block('SkyBoardFoot', Vector3.new(8.6, 0.4, 1.6), DARKMETAL, Enum.Material.Metal, CFrame.new(boardBase + Vector3.new(0, 0.2, 0)), base)
+	local skyBoard = signBoard(base, boardBase + Vector3.new(0, 6.6, 0), Vector3.new(8.6, 4.6, 0.6), 0, 'SKY BOARD', 'Visit other bases', Color3.fromRGB(90, 200, 255))
+	skyBoard.Name = 'SkyBoard'
 	skyBoard:SetAttribute('SkyBoard', true)
-	label3D(skyBoard, 'SKY BOARD', 'Visit other players', Color3.fromRGB(90, 200, 255))
-	for _, side in { -1, 1 } do
-		uprightCyl('SkyBoardLeg', 0.5, 4.4, METAL, Enum.Material.Metal, boardBase + Vector3.new(side * 3.1, 2.2, 0), base)
-	end
-	local prompt = Instance.new('ProximityPrompt')
-	prompt.Name = 'VisitPrompt'
-	prompt.ActionText = 'Open'
-	prompt.ObjectText = 'Sky Board'
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 10
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = skyBoard
+	block('SkyBoardCap', Vector3.new(9.4, 0.5, 1.2), DARKMETAL, Enum.Material.Metal, CFrame.new(boardBase + Vector3.new(0, 9.1, 0)), base)
+	skinPart(block('SkyBoardGlow', Vector3.new(7.6, 0.22, 0.3), skin.accent, Enum.Material.Neon, CFrame.new(boardBase + Vector3.new(0, 8.5, 0.45)), base), 'accent').Transparency = 0.2
+	makePrompt(skyBoard, 'VisitPrompt', 'Sky Board', 'Open', 0, function(_player: Player) end)
 
-	flatDisc('SpawnPad', 8.4, 0.35, Color3.fromRGB(240, 244, 252), Enum.Material.Marble, origin + Vector3.new(WorldCfg.spawnPos.X, 0.2, WorldCfg.spawnPos.Z), base, true)
+	block('SpawnPad', Vector3.new(9, 0.35, 9), Color3.fromRGB(240, 244, 252), Enum.Material.Marble, CFrame.new(origin + Vector3.new(WorldCfg.spawnPos.X, 0.17, WorldCfg.spawnPos.Z)), base, true)
+	skinPart(block('SpawnInlay', Vector3.new(6.4, 0.1, 0.6), skin.deck, Enum.Material.Marble, CFrame.new(origin + Vector3.new(WorldCfg.spawnPos.X, 0.38, WorldCfg.spawnPos.Z)), base), 'deck')
+	skinPart(block('SpawnInlay', Vector3.new(0.6, 0.1, 6.4), skin.deck, Enum.Material.Marble, CFrame.new(origin + Vector3.new(WorldCfg.spawnPos.X, 0.38, WorldCfg.spawnPos.Z)), base), 'deck')
+	skinPart(block('SpawnGlow', Vector3.new(3.0, 0.12, 3.0), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(WorldCfg.spawnPos.X, 0.4, WorldCfg.spawnPos.Z)), base), 'accent').Transparency = 0.35
 	local spawn = Instance.new('SpawnLocation')
 	spawn.Name = 'Spawn'
 	spawn.Size = Vector3.new(6, 1, 6)
@@ -784,10 +1392,15 @@ function World.createBase(slot: number, userId: number): Folder
 	spawn.CFrame = CFrame.new(origin + WorldCfg.spawnPos)
 	spawn.Parent = base
 
+	buildFerryDock(base, origin + Vector3.new(8, 0, 44), skin.accent, 'SKY HARBOR', 'Ferry to the sky hub', 'Travel to Sky Harbor', function(player: Player)
+		teleportCharacter(player, HUB_ARRIVAL)
+	end)
+	buildBoat(base, origin + Vector3.new(8, 1.5, 53), skin)
+
 	local decor = Instance.new('Folder')
 	decor.Name = 'Decor'
 	decor.Parent = base
-	for _, t in { { -64, -24, 1.0 }, { -66, 8, 0.9 }, { -52, -46, 1.1 }, { -28, -62, 0.95 }, { 10, -68, 1.05 }, { 44, -52, 0.9 }, { 64, -26, 1.0 }, { 66, 14, 0.85 }, { 58, 38, 1.0 }, { 28, 62, 1.1 }, { -12, 64, 0.9 }, { -40, 52, 0.95 }, { 20, -48, 0.9 } } do
+	for _, t in { { -64, -24, 1.0 }, { -66, 8, 0.9 }, { -52, -46, 1.1 }, { -28, -62, 0.95 }, { 10, -68, 1.05 }, { 44, -52, 0.9 }, { 64, -26, 1.0 }, { 66, 14, 0.85 }, { 58, 38, 1.0 }, { 28, 62, 1.1 }, { -12, 64, 0.9 }, { -40, 56, 0.95 }, { 20, -48, 0.9 } } do
 		addTree(origin, Vector3.new(t[1], 0, t[2]), t[3], decor)
 	end
 	for _, b in { { -48, -34, 1.0 }, { 30, -56, 1.1 }, { 56, 44, 0.9 }, { -16, 56, 1.0 }, { 8, -40, 0.85 } } do
@@ -809,139 +1422,27 @@ function World.createBase(slot: number, userId: number): Folder
 	end
 	addLamp(origin, Vector3.new(-14, 0, -17), skin.accent, decor)
 	addLamp(origin, Vector3.new(13, 0, 20), skin.accent, decor)
+	addLamp(origin, Vector3.new(-4, 0, 46), skin.accent, decor)
+	addLamp(origin, Vector3.new(20, 0, 10), skin.accent, decor)
+	addMushroom(origin, Vector3.new(48, 0, 54), decor)
+	addMushroom(origin, Vector3.new(-2, 0, -58), decor)
 
-	skinPart(flatDisc('Stage', 27, 0.22, Color3.fromRGB(236, 242, 254), Enum.Material.Marble, origin + Vector3.new(0, 0.63, 0), base), 'deck')
-	skinPart(flatDisc('StageRing', 30, 0.18, skin.accent, Enum.Material.Neon, origin + Vector3.new(0, 0.58, 0), base), 'accent').Transparency = 0.35
-	flatDisc('StageCore', 11, 0.26, Color3.fromRGB(255, 197, 61), Enum.Material.Neon, origin + Vector3.new(0, 0.66, 0), base).Transparency = 0.35
-
-	local pondPos = origin + Vector3.new(-38, 0, -42)
-	flatDisc('PondRim', 18, 0.5, STONE, Enum.Material.Slate, pondPos + Vector3.new(0, 0.1, 0), base)
-	flatDisc('PondWater', 15, 0.2, Color3.fromRGB(74, 178, 240), Enum.Material.Glass, pondPos + Vector3.new(0, 0.3, 0), base).Transparency = 0.25
-	for i, off in { Vector3.new(-2.5, 0, 1.5), Vector3.new(2.8, 0, -2.2), Vector3.new(0.6, 0, 3.6) } do
-		flatDisc('LilyPad', 2.0, 0.08, Color3.fromRGB(74, 172, 100), Enum.Material.SmoothPlastic, pondPos + off + Vector3.new(0, 0.42, 0), base)
-		if i == 1 then
-			sphere('Lily', 0.7, Color3.fromRGB(255, 150, 200), Enum.Material.SmoothPlastic, pondPos + off + Vector3.new(0, 0.75, 0), base)
-		end
-	end
-	for i = 1, 4 do
-		local angle = i * 1.6
-		uprightCyl('Reed', 0.16, 2.2 + (i % 2) * 0.6, Color3.fromRGB(88, 160, 100), Enum.Material.Grass, pondPos + Vector3.new(math.cos(angle) * 8.4, 1.1, math.sin(angle) * 8.4), base)
-	end
-	block('Dock', Vector3.new(2.2, 0.3, 5), WOOD, Enum.Material.WoodPlanks, CFrame.new(pondPos + Vector3.new(0, 0.55, 9.2)), base)
-	for _, side in { -1, 1 } do
-		uprightCyl('DockPost', 0.4, 1.6, WOOD, Enum.Material.Wood, pondPos + Vector3.new(side * 1.0, 0.5, 11.4), base)
-	end
-
-	local fallCliff = skinPart(block('FallCliff', Vector3.new(16, 9, 8), STONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(-38, 4.5, -54)), base, true), 'cliff')
-	fallCliff.CastShadow = true
-	skinPart(block('FallCliffTop', Vector3.new(15, 0.4, 7), skin.grass, Enum.Material.Grass, CFrame.new(origin + Vector3.new(-38, 9.1, -54)), base), 'grass')
-	waterfallInto(origin + Vector3.new(-38, 9, -50.2), origin + Vector3.new(-38, 0.7, -49.4), 6, base)
-	block('FallStream', Vector3.new(5, 0.3, 6), WATER, Enum.Material.Glass, CFrame.new(origin + Vector3.new(-38, 0.5, -46.5)), base, false, 0.3)
-
-	for _, bp in { Vector3.new(-37, 0.5, 8.6), Vector3.new(-38.6, 0.5, 7.2) } do
-		uprightCyl('Barrel', 1.7, 2.0, WOOD, Enum.Material.Wood, origin + bp + Vector3.new(0, 1.0, 0), base)
-		flatDisc('BarrelBand', 1.8, 0.16, METAL, Enum.Material.Metal, origin + bp + Vector3.new(0, 0.5, 0), base)
-		flatDisc('BarrelBand', 1.8, 0.16, METAL, Enum.Material.Metal, origin + bp + Vector3.new(0, 1.5, 0), base)
-	end
-	for _, cp in { Vector3.new(-42, 0.5, 9), Vector3.new(-43.8, 0.5, 6.4) } do
-		block('Crate', Vector3.new(1.7, 1.7, 1.7), WOOD, Enum.Material.WoodPlanks, CFrame.new(origin + cp + Vector3.new(0, 0.85, 0)), base)
-		block('CrateTop', Vector3.new(1.8, 0.16, 1.8), Color3.fromRGB(200, 158, 110), Enum.Material.Wood, CFrame.new(origin + cp + Vector3.new(0, 1.74, 0)), base)
-	end
-	uprightCyl('HayBale', 1.5, 1.4, Color3.fromRGB(232, 200, 112), Enum.Material.Fabric, origin + Vector3.new(43, 1.2, 9.2), base)
-
-	local barnPos = origin + Vector3.new(32, 0, 55)
-	block('BarnFloor', Vector3.new(9, 0.4, 7), Color3.fromRGB(200, 174, 132), Enum.Material.WoodPlanks, CFrame.new(barnPos + Vector3.new(0, 0.2, 0)), base, true)
-	for _, off in { Vector3.new(-4, 0, -3), Vector3.new(4, 0, -3), Vector3.new(-4, 0, 3), Vector3.new(4, 0, 3) } do
-		block('BarnPost', Vector3.new(0.5, 4.6, 0.5), Color3.fromRGB(172, 130, 90), Enum.Material.Wood, CFrame.new(barnPos + off + Vector3.new(0, 2.5, 0)), base)
-	end
-	block('BarnBack', Vector3.new(9, 4.4, 0.4), Color3.fromRGB(182, 80, 70), Enum.Material.WoodPlanks, CFrame.new(barnPos + Vector3.new(0, 2.4, 3.3)), base)
-	for _, side in { -1, 1 } do
-		block('BarnSide', Vector3.new(0.4, 4.4, 7), Color3.fromRGB(182, 80, 70), Enum.Material.WoodPlanks, CFrame.new(barnPos + Vector3.new(side * 4.3, 2.4, 0)), base)
-		block('BarnRoof', Vector3.new(5.6, 0.4, 7.8), Color3.fromRGB(154, 62, 56), Enum.Material.Slate, CFrame.new(barnPos + Vector3.new(side * 2.3, 5.9, 0)) * CFrame.Angles(0, 0, math.rad(side * 34)), base)
-	end
-	block('BarnRidge', Vector3.new(1.0, 0.5, 7.9), Color3.fromRGB(124, 50, 48), Enum.Material.Slate, CFrame.new(barnPos + Vector3.new(0, 7.5, 0)), base)
-	uprightCyl('HayBale', 1.4, 1.3, Color3.fromRGB(232, 200, 112), Enum.Material.Fabric, barnPos + Vector3.new(-2.6, 0.95, -1.4), base)
-
-	for _, side in { -1, 1 } do
-		uprightCyl('ArchPost', 1.0, 7.2, WOOD, Enum.Material.Wood, origin + Vector3.new(-6 + side * 5.0, 3.6, 36), base)
-	end
-	block('ArchBeam', Vector3.new(12.4, 1.1, 1.1), Color3.fromRGB(182, 138, 96), Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(-6, 7.4, 36)), base)
-	skinPart(block('ArchGlow', Vector3.new(9.6, 0.22, 0.3), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(-6, 6.75, 36)), base), 'accent')
-	for i, sp in { Vector3.new(-6, 0.12, 34.4), Vector3.new(-7.4, 0.12, 30.2), Vector3.new(-5.6, 0.12, 26), Vector3.new(-6.8, 0.12, 21.8), Vector3.new(-5.4, 0.12, 17.6) } do
-		flatDisc('Stone', 2.6 + (i % 2) * 0.5, 0.22, STONE, Enum.Material.Slate, origin + sp, base)
-	end
-
-	for _, mp in { Vector3.new(-60, 0, -12), Vector3.new(62, 0, -6), Vector3.new(-12, 0, -62), Vector3.new(58, 0, 32) } do
-		uprightCyl('MushroomStem', 0.7, 1.2, Color3.fromRGB(244, 238, 224), Enum.Material.SmoothPlastic, origin + mp + Vector3.new(0, 0.6, 0), base)
-		sphere('MushroomCap', 2.0, Color3.fromRGB(236, 82, 90), Enum.Material.SmoothPlastic, origin + mp + Vector3.new(0, 1.5, 0), base)
-	end
-
-	for i, bp in { Vector3.new(-28, 0, -24), Vector3.new(16, 0, -30), Vector3.new(-48, 0, 30), Vector3.new(8, 0, 52) } do
-		local basePos = origin + bp
-		uprightCyl('BalloonString', 0.08, 7.4, Color3.fromRGB(90, 98, 116), Enum.Material.SmoothPlastic, basePos + Vector3.new(0, 3.7, 0), base)
-		local balloon = sphere('Balloon', 2.4, flowerColors[(i % #flowerColors) + 1], Enum.Material.SmoothPlastic, basePos + Vector3.new(0, 8.3, 0), base)
-		bob(balloon, 0.35, 1.1)
-	end
-
-	for i = 1, 7 do
-		local a = i * 0.9 + 0.3
-		local r = 64 + (i % 3) * 8
-		local lantern = sphere('Lantern', 1.2, Color3.fromRGB(255, 214, 128), Enum.Material.Neon, origin + Vector3.new(math.cos(a) * r, 14 + (i % 3) * 5, math.sin(a) * r), base)
-		lantern.Transparency = 0.1
-		bob(lantern, 1.4, 0.7 + (i % 2) * 0.2)
-		block('LanternRibbon', Vector3.new(0.1, 6, 0.1), Color3.fromRGB(255, 240, 200), Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(math.cos(a) * r, 19 + (i % 3) * 5, math.sin(a) * r)), base).Transparency = 0.5
-	end
-
-	for i = 1, 26 do
-		local a = i * 0.72
-		local r = 180 + (i % 6) * 40
-		local star = sphere('Star', 0.9 + (i % 3) * 0.4, Color3.fromRGB(255, 250, 230), Enum.Material.Neon, origin + Vector3.new(math.cos(a) * r, 220 + (i % 5) * 18, math.sin(a) * r), base)
-		star.Transparency = 0.2
-	end
-
-	for i, fp in { Vector3.new(-260, -26, -240), Vector3.new(270, 6, -200), Vector3.new(-170, 36, 280), Vector3.new(230, 64, 250), Vector3.new(0, 96, -330), Vector3.new(-320, 44, 40), Vector3.new(320, 20, 70) } do
-		local sky = Instance.new('Model')
-		sky.Name = 'SkyIsland'
-		sky.Parent = base
-		local pos = origin + fp
-		local size = 54 + (i % 3) * 18
-		local rock = skinPart(flatDisc('Rock', size, 12, skin.cliff, Enum.Material.Slate, pos, sky), 'cliff')
-		skinPart(sphere('RockLow', size * 0.86, skin.cliff, Enum.Material.Slate, pos + Vector3.new(0, -16, 0), sky), 'cliff')
-		skinPart(flatDisc('Top', size - 2, 2.6, skin.grass, Enum.Material.Grass, pos + Vector3.new(0, 7, 0), sky), 'grass')
-		addTree(pos + Vector3.new(0, 8.4, 0), Vector3.new(0, 0, 0), 2.2 + (i % 2) * 0.6, sky)
-		if i == 2 then
-			block('SkyFall', Vector3.new(4, 34, 1), WATER, Enum.Material.Glass, CFrame.new(pos + Vector3.new(0, -10, -size * 0.42)), sky, false, 0.3)
-		end
-		sky.PrimaryPart = rock
-		bob(sky, 1.8, 0.4)
-	end
-	for i = 1, 7 do
-		local angle = i * 1.15 + 0.4
-		local cloud = sphere('CloudHigh', 34 + (i % 2) * 14, Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, origin + Vector3.new(math.cos(angle) * 190, 46 + i * 12, math.sin(angle) * 190), base, 0.35)
-		bob(cloud, 2.6, 0.28)
-	end
-
-	for i, cp in { Vector3.new(-32, 0, -58), Vector3.new(52, 0, -32), Vector3.new(64, 0, 6), Vector3.new(-58, 0, -18), Vector3.new(2, 0, 60) } do
-		crystalCluster(origin + cp, i, base, 1)
-	end
+	buildFeeders(origin, base, skin)
+	buildBaseScenery(base, origin, skin)
 
 	base.Parent = bases
 	return base
 end
 
 function World.removeBase(userId: number)
-	local base = World.getBase(userId)
+	local base = getBase(userId)
 	if base then
 		base:Destroy()
 	end
 end
 
 function World.baseSpawnPosition(userId: number): Vector3
-	local base = World.getBase(userId)
-	if base then
-		return originOf(base) + WorldCfg.spawnPos
-	end
-	return Vector3.new(0, 60, 0)
+	return baseSpawnPosition(userId)
 end
 
 function World.teleport(player: Player, userId: number)
@@ -949,7 +1450,7 @@ function World.teleport(player: Player, userId: number)
 	if not character then
 		return
 	end
-	local pos = World.baseSpawnPosition(userId)
+	local pos = baseSpawnPosition(userId)
 	character:PivotTo(CFrame.new(pos + Vector3.new(0, 3, 0)))
 end
 
@@ -981,21 +1482,29 @@ local function buildBuildings(base: Folder, origin: Vector3, state: any)
 			model.Parent = base
 			local p: Vector3 = origin + offset
 			if id == 'feeder' then
-				block('FeederBase', Vector3.new(5.2, 0.7, 5.2), METAL, Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 0.35, 0)), model).CastShadow = true
-				uprightCyl('FeederTank', 3.0, 3.0 + level * 0.35, Color3.fromRGB(255, 170, 80), Enum.Material.Metal, p + Vector3.new(0, 2.2 + level * 0.15, 0), model)
-				sphere('FeederLid', 3.4, Color3.fromRGB(255, 196, 104), Enum.Material.SmoothPlastic, p + Vector3.new(0, 4.0 + level * 0.35, 0), model)
-				flatDisc('FeederBowl', 4.0, 0.45, Color3.fromRGB(210, 218, 230), Enum.Material.Metal, p + Vector3.new(0, 0.85, 3.1), model)
-				flatDisc('FeederFood', 2.8, 0.5, Color3.fromRGB(200, 146, 88), Enum.Material.SmoothPlastic, p + Vector3.new(0, 0.9, 3.1), model)
+				block('FeederBase', Vector3.new(5.6, 0.7, 5.6), METAL, Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 0.35, 0)), model).CastShadow = true
+				block('FeederTank', Vector3.new(2.8, 3.0 + level * 0.35, 2.8), Color3.fromRGB(255, 170, 80), Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 2.2 + level * 0.17, 0)), model)
+				block('FeederLid', Vector3.new(3.3, 0.55, 3.3), Color3.fromRGB(255, 196, 104), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 3.95 + level * 0.35, 0)), model)
+				block('FeederBand', Vector3.new(3.0, 0.3, 3.0), DARKMETAL, Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 1.5, 0)), model)
+				block('FeederSpout', Vector3.new(0.9, 0.9, 1.6), METAL, Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 1.7, 2.0)), model)
+				block('FeederBowl', Vector3.new(4.2, 0.55, 2.4), STEEL, Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 0.82, 3.3)), model)
+				block('FeederFood', Vector3.new(3.4, 0.22, 1.8), Color3.fromRGB(200, 146, 88), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 1.14, 3.3)), model)
 			elseif id == 'mint' then
-				block('MintBase', Vector3.new(5.6, 1.0, 5.6), METAL, Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 0.5, 0)), model).CastShadow = true
-				block('MintPress', Vector3.new(4.4, 4.0 + level * 0.2, 2.4), Color3.fromRGB(76, 90, 126), Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 3.0, 0)), model)
-				block('MintSlot', Vector3.new(1.6, 0.9, 2.8), Color3.fromRGB(255, 208, 70), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 2.1, 1.4)), model)
-				local coin = faceDisc('MintCoin', 2.8, 0.4, Color3.fromRGB(255, 208, 70), Enum.Material.Neon, p + Vector3.new(0, 5.4, 0), model)
+				block('MintBase', Vector3.new(5.8, 1.0, 5.8), METAL, Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 0.5, 0)), model).CastShadow = true
+				for _, side in { -1, 1 } do
+					block('MintColumn', Vector3.new(1.0, 3.6 + level * 0.2, 1.2), Color3.fromRGB(76, 90, 126), Enum.Material.Metal, CFrame.new(p + Vector3.new(side * 1.9, 2.8 + level * 0.1, 0)), model)
+				end
+				block('MintPress', Vector3.new(4.8, 1.2 + level * 0.2, 2.4), Color3.fromRGB(86, 100, 138), Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 4.8 + level * 0.2, 0)), model)
+				block('MintPiston', Vector3.new(1.6, 1.3, 1.6), STEEL, Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 3.6, 0)), model)
+				block('MintSlot', Vector3.new(1.6, 0.9, 2.8), Color3.fromRGB(255, 208, 70), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 2.0, 1.5)), model)
+				local coin = block('MintCoin', Vector3.new(2.2, 0.4, 2.2), Color3.fromRGB(255, 208, 70), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 6.4 + level * 0.2, 0)), model)
 				spin(coin, 1.8, 'y')
 			elseif id == 'shrine' then
-				skinPart(flatDisc('ShrineBase', 7.0, 0.8, STONE, Enum.Material.Slate, p + Vector3.new(0, 0.4, 0), model), 'deck')
-				uprightCyl('ShrinePillar', 1.8, 2.8, Color3.fromRGB(124, 114, 166), Enum.Material.Metal, p + Vector3.new(0, 2.0, 0), model, true)
-				local orb = sphere('ShrineOrb', 2.0 + level * 0.14, Color3.fromRGB(150, 112, 255), Enum.Material.Neon, p + Vector3.new(0, 5.2, 0), model)
+				skinPart(block('ShrineBase', Vector3.new(7.6, 0.8, 7.6), STONE, Enum.Material.Slate, CFrame.new(p + Vector3.new(0, 0.4, 0)), model), 'deck')
+				block('ShrinePedestal', Vector3.new(4.2, 0.8, 4.2), BRICK, Enum.Material.Marble, CFrame.new(p + Vector3.new(0, 1.2, 0)), model)
+				block('ShrinePillar', Vector3.new(1.8, 3.0, 1.8), Color3.fromRGB(124, 114, 166), Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 3.1, 0)), model, true)
+				local orb = block('ShrineOrb', Vector3.new(1.9 + level * 0.12, 1.9 + level * 0.12, 1.9 + level * 0.12), Color3.fromRGB(150, 112, 255), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 5.6, 0)), model)
+				bob(orb, 0.3, 1.1)
 				local light = Instance.new('PointLight')
 				light.Color = Color3.fromRGB(150, 112, 255)
 				light.Brightness = 1.3 + level * 0.1
@@ -1003,7 +1512,7 @@ local function buildBuildings(base: Folder, origin: Vector3, state: any)
 				light.Parent = orb
 				for i = 0, 3 do
 					local a = i * math.pi / 2 + 0.4
-					uprightCyl('ShrineStone', 0.7, 1.8, STONE, Enum.Material.Slate, p + Vector3.new(math.cos(a) * 3.6, 1.3, math.sin(a) * 3.6), model)
+					block('ShrineStone', Vector3.new(0.8, 1.8, 0.8), STONE, Enum.Material.Slate, CFrame.new(p + Vector3.new(math.cos(a) * 3.6, 1.3, math.sin(a) * 3.6)), model)
 				end
 			end
 		end
@@ -1034,38 +1543,48 @@ local function buildDecor(base: Folder, origin: Vector3, state: any)
 					block('BannerCloth', Vector3.new(2.4, 1.6, 0.14), Color3.fromRGB(255, 150, 70), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(-1.4, 4.5, 0)), model)
 					block('BannerCloth', Vector3.new(2.4, 1.6, 0.14), Color3.fromRGB(255, 92, 200), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(1.4, 4.5, 0)), model)
 				elseif itemId == 'fountain' then
-					flatDisc('FountainRim', 7.6, 0.8, STONE, Enum.Material.Slate, p + Vector3.new(0, 0.4, 0), model)
-					flatDisc('FountainWater', 6.2, 0.3, Color3.fromRGB(64, 200, 255), Enum.Material.Glass, p + Vector3.new(0, 0.8, 0), model).Transparency = 0.25
-					uprightCyl('FountainSpire', 1.4, 3.0, STONE, Enum.Material.Slate, p + Vector3.new(0, 2.2, 0), model)
-					flatDisc('FountainBowl', 4.2, 0.5, STONE, Enum.Material.Slate, p + Vector3.new(0, 3.8, 0), model)
-					sphere('FountainOrb', 1.4, Color3.fromRGB(64, 224, 255), Enum.Material.Neon, p + Vector3.new(0, 4.9, 0), model)
+					block('FountainBase', Vector3.new(8.8, 0.5, 8.8), STONE, Enum.Material.Slate, CFrame.new(p + Vector3.new(0, 0.25, 0)), model)
+					block('FountainRim', Vector3.new(8.0, 1.0, 0.9), STONE, Enum.Material.Slate, CFrame.new(p + Vector3.new(0, 0.9, 3.6)), model)
+					block('FountainRim', Vector3.new(8.0, 1.0, 0.9), STONE, Enum.Material.Slate, CFrame.new(p + Vector3.new(0, 0.9, -3.6)), model)
+					block('FountainRim', Vector3.new(0.9, 1.0, 6.4), STONE, Enum.Material.Slate, CFrame.new(p + Vector3.new(3.6, 0.9, 0)), model)
+					block('FountainRim', Vector3.new(0.9, 1.0, 6.4), STONE, Enum.Material.Slate, CFrame.new(p + Vector3.new(-3.6, 0.9, 0)), model)
+					block('FountainWater', Vector3.new(6.4, 0.3, 6.4), Color3.fromRGB(64, 200, 255), Enum.Material.Glass, CFrame.new(p + Vector3.new(0, 0.95, 0)), model, false, 0.25)
+					block('FountainSpire', Vector3.new(1.4, 3.0, 1.4), STONE, Enum.Material.Slate, CFrame.new(p + Vector3.new(0, 2.4, 0)), model)
+					block('FountainBowl', Vector3.new(4.0, 0.5, 4.0), STONE, Enum.Material.Slate, CFrame.new(p + Vector3.new(0, 4.0, 0)), model)
+					block('FountainBowlWater', Vector3.new(3.0, 0.24, 3.0), Color3.fromRGB(64, 224, 255), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 4.32, 0)), model, false, 0.3)
+					local orb = block('FountainOrb', Vector3.new(1.2, 1.2, 1.2), Color3.fromRGB(64, 224, 255), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 5.2, 0)), model)
+					bob(orb, 0.25, 1.4)
 				elseif itemId == 'statue' then
-					block('StatueBase', Vector3.new(4.0, 1.8, 4.0), STONE, Enum.Material.Marble, CFrame.new(p + Vector3.new(0, 0.9, 0)), model, true)
-					block('StatueBody', Vector3.new(2.0, 2.6, 1.4), Color3.fromRGB(255, 208, 70), Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 3.1, 0)), model)
-					sphere('StatueHead', 1.6, Color3.fromRGB(255, 208, 70), Enum.Material.Metal, p + Vector3.new(0, 5.2, 0), model)
-					block('StatueArm', Vector3.new(0.6, 2.2, 0.6), Color3.fromRGB(255, 208, 70), Enum.Material.Metal, CFrame.new(p + Vector3.new(-1.4, 3.2, 0)), model)
-					block('StatueArm', Vector3.new(0.6, 2.2, 0.6), Color3.fromRGB(255, 208, 70), Enum.Material.Metal, CFrame.new(p + Vector3.new(1.4, 3.2, 0)), model)
+					block('StatueBase', Vector3.new(4.8, 0.7, 4.8), STONE, Enum.Material.Marble, CFrame.new(p + Vector3.new(0, 0.35, 0)), model, true)
+					block('StatueBase', Vector3.new(3.8, 0.7, 3.8), STONE, Enum.Material.Marble, CFrame.new(p + Vector3.new(0, 1.05, 0)), model, true)
+					block('StatueBase', Vector3.new(2.8, 1.0, 2.8), STONE, Enum.Material.Marble, CFrame.new(p + Vector3.new(0, 1.9, 0)), model)
+					block('StatueBody', Vector3.new(1.8, 2.6, 1.4), Color3.fromRGB(255, 208, 70), Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 3.7, 0)), model)
+					block('StatueHead', Vector3.new(1.4, 1.4, 1.4), Color3.fromRGB(255, 208, 70), Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 5.7, 0)), model)
+					block('StatueArm', Vector3.new(0.6, 2.0, 0.6), Color3.fromRGB(255, 208, 70), Enum.Material.Metal, CFrame.new(p + Vector3.new(-1.4, 3.9, 0)), model)
+					block('StatueArm', Vector3.new(0.6, 2.0, 0.6), Color3.fromRGB(255, 208, 70), Enum.Material.Metal, CFrame.new(p + Vector3.new(1.4, 3.9, 0)), model)
 				elseif itemId == 'playground' then
 					block('PlayDeck', Vector3.new(4.4, 0.4, 4.4), Color3.fromRGB(255, 150, 70), Enum.Material.WoodPlanks, CFrame.new(p + Vector3.new(0, 2.8, 0)), model, true)
 					for _, off in { Vector3.new(-1.8, 0, -1.8), Vector3.new(1.8, 0, -1.8), Vector3.new(-1.8, 0, 1.8), Vector3.new(1.8, 0, 1.8) } do
-						uprightCyl('PlayLeg', 0.4, 2.8, WOOD, Enum.Material.Wood, p + off + Vector3.new(0, 1.4, 0), model)
+						block('PlayLeg', Vector3.new(0.45, 2.8, 0.45), WOOD, Enum.Material.Wood, CFrame.new(p + off + Vector3.new(0, 1.4, 0)), model)
 					end
 					block('PlaySlide', Vector3.new(1.6, 0.3, 6.0), Color3.fromRGB(255, 92, 200), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 1.4, 5.0)) * CFrame.Angles(math.rad(26), 0, 0), model)
+					block('PlayLadder', Vector3.new(0.4, 2.6, 0.4), Color3.fromRGB(255, 208, 70), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(-2.2, 1.4, -2.2)) * CFrame.Angles(math.rad(-18), 0, 0), model)
 					block('PlayRoof', Vector3.new(4.8, 0.3, 4.8), Color3.fromRGB(255, 208, 70), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 5.0, 0)), model)
 				elseif itemId == 'arch' then
-					uprightCyl('ArchNeonPost', 0.9, 7.0, Color3.fromRGB(255, 92, 200), Enum.Material.Neon, p + Vector3.new(-3.2, 3.5, 0), model)
-					uprightCyl('ArchNeonPost', 0.9, 7.0, Color3.fromRGB(64, 224, 255), Enum.Material.Neon, p + Vector3.new(3.2, 3.5, 0), model)
+					block('ArchNeonPost', Vector3.new(0.9, 7.0, 0.9), Color3.fromRGB(255, 92, 200), Enum.Material.Neon, CFrame.new(p + Vector3.new(-3.2, 3.5, 0)), model)
+					block('ArchNeonPost', Vector3.new(0.9, 7.0, 0.9), Color3.fromRGB(64, 224, 255), Enum.Material.Neon, CFrame.new(p + Vector3.new(3.2, 3.5, 0)), model)
 					block('ArchNeonBeam', Vector3.new(8.0, 0.8, 0.8), Color3.fromRGB(150, 112, 255), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 7.2, 0)), model)
-					sphere('ArchStar', 1.3, Color3.fromRGB(255, 208, 70), Enum.Material.Neon, p + Vector3.new(0, 8.2, 0), model)
+					block('ArchStar', Vector3.new(1.3, 1.3, 1.3), Color3.fromRGB(255, 208, 70), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 8.2, 0)), model)
 				elseif itemId == 'carousel' then
-					flatDisc('CarouselBase', 8.0, 0.7, STONE, Enum.Material.Slate, p + Vector3.new(0, 0.35, 0), model)
-					uprightCyl('CarouselPole', 1.2, 5.0, Color3.fromRGB(255, 208, 70), Enum.Material.Metal, p + Vector3.new(0, 2.9, 0), model)
-					flatDisc('CarouselTop', 8.4, 0.5, Color3.fromRGB(255, 92, 200), Enum.Material.Neon, p + Vector3.new(0, 5.4, 0), model)
+					block('CarouselBase', Vector3.new(7.2, 0.7, 7.2), STONE, Enum.Material.Slate, CFrame.new(p + Vector3.new(0, 0.35, 0)) * CFrame.Angles(0, math.rad(45), 0), model)
+					block('CarouselDeck', Vector3.new(6.4, 0.4, 6.4), BRICK, Enum.Material.Marble, CFrame.new(p + Vector3.new(0, 0.9, 0)), model)
+					block('CarouselPole', Vector3.new(1.2, 5.4, 1.2), Color3.fromRGB(255, 208, 70), Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 3.6, 0)), model)
+					block('CarouselTop', Vector3.new(8.4, 0.5, 8.4), Color3.fromRGB(255, 92, 200), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 6.4, 0)) * CFrame.Angles(0, math.rad(45), 0), model)
+					block('CarouselTop', Vector3.new(5.8, 0.45, 5.8), Color3.fromRGB(150, 112, 255), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 6.85, 0)) * CFrame.Angles(0, math.rad(45), 0), model)
 					for i = 0, 3 do
 						local a = (i / 4) * math.pi * 2
-						local seat = sphere('CarouselSeat', 1.6, Color3.fromRGB(64, 224, 255), Enum.Material.SmoothPlastic, p + Vector3.new(math.cos(a) * 2.7, 2.2, math.sin(a) * 2.7), model)
-						seat.CastShadow = true
-						uprightCyl('CarouselRod', 0.22, 2.6, Color3.fromRGB(255, 208, 70), Enum.Material.Metal, p + Vector3.new(math.cos(a) * 2.7, 3.9, math.sin(a) * 2.7), model)
+						block('CarouselSeat', Vector3.new(1.5, 1.2, 1.2), Color3.fromRGB(64, 224, 255), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(math.cos(a) * 2.7, 2.2, math.sin(a) * 2.7)) * CFrame.Angles(0, a, 0), model).CastShadow = true
+						block('CarouselRod', Vector3.new(0.24, 2.6, 0.24), Color3.fromRGB(255, 208, 70), Enum.Material.Metal, CFrame.new(p + Vector3.new(math.cos(a) * 2.7, 4.0, math.sin(a) * 2.7)), model)
 					end
 				end
 				local rot = if saved then tonumber(saved.rot) or 0 else 0
@@ -1087,21 +1606,21 @@ local function buildDeck(base: Folder, origin: Vector3, skin: Skin)
 	platform.CastShadow = true
 	skinPart(block('DeckEdge', Vector3.new(22.4, 0.2, 18.4), skin.accent, Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 0.45, 0)), model), 'accent').Transparency = 0.35
 	for _, ox in { -10, 10 } do
-		uprightCyl('DeckPost', 0.7, 8, METAL, Enum.Material.Metal, p + Vector3.new(ox, -4.4, 0), model)
+		block('DeckPost', Vector3.new(0.7, 8, 0.7), METAL, Enum.Material.Metal, CFrame.new(p + Vector3.new(ox, -4.4, 0)), model)
 	end
 	for _, oz in { -8, 8 } do
-		uprightCyl('DeckPost', 0.7, 8, METAL, Enum.Material.Metal, p + Vector3.new(0, -4.4, oz), model)
+		block('DeckPost', Vector3.new(0.7, 8, 0.7), METAL, Enum.Material.Metal, CFrame.new(p + Vector3.new(0, -4.4, oz)), model)
 	end
 	railing(p + Vector3.new(-10.4, 0.4, -8.4), p + Vector3.new(10.4, 0.4, -8.4), model, DARKWOOD, 2.2)
 	railing(p + Vector3.new(-10.4, 0.4, 8.4), p + Vector3.new(10.4, 0.4, 8.4), model, DARKWOOD, 2.2)
 	railing(p + Vector3.new(10.4, 0.4, -8.4), p + Vector3.new(10.4, 0.4, 8.4), model, DARKWOOD, 2.2)
 	railing(p + Vector3.new(-10.4, 0.4, -8.4), p + Vector3.new(-10.4, 0.4, 8.4), model, DARKWOOD, 2.2)
 	addLamp(p, Vector3.new(-8, 0.4, -6), skin.accent, model)
-	sphere('DeckOrb', 1.6, skin.accent, Enum.Material.Neon, p + Vector3.new(0, 2.6, 0), model)
+	block('DeckBeacon', Vector3.new(1.6, 1.6, 1.6), skin.accent, Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 2.6, 0)), model)
 end
 
 function World.updateBase(userId: number, state: any, skipPets: boolean?)
-	local base = World.getBase(userId)
+	local base = getBase(userId)
 	if not base then
 		return
 	end
@@ -1290,7 +1809,7 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 end
 
 function World.updateGuild(userId: number, guild: any?)
-	local base = World.getBase(userId)
+	local base = getBase(userId)
 	if not base then
 		return
 	end
@@ -1308,13 +1827,16 @@ function World.updateGuild(userId: number, guild: any?)
 	model.Name = 'GuildStone_1'
 	model.Parent = base
 	local p = origin + Vector3.new(-30, 0, 24)
-	skinPart(flatDisc('GuildBase', 7.2, 0.7, STONE, Enum.Material.Slate, p + Vector3.new(0, 0.35, 0), model), 'deck')
-	uprightCyl('GuildPillar', 1.6, 4.2, METAL, Enum.Material.Metal, p + Vector3.new(0, 2.6, 0), model, true)
-	local board = block('GuildBoard', Vector3.new(7.0, 2.8, 0.4), Color3.fromRGB(30, 40, 68), Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 6.2, 0)), model)
+	skinPart(block('GuildBase', Vector3.new(8.0, 0.7, 8.0), STONE, Enum.Material.Slate, CFrame.new(p + Vector3.new(0, 0.35, 0)), model), 'deck')
+	block('GuildStep', Vector3.new(6.2, 0.7, 6.2), BRICK, Enum.Material.Slate, CFrame.new(p + Vector3.new(0, 1.05, 0)), model)
+	block('GuildPillar', Vector3.new(1.8, 4.0, 1.8), METAL, Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 3.4, 0)), model, true)
+	local board = block('GuildBoard', Vector3.new(7.0, 2.8, 0.4), Color3.fromRGB(30, 40, 68), Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 7.0, 0)), model)
 	local bank = tonumber(guild.bank) or 0
 	local level = math.clamp(math.floor(bank / Extras.guild.bankPerLevel), 0, Extras.guild.maxLevel)
-	label3D(board, string.upper(string.sub(tostring(guild.name or 'GUILD'), 1, 16)), 'Lv ' .. tostring(level) .. '  |  +' .. tostring(math.floor(level * Extras.guild.luckPerLevel * 100 + 0.5)) .. '% luck', Color3.fromRGB(150, 112, 255))
-	sphere('GuildOrb', 1.6, Color3.fromRGB(150, 112, 255), Enum.Material.Neon, p + Vector3.new(0, 8.4, 0), model)
+	label3D(board, string.upper(string.sub(tostring(guild.name or 'GUILD'), 1, 16)), 'Lv ' .. tostring(level) .. '  |  +' .. tostring(math.floor(level * Extras.guild.luckPerLevel * 100 + 0.5)) .. '% luck', Color3.fromRGB(150, 112, 255), Enum.NormalId.Front)
+	label3D(board, string.upper(string.sub(tostring(guild.name or 'GUILD'), 1, 16)), 'Lv ' .. tostring(level) .. '  |  +' .. tostring(math.floor(level * Extras.guild.luckPerLevel * 100 + 0.5)) .. '% luck', Color3.fromRGB(150, 112, 255), Enum.NormalId.Back)
+	local orb = block('GuildOrb', Vector3.new(1.6, 1.6, 1.6), Color3.fromRGB(150, 112, 255), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 9.2, 0)), model)
+	bob(orb, 0.3, 1.2)
 end
 
 return World

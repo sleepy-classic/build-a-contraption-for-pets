@@ -295,6 +295,26 @@ local function ascend(player: Player, state: any)
 	Game.addSeasonXp(state, Extras.season.xp.quest)
 end
 
+local function startGauntlet(player: Player, state: any)
+	local now = os.time()
+	if (state.flags.gauntletEnd or 0) > now then
+		Game.toast(player, 'Gauntlet already running!', 'info')
+		return
+	end
+	if now - (state.flags.lastGauntlet or 0) < ExtrasAny.gauntlet.cooldown then
+		Game.toast(player, 'Gauntlet recharging', 'warn')
+		return
+	end
+	state.flags.lastGauntlet = now
+	state.flags.gauntletEnd = now + ExtrasAny.gauntlet.duration
+	local session = Data.session(player)
+	if session then
+		session.gauntletLaunches = 0
+	end
+	Game.toast(player, 'GAUNTLET! Boosted launches for ' .. tostring(ExtrasAny.gauntlet.duration) .. ' seconds!', 'gold')
+	Game.sync(player)
+end
+
 function Meta.handle(player: Player, action: any, a: any, b: any)
 	if type(action) ~= 'string' then
 		return
@@ -327,6 +347,8 @@ function Meta.handle(player: Player, action: any, a: any, b: any)
 		buyTheme(player, state, a)
 	elseif action == 'theme_equip' then
 		equipTheme(player, state, a)
+	elseif action == 'gauntlet' then
+		startGauntlet(player, state)
 	end
 end
 

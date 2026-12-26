@@ -208,6 +208,24 @@ check('every mutation has def', (function()
 	end
 	return true
 end)())
+check('evolution cost scales', Formula.evolutionCost(1) > Formula.evolutionCost(0))
+check('evo bonus from evolved pets', Formula.evoBonus({ pets = { { evo = 1 } } }, 'coins') > 0)
+check('persona bonus playful coins', Formula.personaBonus({ pets = { { persona = 'playful' } } }, 'coins') > 0)
+check('set progress counts discovered', Formula.setProgress({ index = { ['1_01'] = { count = 1 } } }, 1) == 1)
+check('set bonus zero when incomplete', Formula.setBonus({ index = { ['1_01'] = { count = 1 } } }, 'coins') == 0)
+check('affinity level', Formula.affinityLevel(8) == 2)
+check('affinity bonus from pets', Formula.affinityBonus({ pets = { { affinity = 8 } } }) > 0)
+check('combo bonus scales', Formula.comboBonus({ stats = { combo = 5 } }) > Formula.comboBonus({ stats = { combo = 1 } }))
+check('crit chance in range', (function()
+	local c = Formula.critChance({ launcher = { tier = 1, luckLvl = 1, speedLvl = 1, valueLvl = 1 }, gears = 0, parts = {}, pets = {}, passes = {}, flags = {} })
+	return c > 0 and c <= Extras.crit.max
+end)())
+check('weather bonus lookup', Formula.weatherBonus('rainbow', 'luck') > 1 and Formula.weatherBonus('nope', 'luck') == 1)
+check('luck breakdown lists sources', #Formula.luckBreakdown({ launcher = { tier = 1, luckLvl = 1, speedLvl = 1, valueLvl = 1 }, gears = 0, parts = {}, pets = {}, passes = {}, flags = {} }, {}) > 5)
+check('deck raises pen capacity', Formula.penCapacity({ penLvl = 1, deck = 1 }) == 80)
+check('extras new feature tables', (function()
+	return #Extras.weather.types >= 4 and #Extras.contracts.defs >= 5 and #Extras.personalities.order >= 4 and #Extras.sets.order == 5
+end)())
 
 if failures > 0 then
 	error('TESTS FAILED: ' .. tostring(failures))

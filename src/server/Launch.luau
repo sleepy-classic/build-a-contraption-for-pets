@@ -204,6 +204,15 @@ function Launch.handle(player: Player)
 	end
 
 	local env = Game.env(player)
+	Game.bumpCombo(state)
+	local combo = math.clamp(state.stats.combo or 0, 0, ExtrasAny.combo.max)
+	env.extraLuck *= 1 + combo * ExtrasAny.combo.luckPer
+	env.extraCoins *= 1 + combo * ExtrasAny.combo.coinsPer
+	local gauntlet = (state.flags.gauntletEnd or 0) > os.time()
+	if gauntlet then
+		env.extraLuck *= ExtrasAny.gauntlet.luckMult
+		session.gauntletLaunches = (session.gauntletLaunches or 0) + 1
+	end
 	local luck = Formula.luck(state, env)
 	local lucky = state.flags.luckyReady == true
 	if lucky then
@@ -269,6 +278,12 @@ function Launch.handle(player: Player)
 	if bonus then
 		table.insert(pending.items, makeEntry(bonus, pendingCounter, true))
 	end
+	local crit = math.random() < Formula.critChance(state)
+	if crit then
+		state.stats.crits = (state.stats.crits or 0) + 1
+		local main = pending.items[1]
+		main.sellValue = math.floor(main.sellValue * ExtrasAny.crit.sellMult)
+	end
 	session.pending = pending
 
 	local rolls = {}
@@ -292,6 +307,9 @@ function Launch.handle(player: Player)
 		luck = luck,
 		cooldown = cooldown,
 		storm = bonus ~= nil,
+		combo = combo,
+		crit = crit,
+		gauntlet = gauntlet,
 	}
 	Game.remotes.LaunchResult:FireClient(player, out)
 	Game.remotes.LaunchBroadcast:FireAllClients({

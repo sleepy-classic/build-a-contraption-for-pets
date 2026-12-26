@@ -9,6 +9,8 @@ local Format = require(Shared:WaitForChild('Format'))
 local Launchers = require(Config:WaitForChild('Launchers'))
 local Parts = require(Config:WaitForChild('Parts'))
 local WorldCfg = require(Config:WaitForChild('World'))
+local Extras = require(Config:WaitForChild('Extras'))
+local ExtrasAny: any = Extras
 
 local Data = require(script.Parent.Data)
 local Game = require(script.Parent.Game)
@@ -137,6 +139,26 @@ function Contraption.handleUpgrade(player: Player, stat: any)
 		state.stats.upgrades += 1
 		Game.bumpQuest(state, 'upgrades', 1)
 		Game.toast(player, 'Offline earnings: up to ' .. tostring(Formula.offlineCapSeconds(state) / 3600) .. ' hours', 'good')
+		Game.sync(player)
+		return
+	end
+
+	if stat == 'deck' then
+		if (state.deck or 0) > 0 then
+			Game.toast(player, 'Second deck already built', 'info')
+			return
+		end
+		local cost = ExtrasAny.deck.cost
+		if state.coins < cost then
+			Game.toast(player, 'Not enough coins', 'warn')
+			return
+		end
+		state.coins -= cost
+		state.deck = 1
+		state.stats.upgrades += 1
+		Game.bumpQuest(state, 'upgrades', 1)
+		Game.toast(player, 'Second sky deck built! +' .. tostring(ExtrasAny.deck.penBonus) .. ' pen space', 'good')
+		World.updateBase(player.UserId, state, true)
 		Game.sync(player)
 		return
 	end

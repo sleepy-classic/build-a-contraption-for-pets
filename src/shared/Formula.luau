@@ -114,7 +114,7 @@ function Formula.cooldown(launcher: any, state: any?): number
 	local up = Launchers.upgrade.speed
 	local base = math.max(up.floor, Launchers.baseCooldown * up.factor ^ (launcher.speedLvl - 1))
 	if state then
-		base *= 1 - Formula.traitBonus(state, 'cooldown')
+		base *= 1 - math.min(0.5, Formula.traitBonus(state, 'cooldown') + Formula.personaBonus(state, 'cooldown'))
 	end
 	return math.max(up.floor * 0.5, base)
 end
@@ -243,6 +243,9 @@ function Formula.luck(state: any, env: LuckEnv?): number
 	luck *= 1 + Formula.buildingLevel(state, 'shrine') * (ExtrasAny.buildings.shrine.perLevel)
 	luck *= 1 + Formula.traitBonus(state, 'luck')
 	luck *= 1 + Formula.ascensionBonus(state)
+	luck *= 1 + Formula.evoBonus(state, 'luck')
+	luck *= 1 + Formula.personaBonus(state, 'luck')
+	luck *= 1 + Formula.setBonus(state, 'luck')
 	local e: LuckEnv = env or {}
 	luck *= e.eventLuck or 1
 	luck *= e.extraLuck or 1
@@ -370,6 +373,10 @@ function Formula.cps(state: any, env: LuckEnv?): number
 	total *= 1 + Formula.buildingLevel(state, 'mint') * (ExtrasAny.buildings.mint.perLevel)
 	total *= 1 + Formula.traitBonus(state, 'coins')
 	total *= 1 + Formula.ascensionBonus(state)
+	total *= 1 + Formula.evoBonus(state, 'coins')
+	total *= 1 + Formula.personaBonus(state, 'coins')
+	total *= 1 + Formula.setBonus(state, 'coins')
+	total *= 1 + Formula.affinityBonus(state)
 	local e: LuckEnv = env or {}
 	total *= e.eventCoins or 1
 	total *= e.extraCoins or 1
@@ -490,7 +497,11 @@ end
 
 function Formula.penCapacity(state: any): number
 	local penLvl = state.penLvl or 1
-	return Launchers.pen.base + Launchers.pen.perLevel * (penLvl - 1)
+	local cap = Launchers.pen.base + Launchers.pen.perLevel * (penLvl - 1)
+	if (state.deck or 0) > 0 then
+		cap += Extras.deck.penBonus
+	end
+	return cap
 end
 
 function Formula.penUsed(state: any): number
@@ -545,6 +556,130 @@ function Formula.overclockNewLuck(state: any, env: LuckEnv?): number
 	copy.launcher = { tier = state.launcher.tier, luckLvl = 1, speedLvl = 1, valueLvl = 1 }
 	copy.pets = {}
 	return Formula.luck(copy, env)
+end
+
+function Formula.evoBonus(state: any, field: string): number
+	local sum = 0
+	for _, entry in state.pets or {} do
+		sum += (entry.evo or 0) * Extras.evolution.perLevel
+	end
+	if field ~= 'luck' and field ~= 'coins' then
+		return 0
+	end
+	return math.min(0.6, sum)
+end
+
+function Formula.evolutionCost(evo: number): number
+	return math.floor(Extras.evolution.baseCost * Extras.evolution.costScale ^ evo)
+end
+
+function Formula.personaBonus(state: any, field: string): number
+	local sum = 0
+	local defs: any = ExtrasAny.personalities.defs
+	for _, entry in state.pets or {} do
+		local persona = entry.persona
+		if persona then
+			local def = defs[persona]
+			local value = if def then def[field] else nil
+			if type(value) == 'number' then
+				sum += value
+			end
+		end
+	end
+	return math.min(0.5, sum)
+end
+
+function Formula.setProgress(state: any, tier: number): number
+	local found = 0
+	local index = state.index or {}
+	for _, pet in Pets.all do
+		if pet.tier == tier and index[pet.id] then
+			found += 1
+		end
+	end
+	return found
+end
+
+function Formula.setBonus(state: any, field: string): number
+	local total = 0
+	local defs: any = ExtrasAny.sets.defs
+	for _, id in ExtrasAny.sets.order do
+		local def = defs[id]
+		if def and Formula.setProgress(state, def.tier) >= 20 then
+			local value = def[field]
+			if type(value) == 'number' then
+				total += value
+			end
+		end
+	end
+	return total
+end
+
+function Formula.affinityLevel(points: number): number
+	return math.clamp(math.floor((points or 0) / Extras.affinity.pointsPerLevel), 0, Extras.affinity.maxLevel)
+end
+
+function Formula.affinityBonus(state: any): number
+	local sum = 0
+	for _, entry in state.pets or {} do
+		sum += Formula.affinityLevel(entry.affinity or 0) * Extras.affinity.coinsPerLevel
+	end
+	return math.min(0.5, sum)
+end
+
+function Formula.comboBonus(state: any): number
+	local combo = math.clamp((state.stats and state.stats.combo) or 0, 0, Extras.combo.max)
+	return combo * Extras.combo.luckPer
+end
+
+function Formula.comboCoinBonus(state: any): number
+	local combo = math.clamp((state.stats and state.stats.combo) or 0, 0, Extras.combo.max)
+	return combo * Extras.combo.coinsPer
+end
+
+function Formula.critChance(state: any): number
+	local luck = Formula.luck(state)
+	return math.min(Extras.crit.max, Extras.crit.base + luck * Extras.crit.perLuck)
+end
+
+function Formula.weatherBonus(id: string?, field: string): number
+	for _, def in ExtrasAny.weather.types do
+		if def.id == id then
+			local value = def[field]
+			return if type(value) == 'number' then value else 1
+		end
+	end
+	return 1
+end
+
+function Formula.luckBreakdown(state: any, env: LuckEnv?): { any }
+	local list: { any } = {}
+	local function add(label: string, value: number)
+		table.insert(list, { label = label, value = value })
+	end
+	add('Launcher', Formula.launcherLuck(state.launcher))
+	add('Gears', 1 + 0.01 * (state.gears or 0))
+	add('Parts', 1 + Formula.partLuckSum(state))
+	if Formula.filledPads(state) >= Parts.padCount then
+		add('Pad synergy', 1 + Parts.synergy)
+	end
+	add('Passes', Formula.luckMultFromPasses(state))
+	add('Pet growth', 1 + Formula.petGrowBonus(state))
+	add('Companion', 1 + Formula.companionBonus(state))
+	if state.flags then
+		add('Index rewards', 1 + (tonumber(state.flags.indexLuck) or 0))
+		add('Guild', 1 + (tonumber(state.flags.guildBonus) or 0))
+	end
+	add('Luck Shrine', 1 + Formula.buildingLevel(state, 'shrine') * (ExtrasAny.buildings.shrine.perLevel))
+	add('Traits', 1 + Formula.traitBonus(state, 'luck'))
+	add('Ascension', 1 + Formula.ascensionBonus(state))
+	add('Evolution', 1 + Formula.evoBonus(state, 'luck'))
+	add('Personalities', 1 + Formula.personaBonus(state, 'luck'))
+	add('Collections', 1 + Formula.setBonus(state, 'luck'))
+	add('Combo', 1 + Formula.comboBonus(state))
+	local e: LuckEnv = env or {}
+	add('Event and boosts', (e.eventLuck or 1) * (e.extraLuck or 1))
+	return list
 end
 
 return Formula

@@ -20,6 +20,7 @@ local Meta = require(script.Parent.Meta)
 local Guild = require(script.Parent.Guild)
 local Wild = require(script.Parent.Wild)
 local Treasure = require(script.Parent.Treasure)
+local Weather = require(script.Parent.Weather)
 
 local Shared = game:GetService('ReplicatedStorage'):WaitForChild('Shared')
 local Formula = require(Shared:WaitForChild('Formula'))
@@ -33,6 +34,7 @@ Game.remotes = remotes
 
 World.setup()
 Live.startLoop()
+Weather.start()
 Social.startLoop()
 Game.start()
 Launch.start()
@@ -62,16 +64,24 @@ local function applyOffline(player: Player, state: any)
 	local now = os.time()
 	local last = tonumber(state.flags.lastSeen) or now
 	local elapsed = math.max(0, now - last)
+	local cap = Formula.offlineCapSeconds(state)
+	local cps = Formula.cps(state, Game.env(player))
+	local offer = 0
 	if elapsed >= Extras.offline.minSeconds then
-		local cap = Formula.offlineCapSeconds(state)
-		local cps = Formula.cps(state, Game.env(player))
-		local offer = math.floor(cps * math.min(elapsed, cap) * Extras.offline.rate)
-		if offer > 0 then
-			state.flags.offlineOffer = offer
-			Game.toast(player, 'Welcome back! Collect ' .. Format.num(offer) .. ' offline coins in Rewards', 'good')
-		end
+		offer = math.floor(cps * math.min(elapsed, cap) * Extras.offline.rate)
 	end
+	state.flags.offlineOffer = offer
+	state.flags.offlineDigest = {
+		elapsed = elapsed,
+		offer = offer,
+		capped = elapsed > cap,
+		feeder = Formula.buildingLevel(state, 'feeder') > 0,
+		affinity = math.floor(elapsed / 3600 * Extras.affinity.pointsPerHour),
+	}
 	state.flags.lastSeen = now
+	if offer > 0 then
+		Game.toast(player, 'Welcome back! Collect ' .. Format.num(offer) .. ' offline coins in Rewards', 'good')
+	end
 end
 
 local function onPlayerAdded(player: Player)
@@ -79,6 +89,8 @@ local function onPlayerAdded(player: Player)
 	local slot = claimSlot(player.UserId)
 	World.createBase(slot, player.UserId)
 	Game.ensureQuests(state, player.UserId)
+	Game.ensureContracts(state, player.UserId)
+	Game.applyAffinity(state)
 	Market.collectMailbox(player)
 	applyOffline(player, state)
 	World.updateBase(player.UserId, state)

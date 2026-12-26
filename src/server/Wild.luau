@@ -53,13 +53,15 @@ local function spawnFor(player: Player)
 	local luck = Formula.luck(state, Game.env(player))
 	local rarity = Formula.rollRarity(luck, false, nextRandom)
 	local pet = Formula.pickPet(rarity, state.unlockedTiers, nextRandom)
-	local mutation = Formula.rollMutation(nextRandom)
+	local golden = math.random() < 0.08
+	local mutation = if golden then (Formula.rollMutationWithChance(1, nextRandom) or 'Golden') else Formula.rollMutation(nextRandom)
 	local rolled = {
 		petId = pet.id,
 		petName = pet.name,
 		rarity = rarity,
 		mutation = mutation,
 		trait = Game.rollTrait(),
+		golden = golden,
 	}
 	local angle = math.random() * math.pi * 2
 	local dist = 16 + math.random() * math.max(4, Extras.wild.radius - 16)
@@ -103,9 +105,10 @@ local function spawnFor(player: Player)
 			cstate.stats.wildCaught += 1
 			Game.addSeasonXp(cstate, Extras.season.xp.wild)
 			if Game.remotes then
+				local label = if golden then 'a GOLDEN wild ' .. rolled.petName else 'a wild ' .. rolled.petName
 				Game.remotes.Announce:FireAllClients({
-					text = string.format('%s caught a wild %s (%s)!', catcher.DisplayName, rolled.petName, rolled.rarity),
-					rarity = rolled.rarity,
+					text = string.format('%s caught %s (%s)!', catcher.DisplayName, label, rolled.rarity),
+					rarity = if golden then 'Secret' else rolled.rarity,
 				})
 			end
 			Launch.grantPetOffer(catcher, cstate, rolled)
@@ -115,7 +118,7 @@ local function spawnFor(player: Player)
 	beacon.Name = 'WildBeacon'
 	beacon.Shape = Enum.PartType.Ball
 	beacon.Size = Vector3.new(1.4, 1.4, 1.4)
-	beacon.Color = Color3.fromRGB(255, 208, 70)
+	beacon.Color = if golden then Color3.fromRGB(255, 220, 90) else Color3.fromRGB(255, 208, 70)
 	beacon.Material = Enum.Material.Neon
 	beacon.Anchored = true
 	beacon.CanCollide = false

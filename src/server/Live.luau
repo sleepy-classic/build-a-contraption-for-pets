@@ -414,6 +414,35 @@ function Live.handleClaim(player: Player, claimId: string): boolean
 		grantQuest(player, state, string.sub(claimId, 7))
 		return true
 	end
+	if string.sub(claimId, 1, 9) == 'contract:' then
+		local id = string.sub(claimId, 10)
+		local def = Game.contractDef(id)
+		if not def then
+			return true
+		end
+		local contracts = Game.ensureContracts(state, player.UserId)
+		for _, item in contracts.items do
+			if item.id == id then
+				if item.claimed then
+					return true
+				end
+				if Game.contractProgress(state, item) < def.goal then
+					Game.toast(player, 'Contract not finished yet', 'warn')
+					return true
+				end
+				item.claimed = true
+				state.coins += def.coins or 0
+				if def.gears then
+					state.gears = (state.gears or 0) + def.gears
+				end
+				Game.addSeasonXp(state, Extras.season.xp.quest)
+				Game.toast(player, 'Contract complete: ' .. def.name, 'good')
+				Game.sync(player)
+				return true
+			end
+		end
+		return true
+	end
 	return false
 end
 

@@ -198,6 +198,38 @@ local function rerollTrait(player: Player, petId: string, mutation: string?)
 	Game.sync(player)
 end
 
+local function evolve(player: Player, petId: string, mutation: string?)
+	local state = Data.get(player)
+	if not state then
+		return
+	end
+	local entry = findEntry(state, petId, mutation)
+	if not entry then
+		return
+	end
+	local evo = entry.evo or 0
+	if (entry.grow or 0) < Extras.grow.max then
+		Game.toast(player, 'Grow this pet to size ' .. tostring(Extras.grow.max) .. ' first', 'warn')
+		return
+	end
+	if evo >= Extras.evolution.max then
+		Game.toast(player, 'This pet is fully evolved', 'info')
+		return
+	end
+	local cost = Formula.evolutionCost(evo)
+	if state.coins < cost then
+		Game.toast(player, 'Not enough coins to evolve', 'warn')
+		return
+	end
+	state.coins -= cost
+	entry.evo = evo + 1
+	state.stats.evolutions = (state.stats.evolutions or 0) + 1
+	Game.toast(player, 'Evolved to stage ' .. tostring(evo + 1) .. '! +5% coins and luck', 'good')
+	PetOps.applyCompanionAttr(player, state)
+	World.updateBase(player.UserId, state)
+	Game.sync(player)
+end
+
 local function sellPet(player: Player, petId: string, mutation: string?, all: boolean)
 	local state = Data.get(player)
 	if not state then
@@ -223,6 +255,10 @@ local function sellPet(player: Player, petId: string, mutation: string?, all: bo
 		end
 	end
 	state.coins += value
+	state.stats.sold = (state.stats.sold or 0) + count
+	if entry.mutation then
+		state.essence = (state.essence or 0) + ExtrasAny.crafting.essencePerMutation * count
+	end
 	Game.toast(player, 'Sold for +' .. Format.num(value) .. ' coins', 'good')
 	World.updateBase(player.UserId, state)
 	Game.sync(player)
@@ -248,6 +284,8 @@ function PetOps.handle(player: Player, action: any, a: any, b: any)
 		sellPet(player, a, if type(b) == 'string' then b else nil, false)
 	elseif action == 'sellall' and type(a) == 'string' then
 		sellPet(player, a, if type(b) == 'string' then b else nil, true)
+	elseif action == 'evolve' and type(a) == 'string' then
+		evolve(player, a, if type(b) == 'string' then b else nil)
 	end
 end
 

@@ -20,6 +20,7 @@ local World = require(script.Parent.World)
 local Game = {
 	remotes = nil :: any,
 	eventState = nil :: any,
+	weather = nil :: any,
 	lastAnnounceAt = 0,
 }
 
@@ -35,6 +36,11 @@ function Game.env(player: Player): any
 	if ev and ev.def and os.clock() < ev.endsAtClock then
 		env.eventLuck = ev.def.luckMult or 1
 		env.eventCoins = ev.def.coinsMult or 1
+	end
+	local weather = Game.weather
+	if weather then
+		env.extraLuck *= weather.luck or 1
+		env.extraCoins *= weather.coins or 1
 	end
 	local boosts = state.boosts
 	if (boosts.goldenUntil or 0) > now then
@@ -71,6 +77,7 @@ function Game.sync(player: Player)
 	Game.remotes.StateSync:FireClient(player, {
 		state = state,
 		env = Game.env(player),
+		weather = Game.weather,
 		now = os.time(),
 	})
 end
@@ -223,6 +230,29 @@ function Game.rollTrait(): string?
 	return order[math.random(1, #order)]
 end
 
+function Game.rollPersona(): string?
+	if math.random() >= ExtrasAny.personalities.chance then
+		return nil
+	end
+	local order = ExtrasAny.personalities.order
+	return order[math.random(1, #order)]
+end
+
+function Game.bumpCombo(state: any)
+	local stats = state.stats
+	local now = os.time()
+	local last = stats.comboAt or 0
+	if now - last <= ExtrasAny.combo.window then
+		stats.combo = math.min(ExtrasAny.combo.max, (stats.combo or 0) + 1)
+	else
+		stats.combo = 1
+	end
+	stats.comboAt = now
+	if stats.combo > (stats.comboBest or 0) then
+		stats.comboBest = stats.combo
+	end
+end
+
 function Game.addSeasonXp(state: any, amount: number)
 	local idx = Formula.seasonIndex()
 	if not state.season or state.season.id ~= idx then
@@ -292,7 +322,17 @@ function Game.resolveHatch(player: Player, entry: any, choice: string): any
 	if trait == false then
 		trait = nil
 	end
-	table.insert(state.pets, { petId = petId, rarity = rarity, mutation = mutation, count = 1, grow = 0, trait = trait })
+	table.insert(state.pets, {
+		petId = petId,
+		rarity = rarity,
+		mutation = mutation,
+		count = 1,
+		grow = 0,
+		trait = trait,
+		persona = entry.persona or Game.rollPersona(),
+		evo = 0,
+		affinity = 0,
+	})
 	return { status = 'new', count = 1, trait = trait }
 end
 
@@ -314,7 +354,17 @@ function Game.grantPet(state: any, petId: string, rarity: string, mutation: stri
 	end
 	if Formula.penUsed(state) < Formula.penCapacity(state) then
 		local chosen = if trait == nil then Game.rollTrait() elseif trait == false then nil else trait
-		table.insert(state.pets, { petId = petId, rarity = rarity, mutation = mutation, count = 1, grow = grow or 0, trait = chosen })
+		table.insert(state.pets, {
+			petId = petId,
+			rarity = rarity,
+			mutation = mutation,
+			count = 1,
+			grow = grow or 0,
+			trait = chosen,
+			persona = Game.rollPersona(),
+			evo = 0,
+			affinity = 0,
+		})
 		return 'new'
 	end
 	state.coins += Formula.sellValue(rarity, mutation)
@@ -323,6 +373,77 @@ end
 
 function Game.addPet(player: Player, petId: string, rarity: string, mutation: string?): any
 	return Game.resolveHatch(player, { petId = petId, rarity = rarity, mutation = mutation }, 'place')
+end
+
+function Game.statValue(state: any, stat: string): number
+	if stat == 'petsOwned' or stat == 'discoveries' or stat == 'gears' or stat == 'ascension' then
+		return Formula.achievementValue(state, stat)
+	end
+	return state.stats[stat] or 0
+end
+
+function Game.contractDef(id: string): any?
+	for _, def in ExtrasAny.contracts.defs do
+		if def.id == id then
+			return def
+		end
+	end
+	return nil
+end
+
+function Game.ensureContracts(state: any, userId: number): any
+	local today = os.date('!%Y-%m-%d')
+	local existing = state.flags.contracts
+	if existing and existing.date == today then
+		return existing
+	end
+	local key = today .. ':c:' .. tostring(userId)
+	local seed = 7919
+	for i = 1, #key do
+		seed = (seed * 33 + string.byte(key, i)) % 2147483647
+	end
+	local defs = ExtrasAny.contracts.defs
+	local indices: { number } = {}
+	for i = 1, #defs do
+		indices[i] = i
+	end
+	for i = #indices, 2, -1 do
+		seed = (seed * 16807) % 2147483647
+		local j = (seed % i) + 1
+		indices[i], indices[j] = indices[j], indices[i]
+	end
+	local items = {}
+	local count = math.min(ExtrasAny.contracts.count, #defs)
+	for i = 1, count do
+		local def = defs[indices[i]]
+		items[i] = { id = def.id, base = Game.statValue(state, def.stat), claimed = false }
+	end
+	local contracts = { date = today, items = items }
+	state.flags.contracts = contracts
+	return contracts
+end
+
+function Game.contractProgress(state: any, item: any): number
+	local def = Game.contractDef(item.id)
+	if not def then
+		return 0
+	end
+	return math.clamp(Game.statValue(state, def.stat) - (item.base or 0), 0, def.goal)
+end
+
+function Game.applyAffinity(state: any)
+	local now = os.time()
+	local last = tonumber(state.flags.affinityAt) or now
+	local hours = math.max(0, now - last) / 3600
+	local points = math.floor(hours * ExtrasAny.affinity.pointsPerHour)
+	state.flags.affinityAt = now
+	if points <= 0 then
+		return
+	end
+	local cap = ExtrasAny.affinity.maxLevel * ExtrasAny.affinity.pointsPerLevel
+	for _, entry in state.pets do
+		entry.affinity = math.min(cap, (entry.affinity or 0) + points)
+	end
 end
 
 function Game.start()
@@ -341,6 +462,39 @@ function Game.start()
 					end
 					if ticks % 2 == 0 then
 						Game.sync(player)
+					end
+					local session = Data.session(player)
+					if session then
+						local gEnd = state.flags.gauntletEnd or 0
+						if gEnd > 0 and os.time() >= gEnd then
+							local launches = session.gauntletLaunches or 0
+							state.flags.gauntletEnd = 0
+							session.gauntletLaunches = 0
+							local reward = launches * ExtrasAny.gauntlet.coinsPerLaunch + ExtrasAny.gauntlet.bonusCoins
+							local gears = math.floor(launches / 10) * ExtrasAny.gauntlet.gearsPerTen
+							state.coins += reward
+							state.gears = (state.gears or 0) + gears
+							if launches > (state.stats.gauntletBest or 0) then
+								state.stats.gauntletBest = launches
+							end
+							state.stats.gauntletRuns = (state.stats.gauntletRuns or 0) + 1
+							Game.toast(player, 'Gauntlet over: ' .. tostring(launches) .. ' launches! +' .. Format.num(reward) .. ' coins', 'good')
+							Game.sync(player)
+						end
+					end
+					if (state.stats.combo or 0) > 0 and os.time() - (state.stats.comboAt or 0) > ExtrasAny.combo.window then
+						state.stats.combo = 0
+					end
+				end
+			end
+			if ticks % 900 == 0 then
+				for _, player in Players:GetPlayers() do
+					local state = Data.get(player)
+					if state then
+						local cap = ExtrasAny.affinity.maxLevel * ExtrasAny.affinity.pointsPerLevel
+						for _, entry in state.pets do
+							entry.affinity = math.min(cap, (entry.affinity or 0) + 1)
+						end
 					end
 				end
 			end

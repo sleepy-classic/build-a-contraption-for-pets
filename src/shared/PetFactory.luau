@@ -607,8 +607,8 @@ function PetFactory.build(petId: string, mutation: string?, scaleFactor: number?
 			local ez = (b.z - b.d * 0.5 - 0.05) * cell
 			local shineSize = Vector3.new(b.w * cell * 0.3, b.h * cell * 0.3, cell * 0.14)
 			local joint = if type(b.joint) == 'string' then b.joint else 'head'
-			addExtra('EyeShine', Color3.fromRGB(255, 255, 255), Enum.Material.Neon, shineSize, CFrame.new(ex - b.w * cell * 0.16, ey + b.h * cell * 0.06, ez), joint, nil)
-			addExtra('EyeShine', Color3.fromRGB(255, 255, 255), Enum.Material.Neon, shineSize * 0.55, CFrame.new(ex + b.w * cell * 0.14, ey - b.h * cell * 0.16, ez), joint, nil)
+			addExtra('Eye', Color3.fromRGB(255, 255, 255), Enum.Material.Neon, shineSize, CFrame.new(ex - b.w * cell * 0.16, ey + b.h * cell * 0.06, ez), joint, nil)
+			addExtra('Eye', Color3.fromRGB(255, 255, 255), Enum.Material.Neon, shineSize * 0.55, CFrame.new(ex + b.w * cell * 0.14, ey - b.h * cell * 0.16, ez), joint, nil)
 		end
 	end
 	local headPivotForExtras = jointPivot(spec, 'head', cell)

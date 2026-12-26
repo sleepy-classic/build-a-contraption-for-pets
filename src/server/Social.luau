@@ -126,9 +126,17 @@ function Social.startLoop()
 			task.wait(0.5)
 			if Game.remotes then
 				local entries = {}
+				local covers = {}
 				for _, player in Players:GetPlayers() do
 					local state = Data.get(player)
 					if state then
+						local cover = state.flags and state.flags.cover
+						if type(cover) == 'table' then
+							covers[tostring(player.UserId)] = {
+								filter = tostring(cover.filter or 'None'),
+								image = tostring(cover.image or ''),
+							}
+						end
 						local luck = Formula.luck(state, Game.env(player))
 						local best = 0
 						for _, entry in state.pets do
@@ -178,6 +186,7 @@ function Social.startLoop()
 					overclocks = top('overclocks', 'num'),
 					gears = top('gears', 'gears'),
 					ascension = top('ascension', 'num'),
+					covers = covers,
 				})
 			end
 		end

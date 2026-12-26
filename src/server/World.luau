@@ -2693,6 +2693,69 @@ local function buildDeck(base: Folder, origin: Vector3, skin: Skin)
 	block('DeckBeacon', Vector3.new(1.6, 1.6, 1.6), skin.accent, Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 2.6, 0)), model)
 end
 
+local function normaliseImageId(image: string): string
+	if image == '' then
+		return ''
+	end
+	if string.sub(image, 1, 13) == 'rbxassetid://' or string.sub(image, 1, 9) == 'rbxasset://' then
+		return image
+	end
+	return 'rbxassetid://' .. image
+end
+
+local function buildCoverPhoto(base: Folder, origin: Vector3, state: any)
+	clearChildren(base, 'CoverPhoto_')
+	local cover = state.flags and state.flags.cover
+	if type(cover) ~= 'table' then
+		return
+	end
+	local model = Instance.new('Model')
+	model.Name = 'CoverPhoto_1'
+	model.Parent = base
+	local pos = origin + Vector3.new(8, 8.6, 36)
+	block('CoverPhotoPole', Vector3.new(0.5, 6.4, 0.5), METAL, Enum.Material.Metal, CFrame.new(pos + Vector3.new(-3.4, -3.4, 0)), model, true)
+	block('CoverPhotoPole', Vector3.new(0.5, 6.4, 0.5), METAL, Enum.Material.Metal, CFrame.new(pos + Vector3.new(3.4, -3.4, 0)), model, true)
+	local frame = block('CoverPhotoFrame', Vector3.new(7.4, 4.6, 0.5), Color3.fromRGB(255, 246, 240), Enum.Material.SmoothPlastic, CFrame.new(pos), model, false)
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local surface = Instance.new('SurfaceGui')
+		surface.Face = face
+		surface.CanvasSize = Vector2.new(360, 220)
+		surface.LightInfluence = 0
+		surface.Parent = frame
+		local imageId = normaliseImageId(tostring(cover.image or ''))
+		if imageId ~= '' then
+			local img = Instance.new('ImageLabel')
+			img.Size = UDim2.fromScale(1, 0.86)
+			img.Position = UDim2.fromScale(0, 0)
+			img.Image = imageId
+			img.ScaleType = Enum.ScaleType.Crop
+			img.BackgroundColor3 = Color3.fromRGB(40, 48, 100)
+			img.BorderSizePixel = 0
+			img.Parent = surface
+		else
+			local placeholder = Instance.new('TextLabel')
+			placeholder.Size = UDim2.fromScale(1, 0.86)
+			placeholder.BackgroundColor3 = Color3.fromRGB(44, 58, 132)
+			placeholder.BorderSizePixel = 0
+			placeholder.Text = 'PHOTO\n' .. string.upper(tostring(cover.filter or 'None')) .. ' FILTER'
+			placeholder.TextColor3 = Color3.fromRGB(255, 240, 250)
+			placeholder.Font = Enum.Font.FredokaOne
+			placeholder.TextScaled = true
+			placeholder.Parent = surface
+		end
+		local caption = Instance.new('TextLabel')
+		caption.Size = UDim2.fromScale(1, 0.14)
+		caption.Position = UDim2.fromScale(0, 0.86)
+		caption.BackgroundColor3 = Color3.fromRGB(255, 112, 196)
+		caption.BorderSizePixel = 0
+		caption.Text = 'COVER PHOTO - ' .. string.upper(tostring(cover.filter or 'None'))
+		caption.TextColor3 = Color3.fromRGB(255, 255, 255)
+		caption.Font = Enum.Font.FredokaOne
+		caption.TextScaled = true
+		caption.Parent = surface
+	end
+end
+
 function World.updateBase(userId: number, state: any, skipPets: boolean?)
 	local base = getBase(userId)
 	if not base then
@@ -2822,6 +2885,12 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 		badge.Name = 'BaseLevelSign_1'
 		badge.Parent = base
 		signBoard(badge, origin + Vector3.new(-6, 10.85, 36), Vector3.new(5.6, 1.3, 0.35), 0, 'BASE LV ' .. tostring(tierLevel), Formula.baseTitle(state), skin.accent)
+	end
+	local cover = if state.flags then state.flags.cover else nil
+	local coverSig = if type(cover) == 'table' then tostring(cover.at or 0) .. ':' .. tostring(cover.image or '') .. ':' .. tostring(cover.filter or '') else ''
+	if base:GetAttribute('CoverSig') ~= coverSig then
+		base:SetAttribute('CoverSig', coverSig)
+		buildCoverPhoto(base, origin, state)
 	end
 
 	if skipPets then

@@ -2859,9 +2859,14 @@ local function buildVisit()
 	local visitSig = ''
 	local refreshVisit = function()
 		local players = Players:GetPlayers()
+		local coverData = Client.leaderboard and Client.leaderboard.covers or {}
 		local ids: { string } = {}
 		for _, player in players do
 			table.insert(ids, tostring(player.UserId))
+			local cover = coverData[tostring(player.UserId)]
+			if type(cover) == 'table' then
+				table.insert(ids, tostring(cover.filter or '') .. ':' .. tostring(cover.image or ''))
+			end
 		end
 		table.sort(ids)
 		local sig = table.concat(ids, ',')
@@ -2885,6 +2890,27 @@ local function buildVisit()
 		for _, player in players do
 			local row = card(100)
 			Ui.label(row, { name = 'Name', text = player.DisplayName, position = UDim2.fromOffset(14, 10), size = UDim2.new(1, -220, 0, 22), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
+			local cover = coverData[tostring(player.UserId)]
+			local coverLabel = Ui.label(row, { name = 'Cover', text = '', position = UDim2.fromOffset(14, 34), size = UDim2.new(1, -220, 0, 18), textSize = Theme.text.tiny, color = Theme.softInk })
+			if type(cover) == 'table' then
+				coverLabel.Text = 'Cover photo: ' .. tostring(cover.filter or 'None') .. ' filter'
+				local image = tostring(cover.image or '')
+				if image ~= '' then
+					local frameImg = Ui.new('ImageLabel', {
+						Name = 'CoverImage',
+						Size = UDim2.fromOffset(84, 42),
+						Position = UDim2.new(1, -94, 0, 52),
+						BackgroundColor3 = Color3.fromRGB(40, 48, 100),
+						BorderSizePixel = 0,
+						ScaleType = Enum.ScaleType.Crop,
+						Image = if string.sub(image, 1, 13) == 'rbxassetid://' then image else 'rbxassetid://' .. image,
+						Parent = row,
+					})
+					Ui.corner(frameImg, 8)
+				end
+			else
+				coverLabel.Text = 'No cover photo yet'
+			end
 			Ui.button(row, {
 				text = 'Trade',
 				size = UDim2.fromOffset(60, 34),

@@ -391,6 +391,25 @@ local function sendGift(player: Player, state: any, targetUserId: any)
 	Game.sync(player)
 end
 
+local function saveCover(player: Player, state: any, data: any)
+	if type(data) ~= 'table' then
+		return
+	end
+	local image = if type(data.image) == 'string' then string.sub(data.image, 1, 200) else ''
+	local filterName = if type(data.filter) == 'string' then string.sub(data.filter, 1, 24) else 'None'
+	state.flags.cover = {
+		filter = filterName,
+		azimuth = tonumber(data.azimuth) or 0.6,
+		elevation = tonumber(data.elevation) or 0.35,
+		distance = tonumber(data.distance) or 22,
+		image = image,
+		at = os.time(),
+	}
+	Game.toast(player, 'Cover photo saved to your base sign!', 'good')
+	World.updateBase(player.UserId, state, true)
+	Game.sync(player)
+end
+
 function Meta.handle(player: Player, action: any, a: any, b: any)
 	if type(action) ~= 'string' then
 		return
@@ -431,6 +450,8 @@ function Meta.handle(player: Player, action: any, a: any, b: any)
 		sendGift(player, state, a)
 	elseif action == 'guest' then
 		Social.handleGuest(player, a, b)
+	elseif action == 'cover_save' then
+		saveCover(player, state, a)
 	elseif action == 'base_upgrade' or action == 'daily_chest' or action == 'cafe' or action == 'toybox' or action == 'supply' or action == 'parade' or action == 'meteor' or action == 'lucky_cat' then
 		Bonus.handle(player, action, a)
 	elseif action == 'ability' then

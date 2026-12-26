@@ -356,6 +356,7 @@ function Ui.button(parent: Instance, opts: any): TextButton
 	button:SetAttribute('BaseColor', opts.color or Theme.sky)
 	pressAnim(button)
 	if opts.onClick then
+		local onClick: any = opts.onClick
 		if opts.holdConfirm == true and Client.holdConfirm() then
 			local startAt = 0
 			button.InputBegan:Connect(function(input: InputObject)
@@ -367,14 +368,14 @@ function Ui.button(parent: Instance, opts: any): TextButton
 				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 					if startAt > 0 and os.clock() - startAt >= 0.55 then
 						startAt = 0
-						opts.onClick()
+						onClick()
 					else
 						startAt = 0
 					end
 				end
 			end)
 		else
-			button.Activated:Connect(opts.onClick)
+			button.Activated:Connect(onClick)
 		end
 	end
 	button.Parent = parent

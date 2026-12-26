@@ -567,10 +567,7 @@ local function layoutPills(items: { any }, cardW: number)
 			pill.TextScaled = false
 		end
 	end
-	local x = math.floor(math.min(8, (cardW - total) / 2))
-	if total < available then
-		x = math.floor((cardW - total) / 2)
-	end
+	local x = math.max(8, math.floor((cardW - total) / 2))
 	for _, pill in visible do
 		pill.Position = UDim2.fromOffset(x, 22)
 		x += pill.Size.X.Offset + gap

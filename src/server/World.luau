@@ -1233,6 +1233,34 @@ local function buildFerryDock(parent: Instance, pos: Vector3, accent: Color3, ti
 	return pad
 end
 
+local function addCandyCane(origin: Vector3, pos: Vector3, scale: number, parent: Instance)
+	local p = origin + pos
+	local red = Color3.fromRGB(255, 66, 96)
+	local white = Color3.fromRGB(255, 250, 246)
+	local count = 6
+	for i = 0, count - 1 do
+		local y = 1.2 + i * 1.9 * scale
+		block('CandyCanePole', Vector3.new(1.5 * scale, 1.9 * scale, 1.5 * scale), if i % 2 == 0 then red else white, Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, y, 0)), parent, true)
+	end
+	local top = 1.2 + count * 1.9 * scale
+	for i = 0, 2 do
+		local a = (i / 2) * (math.pi * 0.62)
+		local px = math.sin(a) * 3.0 * scale
+		local py = top + math.cos(a) * 2.4 * scale
+		block('CandyCaneHook', Vector3.new(1.5 * scale, 1.5 * scale, 1.5 * scale), if i % 2 == 0 then white else red, Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(px, py, 0)), parent, false)
+	end
+	local spr = 0.8 * scale
+	block('CandyCaneSprinkle', Vector3.new(spr, spr, spr), Color3.fromRGB(255, 224, 92), Enum.Material.Neon, CFrame.new(p + Vector3.new(-1.1 * scale, 2.2 * scale, 0.7 * scale)), parent)
+	block('CandyCaneSprinkle', Vector3.new(spr, spr, spr), Color3.fromRGB(120, 226, 255), Enum.Material.Neon, CFrame.new(p + Vector3.new(1.1 * scale, 4.4 * scale, -0.7 * scale)), parent)
+end
+
+local function addGumdrop(origin: Vector3, pos: Vector3, color: Color3, parent: Instance)
+	local p = origin + pos
+	block('GumdropBase', Vector3.new(3.2, 1.6, 3.2), color, Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 0.8, 0)), parent, true)
+	block('GumdropTop', Vector3.new(2.2, 1.4, 2.2), color:Lerp(Color3.new(1, 1, 1), 0.2), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 2.1, 0)), parent)
+	block('GumdropSugar', Vector3.new(1.2, 0.5, 1.2), Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 2.95, 0)), parent)
+end
+
 local function buildHub()
 	local existing = Workspace:FindFirstChild('Hub')
 	if existing then
@@ -2012,34 +2040,6 @@ local function buildBaseScenery(base: Folder, origin: Vector3, skin: Skin)
 	for i, cp in { Vector3.new(-32, 0, -58), Vector3.new(52, 0, -32), Vector3.new(64, 0, 6), Vector3.new(-58, 0, -18), Vector3.new(2, 0, 60) } do
 		crystalCluster(origin + cp, i, base, 1)
 	end
-end
-
-local function addCandyCane(origin: Vector3, pos: Vector3, scale: number, parent: Instance)
-	local p = origin + pos
-	local red = Color3.fromRGB(255, 66, 96)
-	local white = Color3.fromRGB(255, 250, 246)
-	local count = 6
-	for i = 0, count - 1 do
-		local y = 1.2 + i * 1.9 * scale
-		block('CandyCanePole', Vector3.new(1.5 * scale, 1.9 * scale, 1.5 * scale), if i % 2 == 0 then red else white, Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, y, 0)), parent, true)
-	end
-	local top = 1.2 + count * 1.9 * scale
-	for i = 0, 2 do
-		local a = (i / 2) * (math.pi * 0.62)
-		local px = math.sin(a) * 3.0 * scale
-		local py = top + math.cos(a) * 2.4 * scale
-		block('CandyCaneHook', Vector3.new(1.5 * scale, 1.5 * scale, 1.5 * scale), if i % 2 == 0 then white else red, Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(px, py, 0)), parent, false)
-	end
-	local spr = 0.8 * scale
-	block('CandyCaneSprinkle', Vector3.new(spr, spr, spr), Color3.fromRGB(255, 224, 92), Enum.Material.Neon, CFrame.new(p + Vector3.new(-1.1 * scale, 2.2 * scale, 0.7 * scale)), parent)
-	block('CandyCaneSprinkle', Vector3.new(spr, spr, spr), Color3.fromRGB(120, 226, 255), Enum.Material.Neon, CFrame.new(p + Vector3.new(1.1 * scale, 4.4 * scale, -0.7 * scale)), parent)
-end
-
-local function addGumdrop(origin: Vector3, pos: Vector3, color: Color3, parent: Instance)
-	local p = origin + pos
-	block('GumdropBase', Vector3.new(3.2, 1.6, 3.2), color, Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 0.8, 0)), parent, true)
-	block('GumdropTop', Vector3.new(2.2, 1.4, 2.2), color:Lerp(Color3.new(1, 1, 1), 0.2), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 2.1, 0)), parent)
-	block('GumdropSugar', Vector3.new(1.2, 0.5, 1.2), Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 2.95, 0)), parent)
 end
 
 local function addCartoonSun(parent: Instance, pos: Vector3)

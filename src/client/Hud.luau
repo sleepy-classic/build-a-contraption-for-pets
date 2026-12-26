@@ -300,10 +300,11 @@ local function buildLaunch(parent: Frame)
 end
 
 local function buildEvent(parent: Frame)
-	eventFrame = glassCard('EventBanner', parent, Theme.glass, 0.18)
-	eventFrame.Size = UDim2.fromOffset(280, 30)
+	eventFrame = glassCard('EventBanner', parent, Theme.glass, 0.1)
+	eventFrame.Size = UDim2.fromOffset(280, 32)
 	eventFrame.Visible = false
-	Ui.corner(eventFrame, 15)
+	Ui.corner(eventFrame, 16)
+	Ui.gradient(eventFrame, Color3.fromRGB(255, 128, 96), Color3.fromRGB(255, 84, 168), 90)
 	eventLabel = Ui.label(eventFrame, { text = '', position = UDim2.fromOffset(12, 0), size = UDim2.new(1, -70, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.white })
 	eventLabel.TextStrokeTransparency = 0.2
 	eventLabel.TextStrokeColor3 = Theme.line

@@ -62,11 +62,11 @@ function Weather.apply(def: any?)
 			cc.Saturation = 0.2
 		end
 	else
-		Lighting.ClockTime = 16.7
-		Lighting.Brightness = 2.6
+		Lighting.ClockTime = 17.35
+		Lighting.Brightness = 2.7
 		if cc and cc:IsA('ColorCorrectionEffect') then
-			cc.TintColor = Color3.fromRGB(255, 246, 240)
-			cc.Saturation = 0.2
+			cc.TintColor = Color3.fromRGB(255, 244, 234)
+			cc.Saturation = 0.22
 		end
 	end
 end

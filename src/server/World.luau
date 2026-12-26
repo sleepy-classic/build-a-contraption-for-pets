@@ -2099,12 +2099,12 @@ function World.setup()
 	if not atmosphere then
 		atmosphere = Instance.new('Atmosphere')
 	end
-	atmosphere.Density = 0.14
+	atmosphere.Density = 0.08
 	atmosphere.Offset = 0.22
-	atmosphere.Color = Color3.fromRGB(186, 218, 250)
-	atmosphere.Decay = Color3.fromRGB(255, 206, 226)
-	atmosphere.Glare = 0.18
-	atmosphere.Haze = 0.06
+	atmosphere.Color = Color3.fromRGB(150, 204, 255)
+	atmosphere.Decay = Color3.fromRGB(255, 198, 224)
+	atmosphere.Glare = 0.16
+	atmosphere.Haze = 0.03
 	atmosphere.Parent = Lighting
 
 	local bloom: any = Lighting:FindFirstChildOfClass('BloomEffect')

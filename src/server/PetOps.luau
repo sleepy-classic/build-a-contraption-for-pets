@@ -34,7 +34,7 @@ function PetOps.applyCompanionAttr(player: Player, state: any?)
 	end
 	local entry = if state then Formula.companionActive(state) else nil
 	if entry then
-		character:SetAttribute('Companion', entry.petId .. '|' .. (entry.mutation or '') .. '|' .. (entry.hat or ''))
+		character:SetAttribute('Companion', entry.petId .. '|' .. (entry.mutation or '') .. '|' .. (entry.hat or '') .. '|' .. tostring(entry.evo or 0))
 	else
 		character:SetAttribute('Companion', '')
 	end

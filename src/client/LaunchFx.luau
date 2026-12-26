@@ -704,7 +704,7 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 
 	enqueueCard(payload, bonus, if type(payload.index) == 'number' then payload.index else 1)
 
-	local ok, pet = pcall(PetFactory.build, payload.petId, payload.mutation, nil, nil)
+	local ok, pet = pcall(PetFactory.build, payload.petId, payload.mutation, nil, nil, payload.evo or 0)
 	if not ok or not pet then
 		task.wait(0.8)
 		return

@@ -64,13 +64,14 @@ local function spawnFor(player: Player)
 	local angle = math.random() * math.pi * 2
 	local dist = 16 + math.random() * math.max(4, Extras.wild.radius - 16)
 	local pos = origin + Vector3.new(math.cos(angle) * dist, 0.3, math.sin(angle) * dist)
-	local ok, model = pcall(PetFactory.build, rolled.petId, rolled.mutation, 1.35, nil)
+	local ok, model = pcall(PetFactory.build, rolled.petId, rolled.mutation, 1.35, nil, 0)
 	if not ok or not model then
 		return
 	end
 	model.Name = 'WildPet'
 	model:PivotTo(CFrame.new(pos))
 	model.Parent = Workspace
+	CollectionService:AddTag(model, 'WildPet')
 	local rootPart = model.PrimaryPart
 	if rootPart then
 		local prompt = Instance.new('ProximityPrompt')

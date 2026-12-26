@@ -2,7 +2,7 @@
 
 local PixelArt = {}
 
-export type Box = { x: number, y: number, z: number, w: number, h: number, d: number, role: string }
+export type Box = { x: number, y: number, z: number, w: number, h: number, d: number, role: string, joint: string? }
 
 export type RoleStyle = {
 	color: Color3,
@@ -47,6 +47,9 @@ function PixelArt.buildBoxes(opts: Options): Model
 			p.BottomSurface = Enum.SurfaceType.Smooth
 			if style.transparency then
 				p.Transparency = style.transparency
+			end
+			if b.joint then
+				p:SetAttribute('Joint', b.joint)
 			end
 			p.Parent = model
 		end

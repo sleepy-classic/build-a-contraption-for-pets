@@ -6,18 +6,33 @@ local Workspace = game:GetService('Workspace')
 local Players = game:GetService('Players')
 local ReplicatedStorage = game:GetService('ReplicatedStorage')
 
-local PetFactory = require(ReplicatedStorage:WaitForChild('Shared'):WaitForChild('PetFactory'))
+local Shared = ReplicatedStorage:WaitForChild('Shared')
+local PetFactory = require(Shared:WaitForChild('PetFactory'))
+local PetAnimator = require(Shared:WaitForChild('PetAnimator'))
 
 local WorldFx = {}
 
 local penPets: { [Instance]: any } = {}
 local showPets: { [Instance]: any } = {}
+local wildPets: { [Instance]: any } = {}
 local idleParts: { [Instance]: any } = {}
 local bobParts: { [Instance]: any } = {}
 local spinParts: { [BasePart]: any } = {}
 local flickerLights: { [PointLight]: any } = {}
 local companions: { [Player]: any } = {}
 local ambient: Part? = nil
+local frame = 0
+
+local NEAR_DIST = 110
+local MID_DIST = 230
+
+local function rigOf(model: Instance): any
+	local ok, rig = pcall(PetAnimator.attach, model :: Model)
+	if ok and rig then
+		return rig
+	end
+	return nil
+end
 
 local function addPenPet(model: Instance)
 	local pivot = (model :: Model):GetPivot()
@@ -36,11 +51,17 @@ local function addPenPet(model: Instance)
 		nextMove = os.clock() + math.random() * 3,
 		yaw = 0,
 		phase = model:GetAttribute('Phase') or math.random() * 6,
+		rig = rigOf(model),
+		mode = 'idle',
 	}
 end
 
 local function addShowPet(model: Instance)
-	showPets[model] = { pivot = (model :: Model):GetPivot(), phase = model:GetAttribute('Phase') or 0 }
+	showPets[model] = { pivot = (model :: Model):GetPivot(), phase = model:GetAttribute('Phase') or 0, rig = rigOf(model) }
+end
+
+local function addWildPet(model: Instance)
+	wildPets[model] = { rig = rigOf(model), phase = math.random() * 6 }
 end
 
 local function addBob(inst: Instance)
@@ -192,11 +213,11 @@ local function ensureAmbient(): Part
 	return p
 end
 
-local function updateCompanions(dt: number, t: number)
+local function updateCompanions(dt: number, t: number, camPos: Vector3)
 	for _, player in Players:GetPlayers() do
 		local entry = companions[player]
 		if not entry then
-			entry = { model = nil, key = '', pos = nil }
+			entry = { model = nil, key = '', pos = nil, rig = nil, yaw = 0 }
 			companions[player] = entry
 		end
 		local character = player.Character
@@ -206,24 +227,28 @@ local function updateCompanions(dt: number, t: number)
 			if entry.model then
 				entry.model:Destroy()
 				entry.model = nil
+				entry.rig = nil
 				entry.key = ''
 			end
 		elseif entry.key ~= attr then
 			if entry.model then
 				entry.model:Destroy()
 				entry.model = nil
+				entry.rig = nil
 			end
-			local petId, mutation, hat = string.match(attr, '^(.-)|([^|]*)|([^|]*)$')
-			local chosenId = if petId then petId else attr
+			local petId, mutation, hat, evo = string.match(attr, '^(.-)|([^|]*)|([^|]*)|([^|]*)$')
+			local chosenId = if petId and petId ~= '' then petId else attr
 			local chosenMutation = if mutation and mutation ~= '' then mutation else nil
 			local chosenHat = if hat and hat ~= '' then hat else nil
-			local ok, model = pcall(PetFactory.build, chosenId, chosenMutation, nil, chosenHat)
+			local chosenEvo = if evo and evo ~= '' then tonumber(evo) or 0 else 0
+			local ok, model = pcall(PetFactory.build, chosenId, chosenMutation, nil, chosenHat, chosenEvo)
 			if ok and model then
 				model.Name = 'CompanionPet'
 				model.Parent = Workspace
 				entry.model = model
 				entry.key = attr
 				entry.pos = (root :: BasePart).Position
+				entry.rig = rigOf(model)
 			end
 		elseif entry.model then
 			local charRoot = root :: BasePart
@@ -234,9 +259,16 @@ local function updateCompanions(dt: number, t: number)
 			entry.pos = newPos
 			local dir = flatDesired - newPos
 			local moving = dir.Magnitude > 0.35
-			local hop = math.abs(math.sin(t * 6)) * (if moving then 0.5 else 0.16)
-			local yaw = if moving then math.atan2(-dir.X, -dir.Z) else 0
-			entry.model:PivotTo(CFrame.new(newPos.X, charRoot.Position.Y - 2.9 + hop, newPos.Z) * CFrame.Angles(0, yaw, 0))
+			if moving then
+				entry.yaw = math.atan2(-dir.X, -dir.Z)
+			end
+			local hop = math.abs(math.sin(t * 6)) * (if moving then 0.4 else 0.14)
+			local rootCF = CFrame.new(newPos.X, charRoot.Position.Y - 2.9 + hop, newPos.Z) * CFrame.Angles(0, entry.yaw, 0)
+			if entry.rig and (entry.pos - camPos).Magnitude < MID_DIST then
+				PetAnimator.pose(entry.rig, rootCF, if moving then 'run' else 'idle', t)
+			else
+				entry.model:PivotTo(rootCF)
+			end
 		end
 	end
 	for player, entry in companions do
@@ -250,6 +282,7 @@ local function updateCompanions(dt: number, t: number)
 end
 
 local function update(dt: number)
+	frame += 1
 	local t = os.clock()
 	local camera = Workspace.CurrentCamera
 	local camPos = if camera then camera.CFrame.Position else Vector3.new(0, 500, 0)
@@ -258,6 +291,10 @@ local function update(dt: number)
 		if not model.Parent then
 			penPets[model] = nil
 		elseif (info.home.Position - camPos).Magnitude < 260 then
+			local dist = (info.pos - camPos).Magnitude
+			local animating = info.rig ~= nil and dist < MID_DIST and (dist < NEAR_DIST or frame % 3 == 0)
+			local rootCF: CFrame
+			local mode = 'idle'
 			if info.center and info.radius and info.radius > 1 then
 				if t > info.nextMove and t > info.moveEnd then
 					local angle = math.random() * math.pi * 2
@@ -277,16 +314,27 @@ local function update(dt: number)
 					end
 					info.pos = pos
 					local hop = math.abs(math.sin(a * math.pi * 3)) * 0.4
-					(model :: Model):PivotTo(CFrame.new(pos + Vector3.new(0, 0.05 + hop, 0)) * CFrame.Angles(0, info.yaw, 0))
+					rootCF = CFrame.new(pos + Vector3.new(0, 0.05 + hop, 0)) * CFrame.Angles(0, info.yaw, 0)
+					mode = 'walk'
 				else
 					local hop = math.abs(math.sin(t * 2.2 + info.phase)) * 0.3
 					local sway = math.sin(t * 1.1 + info.phase) * 0.16
-					(model :: Model):PivotTo(CFrame.new(info.pos + Vector3.new(0, 0.04 + hop, 0)) * CFrame.Angles(0, info.yaw + sway, 0))
+					rootCF = CFrame.new(info.pos + Vector3.new(0, 0.04 + hop, 0)) * CFrame.Angles(0, info.yaw + sway, 0)
+					if (t + info.phase) % 7 < 1.4 then
+						mode = 'eat'
+					elseif (t + info.phase) % 13 < 2 then
+						mode = 'celebrate'
+					end
 				end
 			else
 				local hop = math.abs(math.sin(t * 2.2 + info.phase)) * 0.45
 				local sway = math.sin(t * 1.1 + info.phase) * 0.18
-				(model :: Model):PivotTo(info.home * CFrame.new(0, hop, 0) * CFrame.Angles(0, sway, 0))
+				rootCF = info.home * CFrame.new(0, hop, 0) * CFrame.Angles(0, sway, 0)
+			end
+			if animating then
+				PetAnimator.pose(info.rig, rootCF, mode, t)
+			elseif dist < 260 and (frame % 4 == 0 or info.rig == nil) then
+				(model :: Model):PivotTo(rootCF)
 			end
 		end
 	end
@@ -295,7 +343,21 @@ local function update(dt: number)
 		if not model.Parent then
 			showPets[model] = nil
 		elseif (info.pivot.Position - camPos).Magnitude < 260 then
-			(model :: Model):PivotTo(info.pivot * CFrame.Angles(0, t * 0.7 + info.phase, 0))
+			local rootCF = info.pivot * CFrame.Angles(0, t * 0.7 + info.phase, 0)
+			if info.rig and (info.pivot.Position - camPos).Magnitude < MID_DIST then
+				PetAnimator.pose(info.rig, rootCF, 'celebrate', t)
+			else
+				(model :: Model):PivotTo(rootCF)
+			end
+		end
+	end
+
+	for model, info in wildPets do
+		if not model.Parent then
+			wildPets[model] = nil
+		elseif info.rig and (model:GetPivot().Position - camPos).Magnitude < MID_DIST then
+			local rootCF = (model :: Model):GetPivot()
+			PetAnimator.pose(info.rig, rootCF, 'idle', t)
 		end
 	end
 
@@ -443,7 +505,7 @@ local function update(dt: number)
 		end
 	end
 
-	updateCompanions(dt, t)
+	updateCompanions(dt, t, camPos)
 
 	if camera then
 		local dust = ensureAmbient()
@@ -452,23 +514,21 @@ local function update(dt: number)
 end
 
 function WorldFx.start()
-	local addedPen = CollectionService:GetInstanceAddedSignal('PenPet')
-	addedPen:Connect(addPenPet)
-	local addedShow = CollectionService:GetInstanceAddedSignal('ShowPet')
-	addedShow:Connect(addShowPet)
-	local addedIdle = CollectionService:GetInstanceAddedSignal('IdlePart')
-	addedIdle:Connect(addIdlePart)
-	local addedBob = CollectionService:GetInstanceAddedSignal('BobPart')
-	addedBob:Connect(addBob)
-	local addedSpin = CollectionService:GetInstanceAddedSignal('SpinPart')
-	addedSpin:Connect(addSpin)
-	local addedFlicker = CollectionService:GetInstanceAddedSignal('FlickerLight')
-	addedFlicker:Connect(addFlicker)
+	CollectionService:GetInstanceAddedSignal('PenPet'):Connect(addPenPet)
+	CollectionService:GetInstanceAddedSignal('ShowPet'):Connect(addShowPet)
+	CollectionService:GetInstanceAddedSignal('WildPet'):Connect(addWildPet)
+	CollectionService:GetInstanceAddedSignal('IdlePart'):Connect(addIdlePart)
+	CollectionService:GetInstanceAddedSignal('BobPart'):Connect(addBob)
+	CollectionService:GetInstanceAddedSignal('SpinPart'):Connect(addSpin)
+	CollectionService:GetInstanceAddedSignal('FlickerLight'):Connect(addFlicker)
 	for _, model in CollectionService:GetTagged('PenPet') do
 		addPenPet(model)
 	end
 	for _, model in CollectionService:GetTagged('ShowPet') do
 		addShowPet(model)
+	end
+	for _, model in CollectionService:GetTagged('WildPet') do
+		addWildPet(model)
 	end
 	for _, model in CollectionService:GetTagged('IdlePart') do
 		addIdlePart(model)

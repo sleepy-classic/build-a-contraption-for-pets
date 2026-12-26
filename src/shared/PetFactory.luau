@@ -450,7 +450,7 @@ local function extraBlock(name: string, color: Color3, material: Enum.Material, 
 	return p
 end
 
-local function addHat(model: Model, hatId: string, spec: Spec, cell: number, addExtra: (string, Color3, Enum.Material, Vector3, CFrame, string, Vector3?, number?) -> Part)
+local function addHat(_model: Model, hatId: string, spec: Spec, cell: number, addExtra: (string, Color3, Enum.Material, Vector3, CFrame, string, Vector3?, number?) -> Part)
 	local z = -cell * 1.8
 	local top = spec.headTop * cell
 	local pivot = if spec.joints.head then v3(spec.joints.head) * cell else Vector3.new(0, spec.headY * cell, -cell)

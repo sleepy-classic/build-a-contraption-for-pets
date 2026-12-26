@@ -551,7 +551,26 @@ local function layoutPills(items: { any }, cardW: number)
 	for _, pill in visible do
 		total += pill.Size.X.Offset
 	end
-	local x = math.floor((cardW - total) / 2)
+	local available = cardW - 16
+	if total > available then
+		local shrink = available / total
+		for _, pill in visible do
+			pill.TextScaled = true
+			pill.Size = UDim2.fromOffset(math.max(30, math.floor(pill.Size.X.Offset * shrink)), 24)
+		end
+		total = gap * math.max(0, #visible - 1)
+		for _, pill in visible do
+			total += pill.Size.X.Offset
+		end
+	else
+		for _, pill in visible do
+			pill.TextScaled = false
+		end
+	end
+	local x = math.floor(math.min(8, (cardW - total) / 2))
+	if total < available then
+		x = math.floor((cardW - total) / 2)
+	end
 	for _, pill in visible do
 		pill.Position = UDim2.fromOffset(x, 22)
 		x += pill.Size.X.Offset + gap
@@ -1523,6 +1542,8 @@ local function playOwnSequence(base: Instance, payload: any)
 		local grow = TweenService:Create(orb, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = Vector3.new(1.5, 1.5, 1.5) })
 		grow:Play()
 		grow.Completed:Wait()
+		ringPuff(origin + WorldCfg.launcherMouth, color, lowFx)
+		spawnSparks(origin + WorldCfg.launcherMouth, color, 8, lowFx)
 		if cam then
 			aimCamera(cam, wideShot(origin, 0), 64)
 		end
@@ -1551,6 +1572,10 @@ local function playOwnSequence(base: Instance, payload: any)
 		end
 		flyOrb(orb, CFrame.new(origin + WorldCfg.catcherMouth + Vector3.new(0, 1.2, 0)), 0.16, 1.6)
 		ringPuff(origin + WorldCfg.catcherMouth, color, lowFx)
+		burstFlash(origin + WorldCfg.catcherMouth + Vector3.new(0, 1.2, 0), color, 6, 0.25)
+		if cam and shakeOn then
+			cam.shake = math.max(cam.shake, 0.16)
+		end
 		orb:Destroy()
 
 		for index, roll in rolls do

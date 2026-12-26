@@ -641,8 +641,9 @@ displayCard = function(desc: any)
 			timerBar.BackgroundColor3 = rarityDef.color
 			timerBar.Size = UDim2.fromScale(1, 1)
 			if not Client.reducedMotion() then
-				timerTween = TweenService:Create(timerBar, TweenInfo.new(36, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0, 1) })
-				timerTween:Play()
+				local tween = TweenService:Create(timerBar, TweenInfo.new(36, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0, 1) })
+				timerTween = tween
+				tween:Play()
 			end
 		end
 		local notes: { string } = {}
@@ -1159,8 +1160,8 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 	playRaritySting(rarityIndex)
 	if cam then
 		aimCamera(cam, CFrame.lookAt(popPos + Vector3.new(12, 5, 20), popPos + Vector3.new(0, -1, 0)), 56)
-		if shakeOn and rarityIndex >= 5 then
-			cam.shake = 0.45 + 0.12 * (rarityIndex - 5)
+		if shakeOn then
+			cam.shake = math.max(cam.shake, 0.16 + 0.055 * rarityIndex)
 		end
 	end
 	if rarityIndex >= 3 or isCrit then

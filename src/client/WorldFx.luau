@@ -51,6 +51,9 @@ local function addPenPet(model: Instance)
 		nextMove = os.clock() + math.random() * 3,
 		yaw = 0,
 		phase = model:GetAttribute('Phase') or math.random() * 6,
+		emote = 'idle',
+		emoteEnd = 0,
+		nextEmote = os.clock() + 2 + math.random() * 5,
 		rig = rigOf(model),
 		mode = 'idle',
 	}
@@ -323,7 +326,19 @@ local function update(dt: number)
 					local hop = math.abs(math.sin(t * 2.2 + info.phase)) * 0.3
 					local sway = math.sin(t * 1.1 + info.phase) * 0.16
 					rootCF = CFrame.new(info.pos + Vector3.new(0, 0.04 + hop, 0)) * CFrame.Angles(0, info.yaw + sway, 0)
-					if (t + info.phase) % 7 < 1.4 then
+					if t > info.nextEmote then
+						local picks = { 'sniff', 'jump', 'celebrate', 'eat' }
+						info.emote = picks[math.random(1, #picks)]
+						info.emoteEnd = t + 1.0 + math.random() * 1.4
+						info.nextEmote = info.emoteEnd + 3.0 + math.random() * 6.0
+					end
+					if t < info.emoteEnd then
+						mode = info.emote
+						if mode == 'jump' then
+							local jumpHop = math.abs(math.sin(t * 8 + info.phase)) * 0.55
+							rootCF = rootCF * CFrame.new(0, jumpHop, 0)
+						end
+					elseif (t + info.phase) % 7 < 1.4 then
 						mode = 'eat'
 					elseif (t + info.phase) % 13 < 2 then
 						mode = 'celebrate'

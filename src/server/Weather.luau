@@ -26,68 +26,72 @@ end
 function Weather.apply(def: any?)
 	local cc = Lighting:FindFirstChild('SkyTint')
 	local id = if def then def.id else 'clear'
+	if cc and cc:IsA('ColorCorrectionEffect') then
+		cc.Brightness = 0
+		cc.Contrast = 0.08
+	end
 	if id == 'rain' then
 		Lighting.ClockTime = 15.2
-		Lighting.Brightness = 2.0
+		Lighting.Brightness = 1.9
 		if cc and cc:IsA('ColorCorrectionEffect') then
 			cc.TintColor = Color3.fromRGB(214, 226, 246)
-			cc.Saturation = 0.06
+			cc.Saturation = 0.08
 		end
 	elseif id == 'rainbow' then
 		Lighting.ClockTime = 14.2
-		Lighting.Brightness = 2.7
+		Lighting.Brightness = 2.2
 		if cc and cc:IsA('ColorCorrectionEffect') then
 			cc.TintColor = Color3.fromRGB(255, 244, 255)
-			cc.Saturation = 0.28
+			cc.Saturation = 0.24
 		end
 	elseif id == 'stars' then
 		Lighting.ClockTime = 21.5
-		Lighting.Brightness = 1.8
+		Lighting.Brightness = 1.5
 		if cc and cc:IsA('ColorCorrectionEffect') then
 			cc.TintColor = Color3.fromRGB(214, 222, 255)
-			cc.Saturation = 0.22
+			cc.Saturation = 0.2
 		end
 	elseif id == 'storm' then
 		Lighting.ClockTime = 19.2
-		Lighting.Brightness = 1.7
+		Lighting.Brightness = 1.4
 		if cc and cc:IsA('ColorCorrectionEffect') then
 			cc.TintColor = Color3.fromRGB(200, 214, 255)
 			cc.Saturation = 0.12
 		end
 	elseif id == 'night' then
 		Lighting.ClockTime = 0.4
-		Lighting.Brightness = 1.9
+		Lighting.Brightness = 1.6
 		if cc and cc:IsA('ColorCorrectionEffect') then
 			cc.TintColor = Color3.fromRGB(210, 224, 255)
-			cc.Saturation = 0.2
+			cc.Saturation = 0.18
 		end
 	elseif id == 'fog' then
 		Lighting.ClockTime = 10.4
-		Lighting.Brightness = 2.1
+		Lighting.Brightness = 1.8
 		if cc and cc:IsA('ColorCorrectionEffect') then
 			cc.TintColor = Color3.fromRGB(240, 246, 255)
-			cc.Saturation = 0.06
+			cc.Saturation = 0.08
 		end
 	elseif id == 'meteor' then
 		Lighting.ClockTime = 20.4
-		Lighting.Brightness = 1.9
+		Lighting.Brightness = 1.5
 		if cc and cc:IsA('ColorCorrectionEffect') then
 			cc.TintColor = Color3.fromRGB(235, 220, 255)
-			cc.Saturation = 0.25
+			cc.Saturation = 0.2
 		end
 	elseif id == 'aurora' then
 		Lighting.ClockTime = 22.5
-		Lighting.Brightness = 2.0
+		Lighting.Brightness = 1.6
 		if cc and cc:IsA('ColorCorrectionEffect') then
 			cc.TintColor = Color3.fromRGB(200, 255, 235)
-			cc.Saturation = 0.3
+			cc.Saturation = 0.22
 		end
 	else
-		Lighting.ClockTime = 13.6
-		Lighting.Brightness = 3.2
+		Lighting.ClockTime = 14.0
+		Lighting.Brightness = 2.1
 		if cc and cc:IsA('ColorCorrectionEffect') then
-			cc.TintColor = Color3.fromRGB(255, 250, 240)
-			cc.Saturation = 0.42
+			cc.TintColor = Color3.fromRGB(255, 252, 246)
+			cc.Saturation = 0.22
 		end
 	end
 end

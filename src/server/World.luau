@@ -123,7 +123,7 @@ local function block(name: string, size: Vector3, color: Color3, material: Enum.
 		material = Enum.Material.SmoothPlastic
 	end
 	if material ~= Enum.Material.Neon and material ~= Enum.Material.Glass then
-		color = color:Lerp(Color3.new(1, 1, 1), 0.12)
+		color = color:Lerp(Color3.new(1, 1, 1), 0.05)
 	end
 	local p = newPart(name, Enum.PartType.Block, size, color, material, cf, parent)
 	if collide then
@@ -1603,8 +1603,8 @@ local function buildHub()
 	buildRainbow(origin + Vector3.new(0, 0.6, -84), 60, folder)
 	for i = 1, 8 do
 		local a = i * 0.8 + 0.3
-		local r = 150 + (i % 3) * 40
-		cloudCluster(origin + Vector3.new(math.cos(a) * r, 10 + (i % 4) * 12, math.sin(a) * r), 24 + (i % 2) * 10, folder, 0.12)
+		local r = 170 + (i % 3) * 40
+		cloudCluster(origin + Vector3.new(math.cos(a) * r, 34 + (i % 4) * 16, math.sin(a) * r), 18 + (i % 2) * 6, folder, 0.32)
 	end
 
 	for i = 1, 12 do
@@ -2047,43 +2047,43 @@ function World.setup()
 		effects.Parent = Workspace
 	end
 
-	Lighting.ClockTime = 13.6
-	Lighting.Brightness = 3.2
-	Lighting.Ambient = Color3.fromRGB(150, 162, 214)
-	Lighting.OutdoorAmbient = Color3.fromRGB(206, 214, 250)
+	Lighting.ClockTime = 14.0
+	Lighting.Brightness = 2.1
+	Lighting.Ambient = Color3.fromRGB(104, 116, 166)
+	Lighting.OutdoorAmbient = Color3.fromRGB(162, 172, 212)
 	Lighting.GlobalShadows = true
-	Lighting.EnvironmentDiffuseScale = 0.7
-	Lighting.EnvironmentSpecularScale = 0.9
-	Lighting.ExposureCompensation = 0.42
-	Lighting.GeographicLatitude = 12
+	Lighting.EnvironmentDiffuseScale = 0.4
+	Lighting.EnvironmentSpecularScale = 0.2
+	Lighting.ExposureCompensation = 0.05
+	Lighting.GeographicLatitude = 15
 
 	local atmosphere: any = Lighting:FindFirstChildOfClass('Atmosphere')
 	if not atmosphere then
 		atmosphere = Instance.new('Atmosphere')
 	end
-	atmosphere.Density = 0.22
-	atmosphere.Offset = 0.2
-	atmosphere.Color = Color3.fromRGB(196, 226, 255)
-	atmosphere.Decay = Color3.fromRGB(255, 196, 222)
-	atmosphere.Glare = 0.55
-	atmosphere.Haze = 0.18
+	atmosphere.Density = 0.26
+	atmosphere.Offset = 0.22
+	atmosphere.Color = Color3.fromRGB(186, 218, 250)
+	atmosphere.Decay = Color3.fromRGB(255, 206, 226)
+	atmosphere.Glare = 0.22
+	atmosphere.Haze = 0.12
 	atmosphere.Parent = Lighting
 
 	local bloom: any = Lighting:FindFirstChildOfClass('BloomEffect')
 	if not bloom then
 		bloom = Instance.new('BloomEffect')
 	end
-	bloom.Intensity = 0.4
-	bloom.Size = 26
-	bloom.Threshold = 1.05
+	bloom.Intensity = 0.16
+	bloom.Size = 18
+	bloom.Threshold = 1.35
 	bloom.Parent = Lighting
 
 	local rays: any = Lighting:FindFirstChildOfClass('SunRaysEffect')
 	if not rays then
 		rays = Instance.new('SunRaysEffect')
 	end
-	rays.Intensity = 0.24
-	rays.Spread = 0.72
+	rays.Intensity = 0.1
+	rays.Spread = 0.58
 	rays.Parent = Lighting
 
 	local cc: any = Lighting:FindFirstChild('SkyTint')
@@ -2092,10 +2092,10 @@ function World.setup()
 		cc.Name = 'SkyTint'
 		cc.Parent = Lighting
 	end
-	cc.Brightness = 0.12
-	cc.Contrast = 0.14
-	cc.Saturation = 0.42
-	cc.TintColor = Color3.fromRGB(255, 250, 240)
+	cc.Brightness = 0
+	cc.Contrast = 0.08
+	cc.Saturation = 0.22
+	cc.TintColor = Color3.fromRGB(255, 252, 246)
 
 	local oldToon = Workspace:FindFirstChild('ToonSky')
 	if oldToon then
@@ -2107,8 +2107,8 @@ function World.setup()
 	addCartoonSun(toon, Vector3.new(0, 800, -320))
 	for i = 1, 6 do
 		local a = i * 1.05
-		local r = 320 + (i % 3) * 90
-		cloudCluster(Vector3.new(math.cos(a) * r, 560 + (i % 3) * 50, math.sin(a) * r - 160), 60 + (i % 2) * 24, toon, 0.05)
+		local r = 360 + (i % 3) * 90
+		cloudCluster(Vector3.new(math.cos(a) * r, 600 + (i % 3) * 50, math.sin(a) * r - 160), 44 + (i % 2) * 16, toon, 0.35)
 	end
 
 	buildHub()
@@ -2421,10 +2421,10 @@ function World.createBase(slot: number, userId: number): Folder
 	addBaseMountain(origin, Vector3.new(-72, 0, 0), base)
 	addBaseTreehouse(origin, Vector3.new(76, 0, 40), base)
 	addSecretGarden(origin, Vector3.new(18, 0, 76), base)
-	for i = 1, 5 do
+	for i = 1, 4 do
 		local a = i * 1.25 + 0.4
-		local r = 128 + (i % 2) * 16
-		cloudCluster(origin + Vector3.new(math.cos(a) * r, 24 + (i % 3) * 16, math.sin(a) * r), 20 + (i % 2) * 8, base, 0.15)
+		local r = 150 + (i % 2) * 16
+		cloudCluster(origin + Vector3.new(math.cos(a) * r, 52 + (i % 3) * 14, math.sin(a) * r), 16 + (i % 2) * 6, base, 0.34)
 	end
 	signBoard(base, origin + Vector3.new(-6, 8.95, 36), Vector3.new(9.2, 1.9, 0.4), 0, ownerName, 'Welcome to the workshop', skin.accent)
 

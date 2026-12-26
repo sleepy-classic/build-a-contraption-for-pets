@@ -345,13 +345,7 @@ local function ensureConfetti(): ParticleEmitter?
 		NumberSequenceKeypoint.new(0, 0.05),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	emitter.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 138, 176)),
-		ColorSequenceKeypoint.new(0.25, Color3.fromRGB(120, 220, 255)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 224, 120)),
-		ColorSequenceKeypoint.new(0.75, Color3.fromRGB(150, 255, 170)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 160, 255)),
-	})
+	emitter.Color = ColorSequence.new(Color3.fromRGB(255, 138, 176), Color3.fromRGB(120, 220, 255))
 	emitter.LightEmission = 0.8
 	emitter.Parent = part
 	confettiPart = part

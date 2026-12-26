@@ -356,9 +356,15 @@ function Ui.button(parent: Instance, opts: any): TextButton
 	button.ZIndex = opts.z or 4
 	button.Active = true
 	Ui.corner(button, opts.corner or Theme.radius.button)
-	local strokeTransparency = opts.strokeTransparency or 0.35
+	local strokeTransparency = opts.strokeTransparency or 0.05
 	if opts.stroke ~= false then
-		Ui.stroke(button, opts.strokeColor or Theme.white, strokeTransparency, opts.strokeThickness or 2.5)
+		Ui.stroke(button, opts.strokeColor or Theme.line, strokeTransparency, opts.strokeThickness or 3)
+	end
+	local baseColor = opts.color or Theme.sky
+	button.TextStrokeTransparency = if opts.textStroke == false then 1 else 0.25
+	button.TextStrokeColor3 = Theme.line
+	if opts.gradient ~= false then
+		Ui.gradient(button, baseColor:Lerp(Color3.new(1, 1, 1), 0.26), baseColor:Lerp(Color3.new(0, 0, 0), 0.08), 90)
 	end
 	button:SetAttribute('BaseStroke', strokeTransparency)
 	scaleOf(button)

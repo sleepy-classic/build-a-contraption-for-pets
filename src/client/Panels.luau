@@ -112,7 +112,7 @@ local function card(height: number): Frame
 		BorderSizePixel = 0,
 	})
 	Ui.corner(row, Theme.radius.row)
-	Ui.stroke(row, Theme.line, 0.15, 2)
+	Ui.stroke(row, Theme.line, 0.05, 2.5)
 	return row
 end
 
@@ -3381,8 +3381,8 @@ function Panels.build()
 	sheetScale = Instance.new('UIScale')
 	sheetScale.Parent = sheet
 	Ui.corner(sheet, Theme.radius.panel)
-	Ui.stroke(sheet, Theme.line, 0.1, 3)
-	Ui.gradient(sheet, Theme.paper, Color3.fromRGB(52, 66, 154), 115)
+	Ui.stroke(sheet, Theme.line, 0.0, 4)
+	Ui.gradient(sheet, Theme.paper, Color3.fromRGB(74, 52, 198), 115)
 
 	local header = Ui.new('Frame', { Name = 'Header', Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1, Parent = sheet })
 	badge = Ui.new('Frame', { Name = 'Badge', Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(14, 13), BackgroundColor3 = Theme.paperAlt, BorderSizePixel = 0, Parent = header })

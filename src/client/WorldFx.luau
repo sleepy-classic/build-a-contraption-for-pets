@@ -272,7 +272,8 @@ local function updateCompanions(dt: number, t: number, camPos: Vector3)
 			local hop = math.abs(math.sin(t * 6)) * (if moving then 0.4 else 0.14)
 			local rootCF = CFrame.new(newPos.X, charRoot.Position.Y - 2.9 + hop, newPos.Z) * CFrame.Angles(0, entry.yaw, 0)
 			if entry.rig and (entry.pos - camPos).Magnitude < MID_DIST then
-				PetAnimator.pose(entry.rig, rootCF, if moving then 'run' else 'idle', t)
+				local compMode = if moving then 'run' elseif (t + entry.yaw) % 11 < 1.4 then 'wave' else 'idle'
+				PetAnimator.pose(entry.rig, rootCF, compMode, t)
 			else
 				entry.model:PivotTo(rootCF)
 			end
@@ -329,21 +330,27 @@ local function update(dt: number)
 					local sway = math.sin(t * 1.1 + info.phase) * 0.16
 					rootCF = CFrame.new(info.pos + Vector3.new(0, 0.04 + hop, 0)) * CFrame.Angles(0, info.yaw + sway, 0)
 					if t > info.nextEmote then
-						local picks = { 'sniff', 'jump', 'celebrate', 'eat' }
+						local picks = { 'sniff', 'jump', 'celebrate', 'eat', 'dance', 'spin', 'wave', 'dance', 'celebrate', 'backflip' }
 						info.emote = picks[math.random(1, #picks)]
-						info.emoteEnd = t + 1.0 + math.random() * 1.4
-						info.nextEmote = info.emoteEnd + 3.0 + math.random() * 6.0
+						local longMove = info.emote == 'dance' or info.emote == 'celebrate' or info.emote == 'spin' or info.emote == 'backflip'
+						info.emoteEnd = t + (if longMove then 1.6 + math.random() * 1.2 else 1.0 + math.random() * 0.8)
+						info.nextEmote = info.emoteEnd + 1.8 + math.random() * 4.0
 					end
 					if t < info.emoteEnd then
 						mode = info.emote
 						if mode == 'jump' then
-							local jumpHop = math.abs(math.sin(t * 8 + info.phase)) * 0.55
+							local jumpHop = math.abs(math.sin(t * 8 + info.phase)) * 0.6
 							rootCF = rootCF * CFrame.new(0, jumpHop, 0)
+						elseif mode == 'backflip' then
+							local flipHop = math.abs(math.sin((t - (info.emoteEnd - 1.6)) * 5)) * 0.5
+							rootCF = rootCF * CFrame.new(0, flipHop, 0)
 						end
 					elseif (t + info.phase) % 7 < 1.4 then
 						mode = 'eat'
 					elseif (t + info.phase) % 13 < 2 then
 						mode = 'celebrate'
+					elseif (t + info.phase) % 19 < 2.2 then
+						mode = 'dance'
 					end
 				end
 			else
@@ -351,8 +358,12 @@ local function update(dt: number)
 				local sway = math.sin(t * 1.1 + info.phase) * 0.18
 				rootCF = info.home * CFrame.new(0, hop, 0) * CFrame.Angles(0, sway, 0)
 			end
-			if parade and t >= info.moveEnd then
+			if parade then
 				mode = 'celebrate'
+				if t >= info.moveEnd then
+					local beat = math.floor(t * 0.6 + info.phase) % 3
+					mode = if beat == 0 then 'celebrate' elseif beat == 1 then 'dance' else 'spin'
+				end
 			end
 			if animating then
 				PetAnimator.pose(info.rig, rootCF, mode, t)
@@ -366,9 +377,11 @@ local function update(dt: number)
 		if not model.Parent then
 			showPets[model] = nil
 		elseif (info.pivot.Position - camPos).Magnitude < 260 then
-			local rootCF = info.pivot * CFrame.Angles(0, t * 0.7 + info.phase, 0)
+			local rootCF = info.pivot * CFrame.Angles(0, t * 0.5 + info.phase, 0) * CFrame.new(0, math.abs(math.sin(t * 2.4 + info.phase)) * 0.16, 0)
 			if info.rig and (info.pivot.Position - camPos).Magnitude < MID_DIST then
-				PetAnimator.pose(info.rig, rootCF, 'celebrate', t)
+				local showMode = math.floor(t * 0.35 + info.phase) % 4
+				local emote = if showMode == 0 then 'celebrate' elseif showMode == 1 then 'dance' elseif showMode == 2 then 'spin' else 'wave'
+				PetAnimator.pose(info.rig, rootCF, emote, t)
 			else
 				(model :: Model):PivotTo(rootCF)
 			end

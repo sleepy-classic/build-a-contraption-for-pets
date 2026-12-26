@@ -53,6 +53,9 @@ local announceToken = 0
 local toastHolder: Frame
 local coinsTarget = 0
 local coinsShown = 0
+local hudScale = 1
+local coinPunch = 0
+local lastCoinsTarget = 0
 local compact = false
 local verticalNav = false
 
@@ -79,7 +82,7 @@ local function glassCard(name: string, parent: Instance, color: Color3?, transpa
 		Parent = parent,
 	})
 	Ui.corner(frame, Theme.radius.card)
-	Ui.stroke(frame, Theme.glassStroke, Theme.glassStrokeTransparency, 2)
+	Ui.stroke(frame, Theme.glassStroke, Theme.glassStrokeTransparency, 3)
 	return frame
 end
 
@@ -105,6 +108,8 @@ local function buildWallet(parent: Frame)
 			font = Theme.fontDisplay,
 			color = Theme.white,
 		})
+		label.TextStrokeTransparency = 0.2
+		label.TextStrokeColor3 = Theme.line
 		if def.key == 'coins' then
 			coinsLabel = label
 		elseif def.key == 'luck' then
@@ -126,10 +131,10 @@ local function buildTopRight(parent: Frame)
 		kind = 'gift',
 		size = 44,
 		position = UDim2.fromOffset(0, 0),
-		color = Theme.glass,
-		transparency = 0.2,
-		iconColor = Theme.gold,
-		iconSize = 22,
+		color = Theme.gold,
+		transparency = 0,
+		iconColor = Theme.onAccent,
+		iconSize = 24,
 		onClick = function()
 			if Client.openPanel then
 				Client.openPanel('rewards')
@@ -141,10 +146,10 @@ local function buildTopRight(parent: Frame)
 		kind = 'gear',
 		size = 44,
 		position = UDim2.fromOffset(50, 0),
-		color = Theme.glass,
-		transparency = 0.2,
+		color = Theme.violet,
+		transparency = 0,
 		iconColor = Theme.white,
-		iconSize = 22,
+		iconSize = 24,
 		onClick = function()
 			if Client.openPanel then
 				Client.openPanel('settings')
@@ -158,10 +163,10 @@ local function buildTopRight(parent: Frame)
 		kind = 'spark',
 		size = 44,
 		position = UDim2.fromOffset(100, 0),
-		color = Theme.glass,
-		transparency = 0.2,
-		iconColor = Theme.sky,
-		iconSize = 22,
+		color = Theme.sky,
+		transparency = 0,
+		iconColor = Theme.white,
+		iconSize = 24,
 		onClick = function()
 			if Client.togglePhoto then
 				Client.togglePhoto()
@@ -174,10 +179,10 @@ local function buildTopRight(parent: Frame)
 		kind = 'note',
 		size = 44,
 		position = UDim2.fromOffset(150, 0),
-		color = Theme.glass,
-		transparency = 0.2,
-		iconColor = Theme.gold,
-		iconSize = 22,
+		color = Theme.pink,
+		transparency = 0,
+		iconColor = Theme.white,
+		iconSize = 24,
 		onClick = function()
 			local state = Client.state
 			if not state or not state.settings then
@@ -195,10 +200,10 @@ local function buildTopRight(parent: Frame)
 		kind = 'compass',
 		size = 44,
 		position = UDim2.fromOffset(200, 0),
-		color = Theme.glass,
-		transparency = 0.2,
-		iconColor = Theme.sky,
-		iconSize = 22,
+		color = Theme.green,
+		transparency = 0,
+		iconColor = Theme.white,
+		iconSize = 24,
 		onClick = function()
 			if Client.openPanel then
 				Client.openPanel('expeditions')
@@ -215,11 +220,12 @@ local function buildNav(parent: Frame)
 	for _, item in NAV_ITEMS do
 		local button = Ui.button(nav, {
 			name = 'Nav_' .. item.key,
-			color = Theme.glass,
-			transparency = 0.2,
+			color = item.color,
+			transparency = 0,
 			corner = Theme.radius.card,
-			strokeColor = Theme.glassStroke,
-			strokeTransparency = Theme.glassStrokeTransparency,
+			strokeColor = Theme.line,
+			strokeTransparency = 0.05,
+			strokeThickness = 3,
 			onClick = function()
 				if Client.openPanel then
 					Client.openPanel(item.panel)
@@ -227,17 +233,20 @@ local function buildNav(parent: Frame)
 			end,
 		})
 		local iconBox = Ui.new('Frame', { Name = 'Icon', Size = UDim2.fromOffset(28, 28), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), BackgroundTransparency = 1, Parent = button })
+		Ui.icon(iconBox, item.kind, 24, Theme.white)
 		local label = Ui.label(button, {
 			name = 'Name',
 			text = item.label,
-			size = UDim2.new(1, 0, 0, 14),
+			size = UDim2.new(1, 0, 0, 15),
 			position = UDim2.new(0.5, 0, 1, -4),
 			anchor = Vector2.new(0.5, 1),
-			textSize = Theme.text.tiny,
+			textSize = Theme.text.small,
 			font = Theme.fontBold,
 			color = Theme.white,
 			alignX = Enum.TextXAlignment.Center,
 		})
+		label.TextStrokeTransparency = 0.2
+		label.TextStrokeColor3 = Theme.line
 		navButtons[item.key] = { button = button, icon = iconBox, label = label, color = item.color }
 		anchorTargets[item.key] = button
 	end
@@ -296,13 +305,19 @@ local function buildEvent(parent: Frame)
 	eventFrame.Visible = false
 	Ui.corner(eventFrame, 15)
 	eventLabel = Ui.label(eventFrame, { text = '', position = UDim2.fromOffset(12, 0), size = UDim2.new(1, -70, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.white })
+	eventLabel.TextStrokeTransparency = 0.2
+	eventLabel.TextStrokeColor3 = Theme.line
 	eventTimer = Ui.label(eventFrame, { text = '', position = UDim2.new(1, -62, 0, 0), size = UDim2.fromOffset(50, 30), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.gold, alignX = Enum.TextXAlignment.Right })
+	eventTimer.TextStrokeTransparency = 0.2
+	eventTimer.TextStrokeColor3 = Theme.line
 
 	boostFrame = glassCard('BoostBanner', parent, Theme.glass, 0.22)
 	boostFrame.Size = UDim2.fromOffset(280, 26)
 	boostFrame.Visible = false
 	Ui.corner(boostFrame, 13)
 	boostLabel = Ui.label(boostFrame, { text = '', position = UDim2.fromOffset(10, 0), size = UDim2.new(1, -20, 1, 0), textSize = 11, font = Theme.fontBold, color = Theme.gold, alignX = Enum.TextXAlignment.Center })
+	boostLabel.TextStrokeTransparency = 0.25
+	boostLabel.TextStrokeColor3 = Theme.line
 end
 
 local function buildOverlay(playerGui: Instance)
@@ -370,6 +385,7 @@ function Hud.layout()
 	compact = h < 480 or w < 800
 	verticalNav = w >= 980 and h >= 540
 	local scale = math.clamp(math.min(w / 860, h / 520), 0.7, 1.05) * Client.uiScale()
+	hudScale = scale
 
 	walletScale.Scale = scale
 	topRightScale.Scale = scale
@@ -562,6 +578,10 @@ function Hud.refresh()
 		return
 	end
 	coinsTarget = state.coins
+	if coinsTarget > lastCoinsTarget and lastCoinsTarget > 0 then
+		coinPunch = 1
+	end
+	lastCoinsTarget = coinsTarget
 	luckLabel.Text = Format.luck(Client.luck())
 	gearsLabel.Text = Format.num(state.gears or 0)
 	petsLabel.Text = tostring(Formula.penUsed(state)) .. '/' .. tostring(Formula.penCapacity(state))
@@ -591,6 +611,11 @@ function Hud.update(dt: number)
 		end
 		coinsLabel.Text = Format.num(coinsShown)
 	end
+	if coinPunch > 0 then
+		coinPunch = math.max(0, coinPunch - dt * 3.2)
+	end
+	walletScale.Scale = hudScale * (1 + coinPunch * coinPunch * 0.09)
+	coinsLabel.TextColor3 = if coinPunch > 0.35 then Theme.gold else Theme.white
 
 	local now = os.clock()
 	local remaining = Client.cooldownEnd - now

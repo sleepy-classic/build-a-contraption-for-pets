@@ -149,7 +149,7 @@ local function getRevealGui(): ScreenGui
 		})
 		Ui.corner(card, 26)
 		revealStroke = Ui.stroke(card, Theme.gold, 0.25, 2.5)
-		Ui.gradient(card, Theme.paper, Color3.fromRGB(24, 32, 68), 120)
+		Ui.gradient(card, Theme.paper, Color3.fromRGB(74, 52, 198), 120)
 		revealScale = Instance.new('UIScale')
 		revealScale.Parent = card
 		revealRarity = Ui.new('Frame', {

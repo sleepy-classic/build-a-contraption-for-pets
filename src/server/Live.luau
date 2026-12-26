@@ -414,6 +414,23 @@ function Live.handleClaim(player: Player, claimId: string): boolean
 		grantQuest(player, state, string.sub(claimId, 7))
 		return true
 	end
+	if string.sub(claimId, 1, 5) == 'gift:' then
+		local index = tonumber(string.sub(claimId, 6))
+		if not index then
+			return true
+		end
+		local gifts = state.flags.gifts
+		local gift = gifts and gifts[index]
+		if not gift then
+			return true
+		end
+		local coins = tonumber(gift.coins) or 0
+		state.coins += coins
+		table.remove(gifts, index)
+		Game.toast(player, 'Gift from ' .. tostring(gift.from) .. ': +' .. Format.num(coins) .. ' coins', 'good')
+		Game.sync(player)
+		return true
+	end
 	if string.sub(claimId, 1, 9) == 'contract:' then
 		local id = string.sub(claimId, 10)
 		local def = Game.contractDef(id)

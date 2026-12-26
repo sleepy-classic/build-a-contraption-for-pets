@@ -15,12 +15,14 @@ local Panels = require(script.Parent.Panels)
 local LaunchFx = require(script.Parent.LaunchFx)
 local WorldFx = require(script.Parent.WorldFx)
 local Tutorial = require(script.Parent.Tutorial)
+local Photo = require(script.Parent.Photo)
 
 local remotes: any = ReplicatedStorage:WaitForChild('Remotes')
 
 Hud.build()
 Panels.build()
 Tutorial.build()
+Photo.build()
 WorldFx.start()
 
 Client.openPanel = function(name: string)
@@ -28,6 +30,7 @@ Client.openPanel = function(name: string)
 end
 Client.closePanel = Panels.close
 Client.replay = LaunchFx.playReplay
+Client.togglePhoto = Photo.toggle
 
 Client.requestLaunch = function()
 	if not Client.state then

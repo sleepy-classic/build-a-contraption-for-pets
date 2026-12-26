@@ -28,6 +28,9 @@ local codes: { [string]: any } = {
 	LAUNCH = { coins = 500 },
 	FIRST50K = { coins = 2500 },
 	CHAIN = { coins = 1200, luckyBalls = 1 },
+	SKYHARBOR = { coins = 8000, gears = 2 },
+	GOLDENPET = { coins = 3000, luckyBalls = 1 },
+	THANKYOU = { coins = 5000 },
 }
 
 local passById: { [string]: any } = {}

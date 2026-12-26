@@ -28,7 +28,49 @@ function Social.handleVisit(player: Player, targetUserId: any)
 	World.teleport(player, targetUserId)
 	state.stats.visits += 1
 	Game.bumpQuest(state, 'visits', 1)
+	local today = os.date('!%Y-%m-%d')
+	local yesterday = os.date('!%Y-%m-%d', os.time() - 86400)
+	if state.flags.lastVisit ~= today then
+		if state.flags.lastVisit == yesterday then
+			state.flags.visitStreak = (state.flags.visitStreak or 0) + 1
+		else
+			state.flags.visitStreak = 1
+		end
+		state.flags.lastVisit = today
+		local reward = 300 + 200 * math.min(state.flags.visitStreak, 7)
+		state.coins += reward
+		Game.toast(player, 'Visit streak ' .. tostring(state.flags.visitStreak) .. '! +' .. Format.num(reward) .. ' coins', 'good')
+	end
 	Game.toast(player, 'Visiting ' .. target.DisplayName .. "'s workshop", 'info')
+	Game.sync(player)
+end
+
+function Social.handleGuest(player: Player, targetUserId: any, text: any)
+	local state = Data.get(player)
+	if not state or type(targetUserId) ~= 'number' or type(text) ~= 'string' then
+		return
+	end
+	local cleaned = string.sub(text, 1, 40)
+	if #cleaned < 2 then
+		return
+	end
+	local target = Players:GetPlayerByUserId(targetUserId)
+	if not target then
+		Game.toast(player, 'That player is no longer here', 'warn')
+		return
+	end
+	local ownerState = Data.get(target)
+	if not ownerState then
+		return
+	end
+	ownerState.flags.guestbook = ownerState.flags.guestbook or {}
+	table.insert(ownerState.flags.guestbook, { from = player.DisplayName, text = cleaned })
+	while #ownerState.flags.guestbook > 8 do
+		table.remove(ownerState.flags.guestbook, 1)
+	end
+	Game.toast(player, 'Signed ' .. target.DisplayName .. "'s guestbook", 'good')
+	Game.toast(target, player.DisplayName .. ' signed your guestbook: ' .. cleaned, 'info')
+	Game.sync(target)
 	Game.sync(player)
 end
 
@@ -51,6 +93,20 @@ function Social.handleLike(player: Player, targetUserId: any)
 		if ownerState then
 			ownerState.coins += 500
 			ownerState.flags.likes = (ownerState.flags.likes or 0) + 1
+			local likes = ownerState.flags.likes
+			local milestone = 0
+			for _, m in { 10, 50, 100, 250 } do
+				if likes >= m then
+					milestone = m
+				end
+			end
+			if milestone > (ownerState.flags.likeMilestone or 0) then
+				ownerState.flags.likeMilestone = milestone
+				local bonus = milestone * 100
+				ownerState.coins += bonus
+				ownerState.gears = (ownerState.gears or 0) + (if milestone >= 50 then 2 else 1)
+				Game.toast(owner, 'Like milestone ' .. tostring(milestone) .. '! +' .. Format.num(bonus) .. ' coins', 'good')
+			end
 			Game.toast(owner, player.DisplayName .. ' liked your workshop! +500 coins', 'good')
 			Game.sync(owner)
 		end

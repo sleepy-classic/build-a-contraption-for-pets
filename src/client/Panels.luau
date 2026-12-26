@@ -877,13 +877,13 @@ local function buildDecorTab()
 	end
 	section('Decor slots')
 	for slot = 1, ExtrasAny.decor.slots do
-		local row = card(64)
-		local label = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -180, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink })
+		local row = card(100)
+		local label = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 8), size = UDim2.new(1, -180, 0, 32), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink, wrapped = true })
 		Ui.button(row, {
 			text = 'Place',
 			size = UDim2.fromOffset(84, 34),
-			position = UDim2.new(1, -102, 0.5, 0),
-			anchor = Vector2.new(1, 0.5),
+			position = UDim2.new(1, -102, 0, 8),
+			anchor = Vector2.new(1, 0),
 			color = Theme.sky,
 			textColor = Theme.onAccent,
 			textSize = Theme.text.small,
@@ -909,8 +909,8 @@ local function buildDecorTab()
 		Ui.button(row, {
 			text = 'Clear',
 			size = UDim2.fromOffset(64, 34),
-			position = UDim2.new(1, -10, 0.5, 0),
-			anchor = Vector2.new(1, 0.5),
+			position = UDim2.new(1, -10, 0, 8),
+			anchor = Vector2.new(1, 0),
 			color = Theme.paperAlt,
 			textColor = Theme.ink,
 			textSize = Theme.text.small,
@@ -918,6 +918,19 @@ local function buildDecorTab()
 				Remotes.MetaAction:FireServer('decor_place', slot, '')
 			end,
 		})
+		local moves = { { 'x-', 'X-' }, { 'x+', 'X+' }, { 'z-', 'Z-' }, { 'z+', 'Z+' }, { 'rot', 'Rotate' } }
+		for mi, move in moves do
+			Ui.button(row, {
+				text = move[2],
+				size = UDim2.fromOffset(if mi == 5 then 76 else 50, 32),
+				position = UDim2.fromOffset(12 + (mi - 1) * 56, 58),
+				color = Theme.violet,
+				textSize = 11,
+				onClick = function()
+					Remotes.MetaAction:FireServer('decor_move', slot, move[1])
+				end,
+			})
+		end
 		onRefresh(function()
 			local state = Client.state
 			if not state then
@@ -1092,10 +1105,10 @@ end
 local function buildRanks()
 	section('Your luck breakdown')
 	local breakdownHolder = Ui.new('Frame', { Name = 'Breakdown', Size = UDim2.new(1, 0, 0, 10), BackgroundTransparency = 1 })
-	local list = Instance.new('UIListLayout')
-	list.Padding = UDim.new(0, 4)
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Parent = breakdownHolder
+	local breakdownLayout = Instance.new('UIListLayout')
+	breakdownLayout.Padding = UDim.new(0, 4)
+	breakdownLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	breakdownLayout.Parent = breakdownHolder
 	addRow(breakdownHolder)
 	onRefresh(function()
 		local st = Client.state
@@ -1881,6 +1894,47 @@ local function buildRewardsTab()
 		Ui.setButtonEnabled(offButton, offer > 0)
 	end)
 	addRow(offRow)
+	section('Gifts from friends')
+	local giftRows: { Frame } = {}
+	local giftLabels: { TextLabel } = {}
+	local giftButtons: { TextButton } = {}
+	for i = 1, 5 do
+		local row = card(48)
+		local label = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -120, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink })
+		local button = Ui.button(row, {
+			text = 'Collect',
+			size = UDim2.fromOffset(88, 32),
+			position = UDim2.new(1, -12, 0.5, 0),
+			anchor = Vector2.new(1, 0.5),
+			color = Theme.gold,
+			textColor = Theme.onAccent,
+			textSize = Theme.text.small,
+			onClick = function()
+				Remotes.ClaimRequest:FireServer('gift:' .. tostring(i))
+			end,
+		})
+		giftRows[i] = row
+		giftLabels[i] = label
+		giftButtons[i] = button
+		addRow(row)
+	end
+	onRefresh(function()
+		local st = Client.state
+		local gifts = if st and st.flags then st.flags.gifts else nil
+		for i = 1, 5 do
+			local gift = gifts and gifts[i]
+			if gift then
+				giftRows[i].Visible = true
+				giftLabels[i].Text = tostring(gift.from) .. ' sent ' .. Format.num(tonumber(gift.coins) or 0) .. ' coins'
+				giftButtons[i].Text = 'Collect'
+				Ui.setButtonEnabled(giftButtons[i], true)
+			else
+				giftRows[i].Visible = i == 1
+				giftLabels[i].Text = if i == 1 then 'No gifts yet. Send one from the Sky Board!' else ''
+				Ui.setButtonEnabled(giftButtons[i], false)
+			end
+		end
+	end)
 	section('Daily Reward')
 	local dailyRow = card(78)
 	local dailyInfo = Ui.label(dailyRow, { text = '', position = UDim2.fromOffset(14, 10), size = UDim2.new(1, -122, 0, 58), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink, wrapped = true })
@@ -2466,13 +2520,13 @@ local function buildVisit()
 		end
 		table.clear(visitRows)
 		for _, player in players do
-			local row = card(56)
-			Ui.label(row, { name = 'Name', text = player.DisplayName, position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -220, 1, 0), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
+			local row = card(100)
+			Ui.label(row, { name = 'Name', text = player.DisplayName, position = UDim2.fromOffset(14, 10), size = UDim2.new(1, -220, 0, 22), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
 			Ui.button(row, {
 				text = 'Trade',
 				size = UDim2.fromOffset(60, 34),
-				position = UDim2.new(1, -188, 0.5, 0),
-				anchor = Vector2.new(1, 0.5),
+				position = UDim2.new(1, -188, 0, 10),
+				anchor = Vector2.new(1, 0),
 				color = Theme.violet,
 				textSize = Theme.text.small,
 				onClick = function()
@@ -2485,8 +2539,8 @@ local function buildVisit()
 			Ui.button(row, {
 				text = 'Like',
 				size = UDim2.fromOffset(56, 34),
-				position = UDim2.new(1, -122, 0.5, 0),
-				anchor = Vector2.new(1, 0.5),
+				position = UDim2.new(1, -122, 0, 10),
+				anchor = Vector2.new(1, 0),
 				color = Theme.gold,
 				textColor = Theme.onAccent,
 				textSize = Theme.text.small,
@@ -2497,8 +2551,8 @@ local function buildVisit()
 			Ui.button(row, {
 				text = 'Visit',
 				size = UDim2.fromOffset(64, 34),
-				position = UDim2.new(1, -12, 0.5, 0),
-				anchor = Vector2.new(1, 0.5),
+				position = UDim2.new(1, -12, 0, 10),
+				anchor = Vector2.new(1, 0),
 				color = Theme.sky,
 				textColor = Theme.onAccent,
 				textSize = Theme.text.small,
@@ -2507,12 +2561,55 @@ local function buildVisit()
 					Panels.close()
 				end,
 			})
+			Ui.button(row, {
+				text = 'Gift ' .. Format.num(ExtrasAny.gifts.coinCost),
+				size = UDim2.fromOffset(136, 34),
+				position = UDim2.fromOffset(12, 56),
+				color = Theme.gold,
+				textColor = Theme.onAccent,
+				textSize = Theme.text.small,
+				onClick = function()
+					if player.UserId ~= Client.player.UserId then
+						Remotes.MetaAction:FireServer('gift', player.UserId)
+					end
+				end,
+			})
+			Ui.button(row, {
+				text = 'Wave + sign',
+				size = UDim2.fromOffset(136, 34),
+				position = UDim2.fromOffset(156, 56),
+				color = Theme.pink,
+				textSize = Theme.text.small,
+				onClick = function()
+					if player.UserId ~= Client.player.UserId then
+						Remotes.MetaAction:FireServer('guest', player.UserId, 'Waved at your workshop!')
+					end
+				end,
+			})
 			addRow(row)
 			visitRows[player.UserId] = row
 		end
 	end
 	onRefresh(refreshVisit)
 	refreshVisit()
+	section('Your guestbook')
+	local bookLabel = Ui.label(content, { text = '', size = UDim2.new(1, -8, 0, 30), position = UDim2.fromOffset(4, 6), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true })
+	addRow(bookLabel)
+	onRefresh(function()
+		local st = Client.state
+		local book = if st and st.flags then st.flags.guestbook else nil
+		if book and #book > 0 then
+			local lines: { string } = {}
+			for _, note in book do
+				table.insert(lines, tostring(note.from) .. ': ' .. tostring(note.text))
+			end
+			bookLabel.Text = table.concat(lines, '\n')
+			bookLabel.Size = UDim2.new(1, -8, 0, 18 * #book + 10)
+		else
+			bookLabel.Text = 'No notes yet. Wave at a friend to sign their guestbook and they will sign yours!'
+			bookLabel.Size = UDim2.new(1, -8, 0, 30)
+		end
+	end)
 end
 
 local builders: { [string]: () -> () } = {

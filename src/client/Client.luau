@@ -28,6 +28,7 @@ local Client = {
 	openPanel = nil :: ((string) -> ())?,
 	closePanel = nil :: (() -> ())?,
 	replay = nil :: ((any) -> ())?,
+	togglePhoto = nil :: (() -> ())?,
 }
 
 function Client.onUpdate(fn: () -> ())

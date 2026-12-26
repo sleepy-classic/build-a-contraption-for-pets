@@ -1023,7 +1023,10 @@ local function buildDecor(base: Folder, origin: Vector3, state: any)
 				local model = Instance.new('Model')
 				model.Name = 'Decor_' .. tostring(slot)
 				model.Parent = base
-				local p = origin + offset
+				local saved = if state.decor and state.decor.pos then state.decor.pos[slot] else nil
+				local moveX = if saved then tonumber(saved.x) or 0 else 0
+				local moveZ = if saved then tonumber(saved.z) or 0 else 0
+				local p = origin + offset + Vector3.new(moveX, 0, moveZ)
 				if itemId == 'banner' then
 					block('BannerPole', Vector3.new(0.5, 6.0, 0.5), WOOD, Enum.Material.Wood, CFrame.new(p + Vector3.new(-2.8, 3.0, 0)), model, true)
 					block('BannerPole', Vector3.new(0.5, 6.0, 0.5), WOOD, Enum.Material.Wood, CFrame.new(p + Vector3.new(2.8, 3.0, 0)), model, true)
@@ -1064,6 +1067,11 @@ local function buildDecor(base: Folder, origin: Vector3, state: any)
 						seat.CastShadow = true
 						uprightCyl('CarouselRod', 0.22, 2.6, Color3.fromRGB(255, 208, 70), Enum.Material.Metal, p + Vector3.new(math.cos(a) * 2.7, 3.9, math.sin(a) * 2.7), model)
 					end
+				end
+				local rot = if saved then tonumber(saved.rot) or 0 else 0
+				if rot ~= 0 then
+					local old = model:GetPivot()
+					model:PivotTo(CFrame.new(p) * CFrame.Angles(0, rot, 0) * CFrame.new(-p) * old)
 				end
 			end
 		end
@@ -1172,7 +1180,9 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 	end
 	for slot = 1, ExtrasAny.decor.slots do
 		local slots = if state.decor then state.decor.slots else nil
-		extrasSigParts[#extrasSigParts + 1] = 's' .. tostring(slot) .. ':' .. tostring(if slots then slots[slot] or '' else '')
+		local posTable = if state.decor and state.decor.pos then state.decor.pos[slot] else nil
+		local posText = if posTable then tostring(posTable.x) .. ',' .. tostring(posTable.z) .. ',' .. tostring(posTable.rot) else ''
+		extrasSigParts[#extrasSigParts + 1] = 's' .. tostring(slot) .. ':' .. tostring(if slots then slots[slot] or '' else '') .. '@' .. posText
 	end
 	local extrasSig = table.concat(extrasSigParts, '|')
 	if base:GetAttribute('ExtrasSig') ~= extrasSig then

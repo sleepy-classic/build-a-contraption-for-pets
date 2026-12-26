@@ -1,6 +1,7 @@
 --!strict
 
 local ReplicatedStorage = game:GetService('ReplicatedStorage')
+local Players = game:GetService('Players')
 
 local Shared = ReplicatedStorage:WaitForChild('Shared')
 local Config = Shared:WaitForChild('Config')
@@ -13,6 +14,7 @@ local Data = require(script.Parent.Data)
 local Game = require(script.Parent.Game)
 local World = require(script.Parent.World)
 local Guild = require(script.Parent.Guild)
+local Social = require(script.Parent.Social)
 
 local Meta = {}
 
@@ -315,6 +317,67 @@ local function startGauntlet(player: Player, state: any)
 	Game.sync(player)
 end
 
+local function moveDecor(player: Player, state: any, slot: any, dir: any)
+	if type(slot) ~= 'number' or type(dir) ~= 'string' then
+		return
+	end
+	state.decor = state.decor or { owned = {}, slots = {}, pos = {} }
+	state.decor.pos = state.decor.pos or {}
+	local pos = state.decor.pos[slot] or { x = 0, z = 0, rot = 0 }
+	local x = tonumber(pos.x) or 0
+	local z = tonumber(pos.z) or 0
+	local rot = tonumber(pos.rot) or 0
+	if dir == 'x+' then
+		x += 4
+	elseif dir == 'x-' then
+		x -= 4
+	elseif dir == 'z+' then
+		z += 4
+	elseif dir == 'z-' then
+		z -= 4
+	elseif dir == 'rot' then
+		rot = (rot + math.pi / 4) % (math.pi * 2)
+	else
+		return
+	end
+	state.decor.pos[slot] = { x = math.clamp(x, -64, 64), z = math.clamp(z, -64, 64), rot = rot }
+	World.updateBase(player.UserId, state)
+	Game.sync(player)
+end
+
+local function sendGift(player: Player, state: any, targetUserId: any)
+	if type(targetUserId) ~= 'number' or targetUserId == player.UserId then
+		return
+	end
+	local giftDef = ExtrasAny.gifts
+	local now = os.time()
+	if now - (state.flags.lastGift or 0) < giftDef.cooldown then
+		Game.toast(player, 'Gift recharging', 'warn')
+		return
+	end
+	if state.coins < giftDef.coinCost then
+		Game.toast(player, 'Not enough coins to send a gift', 'warn')
+		return
+	end
+	local target = Players:GetPlayerByUserId(targetUserId)
+	if not target then
+		Game.toast(player, 'That player is no longer here', 'warn')
+		return
+	end
+	local targetState = Data.get(target)
+	if not targetState then
+		return
+	end
+	state.coins -= giftDef.coinCost
+	state.flags.lastGift = now
+	targetState.flags.gifts = targetState.flags.gifts or {}
+	table.insert(targetState.flags.gifts, { from = player.DisplayName, coins = giftDef.amount, at = now })
+	Game.toast(player, 'Sent a gift to ' .. target.DisplayName, 'good')
+	Game.toast(target, player.DisplayName .. ' sent you a gift! Collect it in Rewards', 'good')
+	Game.sync(target)
+	Game.sync(player)
+end
+
 function Meta.handle(player: Player, action: any, a: any, b: any)
 	if type(action) ~= 'string' then
 		return
@@ -349,6 +412,12 @@ function Meta.handle(player: Player, action: any, a: any, b: any)
 		equipTheme(player, state, a)
 	elseif action == 'gauntlet' then
 		startGauntlet(player, state)
+	elseif action == 'decor_move' then
+		moveDecor(player, state, a, b)
+	elseif action == 'gift' then
+		sendGift(player, state, a)
+	elseif action == 'guest' then
+		Social.handleGuest(player, a, b)
 	end
 end
 

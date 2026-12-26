@@ -116,7 +116,7 @@ local function buildWallet(parent: Frame)
 end
 
 local function buildTopRight(parent: Frame)
-	topRight = Ui.new('Frame', { Name = 'TopRight', Size = UDim2.fromOffset(94, 44), BackgroundTransparency = 1, Parent = parent })
+	topRight = Ui.new('Frame', { Name = 'TopRight', Size = UDim2.fromOffset(146, 44), BackgroundTransparency = 1, Parent = parent })
 	topRightScale = Instance.new('UIScale')
 	topRightScale.Parent = topRight
 	local gift = Ui.iconButton(topRight, {
@@ -151,6 +151,22 @@ local function buildTopRight(parent: Frame)
 	})
 	anchorTargets.gift = gift
 	anchorTargets.settings = settings
+	local photo = Ui.iconButton(topRight, {
+		name = 'Photo',
+		kind = 'spark',
+		size = 44,
+		position = UDim2.fromOffset(100, 0),
+		color = Theme.glass,
+		transparency = 0.2,
+		iconColor = Theme.sky,
+		iconSize = 22,
+		onClick = function()
+			if Client.togglePhoto then
+				Client.togglePhoto()
+			end
+		end,
+	})
+	anchorTargets.photo = photo
 end
 
 local function buildNav(parent: Frame)

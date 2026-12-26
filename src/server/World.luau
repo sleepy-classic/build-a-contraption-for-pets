@@ -592,6 +592,9 @@ local function buildHub()
 	block('HarborArchPost', Vector3.new(1.5, 8.2, 1.5), DARKWOOD, Enum.Material.Wood, CFrame.new(origin + Vector3.new(5.6, 4.1, 28)), main)
 	block('HarborArch', Vector3.new(14, 1.4, 1.5), LIGHTWOOD, Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(0, 8.6, 28)), main)
 	block('HarborArchGlow', Vector3.new(10, 0.26, 0.4), Color3.fromRGB(110, 226, 255), Enum.Material.Neon, CFrame.new(origin + Vector3.new(0, 7.8, 28.5)), main).Transparency = 0.2
+	for _, side in { -1, 1 } do
+		block('HarborSignPost', Vector3.new(0.6, 1.4, 0.6), DARKWOOD, Enum.Material.Wood, CFrame.new(origin + Vector3.new(side * 4.6, 10.1, 28)), main)
+	end
 	signBoard(main, origin + Vector3.new(0, 11.4, 28), Vector3.new(12, 3.2, 0.6), 0, 'SKY HARBOR', 'Six islands above the clouds', Color3.fromRGB(120, 232, 255))
 	pathRun(origin, Vector2.new(0, 22), Vector2.new(0, 50), 5, main, BRICK, DARKSTONE, Enum.Material.Slate)
 

@@ -195,21 +195,15 @@ remotes.SettingsRequest.OnServerEvent:Connect(safe(function(player: Player, key:
 	if state.settings[key] == nil then
 		return
 	end
-	if key == 'uiScale' then
+	if key == 'uiScale' or key == 'textScale' or key == 'musicVolume' then
 		if type(value) ~= 'number' then
 			return
 		end
-		state.settings[key] = math.clamp(value, 0.8, 1.3)
-	elseif key == 'textScale' then
-		if type(value) ~= 'number' then
-			return
+		if key == 'musicVolume' then
+			state.settings[key] = math.clamp(value, 0, 1)
+		else
+			state.settings[key] = math.clamp(value, 0.8, 1.3)
 		end
-		state.settings[key] = math.clamp(value, 0.8, 1.3)
-	elseif key == 'musicVolume' then
-		if type(value) ~= 'number' then
-			return
-		end
-		state.settings[key] = math.clamp(value, 0, 1)
 	else
 		if type(value) ~= 'boolean' then
 			return

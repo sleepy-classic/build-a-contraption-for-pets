@@ -113,12 +113,10 @@ local function tick()
 		return
 	end
 	local mood = pickMood()
-	if mood ~= currentMood then
+	if mood ~= currentMood or not sound then
 		ensureSound(mood, volume)
-	elseif sound then
-		sound.Volume = volume
 	else
-		ensureSound(mood, volume)
+		sound.Volume = volume
 	end
 end
 

@@ -446,6 +446,10 @@ function PetFactory.colorsFor(petId: string, mutation: string?): (Color3, Color3
 		accentColor = accentColor:Lerp(mutationDef.color, 0.5)
 	end
 	bodyColor = bodyColor:Lerp(rarity.color, 0.12)
+	local bh, bs, bv = bodyColor:ToHSV()
+	bodyColor = Color3.fromHSV(bh, math.min(1, bs * 1.16), math.min(1, bv * 1.04))
+	local ah, as, av = accentColor:ToHSV()
+	accentColor = Color3.fromHSV(ah, math.min(1, as * 1.16), math.min(1, av * 1.04))
 	return bodyColor, accentColor
 end
 

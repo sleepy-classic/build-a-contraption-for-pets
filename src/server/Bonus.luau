@@ -193,6 +193,49 @@ local function petLuckyCat(player: Player, state: any)
 	Game.sync(player)
 end
 
+local function discoverLandmark(player: Player, state: any, id: any)
+	if type(id) ~= 'string' or id == '' then
+		return
+	end
+	state.flags.landmarks = state.flags.landmarks or {}
+	if state.flags.landmarks[id] then
+		Game.toast(player, 'Landmark already discovered', 'info')
+		return
+	end
+	state.flags.landmarks[id] = true
+	local coins = 1500
+	local gears = 0
+	local lucky = 0
+	if id == 'base_mountain' then
+		coins = 5000
+	elseif id == 'base_treehouse' then
+		coins = 5000
+		gears = 1
+	elseif id == 'base_garden' then
+		coins = 4000
+		lucky = 1
+	elseif string.sub(id, 1, 5) == 'isle_' then
+		coins = 2000
+		gears = 1
+	end
+	state.coins += coins
+	if gears > 0 then
+		state.gears = (state.gears or 0) + gears
+	end
+	if lucky > 0 then
+		state.luckyBalls = math.min(Formula.luckyCap(state), (state.luckyBalls or 0) + lucky)
+	end
+	local msg = '+' .. Format.num(coins) .. ' coins'
+	if gears > 0 then
+		msg ..= ' + ' .. tostring(gears) .. ' Gear'
+	end
+	if lucky > 0 then
+		msg ..= ' + ' .. tostring(lucky) .. ' Lucky Ball'
+	end
+	Game.toast(player, 'Landmark discovered! ' .. msg, 'gold')
+	Game.sync(player)
+end
+
 function Bonus.onJoin(player: Player, state: any)
 	if state.settings and state.settings.autoDaily == true then
 		if state.flags.lastDaily ~= today() then
@@ -201,7 +244,7 @@ function Bonus.onJoin(player: Player, state: any)
 	end
 end
 
-function Bonus.handle(player: Player, action: any, _a: any)
+function Bonus.handle(player: Player, action: any, a: any)
 	if type(action) ~= 'string' then
 		return
 	end
@@ -225,6 +268,8 @@ function Bonus.handle(player: Player, action: any, _a: any)
 		callMeteor(player, state)
 	elseif action == 'lucky_cat' then
 		petLuckyCat(player, state)
+	elseif action == 'landmark' then
+		discoverLandmark(player, state, a)
 	end
 end
 

@@ -139,7 +139,7 @@ local function buildBaseAmbient(base: Instance, origin: Vector3): any
 	for i = 1, 8 do
 		local part = makePart(folder, Vector3.new(0.34, 0.06, 0.24), PALETTE[(i % #PALETTE) + 1], Enum.Material.Neon)
 		local angle = math.random() * math.pi * 2
-		local dist = 14 + math.random() * 36
+		local dist = 16 + math.random() * 76
 		table.insert(info.butterflies, {
 			part = part,
 			center = origin + Vector3.new(math.cos(angle) * dist, 1.7 + math.random() * 1.6, math.sin(angle) * dist),
@@ -182,7 +182,7 @@ local function buildBaseAmbient(base: Instance, origin: Vector3): any
 	for _ = 1, 14 do
 		local part = makePart(folder, Vector3.new(0.18, 0.18, 0.18), Color3.fromRGB(214, 255, 140), Enum.Material.Neon, 1)
 		local angle = math.random() * math.pi * 2
-		local dist = 8 + math.random() * 48
+		local dist = 12 + math.random() * 88
 		table.insert(info.fireflies, {
 			part = part,
 			center = origin + Vector3.new(math.cos(angle) * dist, 1.8 + math.random() * 2.4, math.sin(angle) * dist),
@@ -194,7 +194,7 @@ local function buildBaseAmbient(base: Instance, origin: Vector3): any
 	for _ = 1, 16 do
 		local part = makePart(folder, Vector3.new(0.34, 0.06, 0.24), Color3.fromRGB(98, 188, 96), Enum.Material.SmoothPlastic, 0.1)
 		local angle = math.random() * math.pi * 2
-		local dist = 12 + math.random() * 46
+		local dist = 14 + math.random() * 84
 		table.insert(info.leaves, {
 			part = part,
 			x = math.cos(angle) * dist,
@@ -412,7 +412,7 @@ local function updateBase(info: any, dt: number, t: number, camPos: Vector3, nig
 			if l.y < 0.4 then
 				l.y = 16 + math.random() * 8
 				local a = math.random() * 6.28
-				local dist = 12 + math.random() * 46
+				local dist = 14 + math.random() * 84
 				l.x = math.cos(a) * dist
 				l.z = math.sin(a) * dist
 			end

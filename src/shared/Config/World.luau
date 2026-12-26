@@ -3,7 +3,7 @@
 local World = {
 	baseSpacing = 400,
 	baseHeight = 420,
-	islandSize = 150,
+	islandSize = 224,
 	launcherPos = Vector3.new(-40, 8, 0),
 	catcherPos = Vector3.new(38, 8, 0),
 	penCenter = Vector3.new(32, 0, 30),

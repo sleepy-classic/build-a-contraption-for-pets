@@ -184,7 +184,7 @@ function Ui.stroke(parent: Instance, color: Color3?, transparency: number?, thic
 	local stroke = Instance.new('UIStroke')
 	stroke.Color = color or Theme.white
 	stroke.Transparency = transparency or Theme.glassStrokeTransparency
-	stroke.Thickness = thickness or 1
+	stroke.Thickness = thickness or 2
 	stroke.Parent = parent
 	return stroke
 end
@@ -287,9 +287,9 @@ function Ui.button(parent: Instance, opts: any): TextButton
 	button.ZIndex = opts.z or 4
 	button.Active = true
 	Ui.corner(button, opts.corner or Theme.radius.button)
-	local strokeTransparency = opts.strokeTransparency or 0.8
+	local strokeTransparency = opts.strokeTransparency or 0.35
 	if opts.stroke ~= false then
-		Ui.stroke(button, opts.strokeColor or Theme.white, strokeTransparency, opts.strokeThickness or 1)
+		Ui.stroke(button, opts.strokeColor or Theme.white, strokeTransparency, opts.strokeThickness or 2.5)
 	end
 	button:SetAttribute('BaseStroke', strokeTransparency)
 	scaleOf(button)

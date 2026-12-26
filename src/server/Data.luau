@@ -86,6 +86,7 @@ local function defaultState(): any
 			paradeUntil = 0,
 			meteorUntil = 0,
 			hatchLog = {},
+			landmarks = {},
 		},
 		stats = {
 			launches = 0,

@@ -77,7 +77,7 @@ local function glassCard(name: string, parent: Instance, color: Color3?, transpa
 		Parent = parent,
 	})
 	Ui.corner(frame, Theme.radius.card)
-	Ui.stroke(frame, Theme.glassStroke, Theme.glassStrokeTransparency, 1)
+	Ui.stroke(frame, Theme.glassStroke, Theme.glassStrokeTransparency, 2)
 	return frame
 end
 

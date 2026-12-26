@@ -108,7 +108,7 @@ local function card(height: number): Frame
 		BorderSizePixel = 0,
 	})
 	Ui.corner(row, Theme.radius.row)
-	Ui.stroke(row, Theme.line, 0.35, 1)
+	Ui.stroke(row, Theme.line, 0.15, 2)
 	return row
 end
 
@@ -2572,6 +2572,22 @@ local function buildExtrasTab()
 			Ui.setButtonEnabled(meteorButton, true)
 		end
 	end)
+	section('Map landmarks')
+	local lmRow = card(58)
+	local lmLabel = Ui.label(lmRow, { text = '', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -28, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink, wrapped = true })
+	onRefresh(function()
+		local st = Client.state
+		if not st then
+			return
+		end
+		local marks = st.flags.landmarks or {}
+		local found = 0
+		for _ in pairs(marks) do
+			found += 1
+		end
+		lmLabel.Text = 'Landmarks discovered: ' .. tostring(found) .. ' / 13 - explore every island in Sky Harbor for one-time rewards!'
+	end)
+	addRow(lmRow)
 	section('Hatch history')
 	local logRow = card(150)
 	local logLabel = Ui.label(logRow, { text = '', position = UDim2.fromOffset(14, 10), size = UDim2.new(1, -28, 0, 130), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true })
@@ -2980,8 +2996,8 @@ function Panels.build()
 	sheetScale = Instance.new('UIScale')
 	sheetScale.Parent = sheet
 	Ui.corner(sheet, Theme.radius.panel)
-	Ui.stroke(sheet, Theme.line, 0.15, 2)
-	Ui.gradient(sheet, Theme.paper, Color3.fromRGB(26, 32, 66), 115)
+	Ui.stroke(sheet, Theme.line, 0.1, 3)
+	Ui.gradient(sheet, Theme.paper, Color3.fromRGB(52, 66, 154), 115)
 
 	local header = Ui.new('Frame', { Name = 'Header', Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1, Parent = sheet })
 	badge = Ui.new('Frame', { Name = 'Badge', Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(14, 13), BackgroundColor3 = Theme.paperAlt, BorderSizePixel = 0, Parent = header })

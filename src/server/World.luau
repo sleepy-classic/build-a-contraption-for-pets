@@ -1078,6 +1078,28 @@ local function buildDecor(base: Folder, origin: Vector3, state: any)
 	end
 end
 
+local function buildDeck(base: Folder, origin: Vector3, skin: Skin)
+	local model = Instance.new('Model')
+	model.Name = 'Deck_1'
+	model.Parent = base
+	local p = origin + Vector3.new(56, 8, -24)
+	local platform = skinPart(block('DeckFloor', Vector3.new(22, 0.8, 18), WOOD, Enum.Material.WoodPlanks, CFrame.new(p), model, true), 'deck')
+	platform.CastShadow = true
+	skinPart(block('DeckEdge', Vector3.new(22.4, 0.2, 18.4), skin.accent, Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 0.45, 0)), model), 'accent').Transparency = 0.35
+	for _, ox in { -10, 10 } do
+		uprightCyl('DeckPost', 0.7, 8, METAL, Enum.Material.Metal, p + Vector3.new(ox, -4.4, 0), model)
+	end
+	for _, oz in { -8, 8 } do
+		uprightCyl('DeckPost', 0.7, 8, METAL, Enum.Material.Metal, p + Vector3.new(0, -4.4, oz), model)
+	end
+	railing(p + Vector3.new(-10.4, 0.4, -8.4), p + Vector3.new(10.4, 0.4, -8.4), model, DARKWOOD, 2.2)
+	railing(p + Vector3.new(-10.4, 0.4, 8.4), p + Vector3.new(10.4, 0.4, 8.4), model, DARKWOOD, 2.2)
+	railing(p + Vector3.new(10.4, 0.4, -8.4), p + Vector3.new(10.4, 0.4, 8.4), model, DARKWOOD, 2.2)
+	railing(p + Vector3.new(-10.4, 0.4, -8.4), p + Vector3.new(-10.4, 0.4, 8.4), model, DARKWOOD, 2.2)
+	addLamp(p + Vector3.new(-8, 0.4, -6), skin.accent, model)
+	sphere('DeckOrb', 1.6, skin.accent, Enum.Material.Neon, p + Vector3.new(0, 2.6, 0), model)
+end
+
 function World.updateBase(userId: number, state: any, skipPets: boolean?)
 	local base = World.getBase(userId)
 	if not base then
@@ -1184,13 +1206,17 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 		local posText = if posTable then tostring(posTable.x) .. ',' .. tostring(posTable.z) .. ',' .. tostring(posTable.rot) else ''
 		extrasSigParts[#extrasSigParts + 1] = 's' .. tostring(slot) .. ':' .. tostring(if slots then slots[slot] or '' else '') .. '@' .. posText
 	end
-	local extrasSig = table.concat(extrasSigParts, '|')
+	local extrasSig = table.concat(extrasSigParts, '|') .. '|deck:' .. tostring(state.deck or 0)
 	if base:GetAttribute('ExtrasSig') ~= extrasSig then
 		base:SetAttribute('ExtrasSig', extrasSig)
 		clearChildren(base, 'Building_')
 		clearChildren(base, 'Decor_')
+		clearChildren(base, 'Deck_')
 		buildBuildings(base, origin, state)
 		buildDecor(base, origin, state)
+		if (state.deck or 0) > 0 then
+			buildDeck(base, origin, skin)
+		end
 	end
 
 	if skipPets then

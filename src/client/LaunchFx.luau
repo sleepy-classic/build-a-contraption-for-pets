@@ -17,6 +17,7 @@ local Extras = require(Config:WaitForChild('Extras'))
 local ExtrasAny: any = Extras
 local Format = require(Shared:WaitForChild('Format'))
 local PetFactory = require(Shared:WaitForChild('PetFactory'))
+local PetAnimator = require(Shared:WaitForChild('PetAnimator'))
 
 local Client = require(script.Parent.Client)
 local Ui = require(script.Parent.Ui)
@@ -481,26 +482,11 @@ local function flyOrb(orb: BasePart, toCF: CFrame, duration: number, arc: number
 end
 
 local function buildRig(pet: Model): any
-	local root = pet.PrimaryPart
-	if not root then
-		return nil
-	end
-	local pivot = pet:GetPivot()
-	local entries = {}
-	for _, desc in pet:GetDescendants() do
-		if desc:IsA('BasePart') then
-			local cf = pivot:ToObjectSpace(desc.CFrame)
-			table.insert(entries, { part = desc, size = desc.Size, position = cf.Position, rotation = cf.Rotation })
-		end
-	end
-	return { pet = pet, entries = entries }
+	return PetAnimator.attach(pet)
 end
 
 local function poseRig(rig: any, pivot: CFrame, scale: number)
-	for _, entry in rig.entries do
-		entry.part.Size = entry.size * scale
-		entry.part.CFrame = pivot * CFrame.new(entry.position * scale) * entry.rotation
-	end
+	PetAnimator.pose(rig, pivot, 'idle', os.clock(), scale)
 end
 
 local function easeOutBack(t: number): number
@@ -735,7 +721,7 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 		local scale = math.max(0.06, 0.06 + 0.94 * easeOutBack(t))
 		local hop = math.sin(t * math.pi) * 1.8
 		local spin = (1 - t) * math.pi * 2
-		poseRig(rig, basePivot * CFrame.new(0, hop, 0) * CFrame.Angles(0, spin, 0), scale)
+		PetAnimator.pose(rig, basePivot * CFrame.new(0, hop, 0) * CFrame.Angles(0, spin, 0), 'celebrate', os.clock(), scale)
 		if t >= 1 then
 			break
 		end
@@ -760,7 +746,7 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 		local rare = rarityIndex >= 5
 		local spin = if rare then (t / hold) * math.pi * 2 else 0
 		local hop = math.abs(math.sin(t * 3.2)) * 0.22 + (if rare then math.abs(math.sin(t * 4.2)) * 0.55 else 0)
-		poseRig(rig, basePivot * CFrame.new(0, hop, 0) * CFrame.Angles(0, math.sin(t * 2.4) * 0.12 + spin, 0), 1)
+		PetAnimator.pose(rig, basePivot * CFrame.new(0, hop, 0) * CFrame.Angles(0, math.sin(t * 2.4) * 0.12 + spin, 0), 'celebrate', t, 1)
 		task.wait()
 	end
 
@@ -771,7 +757,7 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 	while true do
 		local t = math.clamp((os.clock() - runStart) / 0.62, 0, 1)
 		local pos = runFrom:Lerp(penTarget, t) + Vector3.new(0, math.abs(math.sin(t * math.pi * 2)) * 1.4, 0)
-		poseRig(rig, CFrame.new(pos), 1 - 0.85 * math.max(0, t - 0.82) / 0.18)
+		PetAnimator.pose(rig, CFrame.new(pos), 'run', os.clock(), 1 - 0.85 * math.max(0, t - 0.82) / 0.18)
 		if t >= 1 then
 			break
 		end

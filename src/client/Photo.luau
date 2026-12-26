@@ -39,16 +39,17 @@ local function applyFilter()
 		return
 	end
 	if not filterEffect or filterEffect.Parent ~= camera then
-		local effect = Instance.new('ColorCorrectionEffect')
-		effect.Name = 'PhotoFilter'
-		effect.Parent = camera
-		filterEffect = effect
+		local created = Instance.new('ColorCorrectionEffect')
+		created.Name = 'PhotoFilter'
+		created.Parent = camera
+		filterEffect = created
 	end
+	local effect = filterEffect :: ColorCorrectionEffect
 	local def = FILTERS[filterIndex]
-	filterEffect.TintColor = def.tint
-	filterEffect.Saturation = def.sat
-	filterEffect.Brightness = def.bright
-	filterEffect.Contrast = def.contrast
+	effect.TintColor = def.tint
+	effect.Saturation = def.sat
+	effect.Brightness = def.bright
+	effect.Contrast = def.contrast
 	if filterLabel then
 		filterLabel.Text = 'Filter: ' .. def.name
 	end

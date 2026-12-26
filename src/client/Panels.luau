@@ -1347,6 +1347,23 @@ local function buildPenTab()
 		Ui.setButtonEnabled(junkButton, total > 0)
 	end)
 	addRow(junkRow)
+	local daycareRow = card(58)
+	local daycareLabel = Ui.label(daycareRow, { text = '', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -28, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink, wrapped = true })
+	onRefresh(function()
+		local st = Client.state
+		if not st then
+			return
+		end
+		local bestLvl = 0
+		for _, e in st.pets do
+			local lvl = Formula.affinityLevel(e.affinity or 0)
+			if lvl > bestLvl then
+				bestLvl = lvl
+			end
+		end
+		daycareLabel.Text = string.format('Pet daycare: pets build affinity over time. Best level %d / %d  |  affinity bonus +%d%% coins', bestLvl, ExtrasAny.affinity.maxLevel, math.floor(Formula.affinityBonus(st) * 100 + 0.5))
+	end)
+	addRow(daycareRow)
 	for _, entry in pets do
 		local key = entryKeyOf(entry)
 		local row = card(224)

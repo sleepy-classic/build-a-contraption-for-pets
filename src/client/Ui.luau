@@ -360,11 +360,13 @@ function Ui.button(parent: Instance, opts: any): TextButton
 	if opts.stroke ~= false then
 		Ui.stroke(button, opts.strokeColor or Theme.line, strokeTransparency, opts.strokeThickness or 3)
 	end
-	local baseColor = opts.color or Theme.sky
+	local baseColor: Color3 = opts.color or Theme.sky
 	button.TextStrokeTransparency = if opts.textStroke == false then 1 else 0.25
 	button.TextStrokeColor3 = Theme.line
 	if opts.gradient ~= false then
-		Ui.gradient(button, baseColor:Lerp(Color3.new(1, 1, 1), 0.26), baseColor:Lerp(Color3.new(0, 0, 0), 0.08), 90)
+		local topColor: Color3 = baseColor:Lerp(Color3.new(1, 1, 1), 0.26)
+		local bottomColor: Color3 = baseColor:Lerp(Color3.new(0, 0, 0), 0.08)
+		Ui.gradient(button, topColor, bottomColor, 90)
 	end
 	button:SetAttribute('BaseStroke', strokeTransparency)
 	scaleOf(button)

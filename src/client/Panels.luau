@@ -3045,7 +3045,7 @@ local function buildExpeditions()
 	end)
 	addRow(reportRow)
 	section('Active expeditions')
-	local slots: { { row: Frame, label: TextLabel, button: TextButton } } = {}
+	local slots: { any } = {}
 	for i = 1, ExtrasAny.expeditions.maxSlots do
 		local row = card(76)
 		local label = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 8), size = UDim2.new(1, -124, 0, 60), textSize = Theme.text.tiny, font = Theme.fontBold, color = Theme.ink, wrapped = true })
@@ -3163,6 +3163,7 @@ local function buildExpeditions()
 		end
 		Ui.label(row, { text = def.name, position = UDim2.fromOffset(14, 8), size = UDim2.new(1, -130, 0, 20), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
 		Ui.label(row, { text = Format.time(duration) .. '  |  ' .. table.concat(rewardBits, '  |  '), position = UDim2.fromOffset(14, 30), size = UDim2.new(1, -130, 0, 42), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true })
+		local missionId = def.id
 		local send = Ui.button(row, {
 			text = 'Send',
 			size = UDim2.fromOffset(104, 38),
@@ -3177,7 +3178,7 @@ local function buildExpeditions()
 					return
 				end
 				local keysCopy = table.clone(expeditionOrder)
-				Remotes.MetaAction:FireServer('expedition_start', def.id, keysCopy)
+				Remotes.MetaAction:FireServer('expedition_start', missionId, keysCopy)
 				expeditionSelected = {}
 				expeditionOrder = {}
 				runRefresh()
@@ -3185,10 +3186,18 @@ local function buildExpeditions()
 		})
 		onRefresh(function()
 			local state = Client.state
-			local activeCount = if state and state.expeditions and state.expeditions.active then #state.expeditions.active else 0
-			local free = ExtrasAny.expeditions.maxSlots - activeCount
-			send.Text = if #expeditionOrder == 0 then 'Pick pets' elseif free <= 0 then 'Slots full' else 'Send (' .. tostring(#expeditionOrder) .. ')' end
-			Ui.setButtonEnabled(send, #expeditionOrder > 0 and free > 0)
+			local activeList = state and state.expeditions and state.expeditions.active
+			local activeCount = if type(activeList) == 'table' then #activeList else 0
+			local freeSlots = ExtrasAny.expeditions.maxSlots - activeCount
+			local pickedCount = #expeditionOrder
+			if pickedCount == 0 then
+				send.Text = 'Pick pets'
+			elseif freeSlots <= 0 then
+				send.Text = 'Slots full'
+			else
+				send.Text = 'Send (' .. tostring(pickedCount) .. ')'
+			end
+			Ui.setButtonEnabled(send, pickedCount > 0 and freeSlots > 0)
 		end)
 		addRow(row)
 	end

@@ -1047,6 +1047,14 @@ local function buildHub()
 		addTree(fpos, Vector3.new(0, 0, 0), 2.0, isle)
 		bob(isle, 1.4, 0.3)
 	end
+	local moonCF = CFrame.new(origin + Vector3.new(-140, 280, -240)) * CFrame.Angles(0, 0.5, math.rad(-18))
+	local moon = block('SkyMoon', Vector3.new(28, 28, 8), Color3.fromRGB(238, 240, 255), Enum.Material.Neon, moonCF, folder)
+	moon.Transparency = 0.25
+	moon.CastShadow = false
+	local craterA = block('MoonCrater', Vector3.new(6.2, 6.2, 0.9), Color3.fromRGB(212, 216, 240), Enum.Material.SmoothPlastic, moonCF * CFrame.new(-5.0, 4.6, 4.2), folder)
+	craterA.CastShadow = false
+	local craterB = block('MoonCrater', Vector3.new(4.0, 4.0, 0.9), Color3.fromRGB(212, 216, 240), Enum.Material.SmoothPlastic, moonCF * CFrame.new(6.0, -3.8, 4.2), folder)
+	craterB.CastShadow = false
 end
 
 

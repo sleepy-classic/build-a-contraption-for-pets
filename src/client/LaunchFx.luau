@@ -110,7 +110,7 @@ local function ensurePreviewLoop()
 			return
 		end
 		local yaw = t * 0.85
-		local cycle = t % 4.6
+		local cycle = t % 7.2
 		if cycle > 3.7 and cycle < 3.95 then
 			local hopT = (cycle - 3.7) / 0.25
 			local hop = math.sin(hopT * math.pi) * 0.55
@@ -120,8 +120,15 @@ local function ensurePreviewLoop()
 		local mode = 'idle'
 		if cycle >= 3.95 and cycle < 4.35 then
 			mode = 'land'
+		elseif cycle >= 4.5 and cycle < 5.3 then
+			mode = 'dance'
+		elseif cycle >= 5.4 and cycle < 6.0 then
+			mode = 'wave'
+		elseif cycle >= 6.1 and cycle < 6.8 then
+			mode = 'spin'
 		end
-		PetAnimator.pose(previewRig, CFrame.new(0, 0, 0) * CFrame.Angles(0, math.pi + yaw, 0), mode, t, 1)
+		local modeBob = if mode == 'dance' or mode == 'spin' then math.abs(math.sin(t * 5)) * 0.16 else 0
+		PetAnimator.pose(previewRig, CFrame.new(0, modeBob, 0) * CFrame.Angles(0, math.pi + yaw, 0), mode, t, 1)
 	end)
 end
 

@@ -657,7 +657,7 @@ displayCard = function(desc: any)
 			timerBar.BackgroundColor3 = rarityDef.color
 			timerBar.Size = UDim2.fromScale(1, 1)
 			if not Client.reducedMotion() then
-				local tween = TweenService:Create(timerBar, TweenInfo.new(36, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0, 1) })
+				local tween = TweenService:Create(timerBar, TweenInfo.new(29, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0, 1) })
 				timerTween = tween
 				tween:Play()
 			end
@@ -717,7 +717,7 @@ displayCard = function(desc: any)
 		TweenService:Create(revealScale, TweenInfo.new(0.36, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = cardFitScale }):Play()
 	end
 	if hasChoice then
-		task.delay(36, function()
+		task.delay(29, function()
 			if cardActive == desc and not desc.submitted then
 				desc.submitted = 'place'
 				Ui.setButtonEnabled(placeButton, false)

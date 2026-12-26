@@ -1007,7 +1007,7 @@ local function buildPen(origin: Vector3, pen: Folder, skin: Skin, pc: Vector3, h
 	signBoard(pen, origin + Vector3.new(pc.X + 8.5, 3.6, pc.Z - half - 1.6), Vector3.new(6.0, 2.0, 0.4), 0, 'PET PEN', 'New pets rest here', Color3.fromRGB(120, 236, 160))
 end
 
-local function buildFeeders(origin: Vector3, parent: Instance, skin: Skin)
+local function buildFeeders(origin: Vector3, parent: Instance)
 	local spots = { Vector3.new(-37, 0.5, 8.6), Vector3.new(-38.6, 0.5, 7.2) }
 	for _, bp in spots do
 		local p = origin + bp
@@ -1427,7 +1427,7 @@ function World.createBase(slot: number, userId: number): Folder
 	addMushroom(origin, Vector3.new(48, 0, 54), decor)
 	addMushroom(origin, Vector3.new(-2, 0, -58), decor)
 
-	buildFeeders(origin, base, skin)
+	buildFeeders(origin, base)
 	buildBaseScenery(base, origin, skin)
 
 	base.Parent = bases

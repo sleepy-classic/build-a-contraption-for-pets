@@ -2,11 +2,9 @@
 
 local CollectionService = game:GetService('CollectionService')
 local Lighting = game:GetService('Lighting')
-local ReplicatedStorage = game:GetService('ReplicatedStorage')
 local RunService = game:GetService('RunService')
 local Workspace = game:GetService('Workspace')
 
-local Shared = ReplicatedStorage:WaitForChild('Shared')
 local Client = require(script.Parent.Client)
 
 local Ambient = {}
@@ -181,7 +179,7 @@ local function buildBaseAmbient(base: Instance, origin: Vector3): any
 			jumpStart = 0,
 		})
 	end
-	for i = 1, 14 do
+	for _ = 1, 14 do
 		local part = makePart(folder, Vector3.new(0.18, 0.18, 0.18), Color3.fromRGB(214, 255, 140), Enum.Material.Neon, 1)
 		local angle = math.random() * math.pi * 2
 		local dist = 8 + math.random() * 48
@@ -193,7 +191,7 @@ local function buildBaseAmbient(base: Instance, origin: Vector3): any
 			phase = math.random() * 6.28,
 		})
 	end
-	for i = 1, 16 do
+	for _ = 1, 16 do
 		local part = makePart(folder, Vector3.new(0.34, 0.06, 0.24), Color3.fromRGB(98, 188, 96), Enum.Material.SmoothPlastic, 0.1)
 		local angle = math.random() * math.pi * 2
 		local dist = 12 + math.random() * 46

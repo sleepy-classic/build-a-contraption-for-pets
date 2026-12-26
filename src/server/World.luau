@@ -1096,7 +1096,7 @@ local function buildDeck(base: Folder, origin: Vector3, skin: Skin)
 	railing(p + Vector3.new(-10.4, 0.4, 8.4), p + Vector3.new(10.4, 0.4, 8.4), model, DARKWOOD, 2.2)
 	railing(p + Vector3.new(10.4, 0.4, -8.4), p + Vector3.new(10.4, 0.4, 8.4), model, DARKWOOD, 2.2)
 	railing(p + Vector3.new(-10.4, 0.4, -8.4), p + Vector3.new(-10.4, 0.4, 8.4), model, DARKWOOD, 2.2)
-	addLamp(p + Vector3.new(-8, 0.4, -6), skin.accent, model)
+	addLamp(p, Vector3.new(-8, 0.4, -6), skin.accent, model)
 	sphere('DeckOrb', 1.6, skin.accent, Enum.Material.Neon, p + Vector3.new(0, 2.6, 0), model)
 end
 

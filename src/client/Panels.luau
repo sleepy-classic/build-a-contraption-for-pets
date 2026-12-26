@@ -44,6 +44,8 @@ local rowIndex = 0
 local panelTab: { [string]: string } = {}
 local buildSelectedPad = 1
 local buildMoveFrom: number? = nil
+local expeditionSelected: { [string]: boolean } = {}
+local expeditionOrder: { string } = {}
 local sheetWidth = 480
 local builtWidth = 0
 local animToken = 0
@@ -63,6 +65,7 @@ local PANEL_META: { [string]: { title: string, kind: string, color: Color3 } } =
 	rewards = { title = 'Rewards', kind = 'gift', color = Theme.gold },
 	settings = { title = 'Settings', kind = 'gear', color = Theme.softInk },
 	visit = { title = 'Sky Board', kind = 'trophy', color = Theme.sky },
+	expeditions = { title = 'Expeditions', kind = 'compass', color = Theme.sky },
 	market = { title = 'Market', kind = 'market', color = Theme.orange },
 	trade = { title = 'Trade', kind = 'shop', color = Theme.violet },
 }
@@ -3001,6 +3004,196 @@ local function buildVisit()
 	end)
 end
 
+local function buildExpeditions()
+	section('Report card')
+	local reportRow = card(96)
+	local reportLabel = Ui.label(reportRow, { text = '', position = UDim2.fromOffset(14, 8), size = UDim2.new(1, -132, 0, 80), textSize = Theme.text.tiny, font = Theme.fontBold, color = Theme.ink, wrapped = true })
+	local reportButton = Ui.button(reportRow, {
+		text = 'Dismiss',
+		size = UDim2.fromOffset(104, 36),
+		position = UDim2.new(1, -12, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		color = Theme.paperAlt,
+		textColor = Theme.ink,
+		textSize = Theme.text.small,
+		onClick = function()
+			Remotes.MetaAction:FireServer('expedition_dismiss')
+		end,
+	})
+	onRefresh(function()
+		local st = Client.state
+		local report = st and st.expeditions and st.expeditions.lastReport
+		if type(report) ~= 'table' then
+			reportLabel.Text = 'No report yet. Send pets on an expedition and come back when the timer ends!'
+			reportButton.Visible = false
+			return
+		end
+		reportButton.Visible = true
+		local lines: { string } = {}
+		table.insert(lines, tostring(report.missionName or 'Expedition') .. ' complete!')
+		table.insert(lines, '+' .. Format.num(tonumber(report.coins) or 0) .. ' coins, ' .. tostring(report.gears or 0) .. ' Gears, +' .. tostring(report.xp or 0) .. ' Season XP')
+		if type(report.essence) == 'number' and report.essence > 0 then
+			table.insert(lines, '+' .. tostring(report.essence) .. ' mutation essence')
+		end
+		if type(report.pets) == 'table' then
+			for _, found in report.pets do
+				local mut = if type(found.mutation) == 'string' and found.mutation ~= '' then ' [' .. found.mutation .. ']' else ''
+				table.insert(lines, 'Found ' .. tostring(found.name) .. mut .. ' (' .. tostring(found.rarity) .. ')' .. (if found.sold then ' - sold for ' .. Format.num(tonumber(found.value) or 0) else ' - added to pen'))
+			end
+		end
+		reportLabel.Text = table.concat(lines, '\n')
+	end)
+	addRow(reportRow)
+	section('Active expeditions')
+	local slots: { { row: Frame, label: TextLabel, button: TextButton } } = {}
+	for i = 1, ExtrasAny.expeditions.maxSlots do
+		local row = card(76)
+		local label = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 8), size = UDim2.new(1, -124, 0, 60), textSize = Theme.text.tiny, font = Theme.fontBold, color = Theme.ink, wrapped = true })
+		local button = Ui.button(row, {
+			text = 'Claim',
+			size = UDim2.fromOffset(104, 36),
+			position = UDim2.new(1, -12, 0.5, 0),
+			anchor = Vector2.new(1, 0.5),
+			color = Theme.green,
+			textSize = Theme.text.small,
+			onClick = function()
+				local st = Client.state
+				local item = st and st.expeditions and st.expeditions.active[i]
+				if type(item) == 'table' then
+					Remotes.MetaAction:FireServer('expedition_claim', item.uid)
+				end
+			end,
+		})
+		slots[i] = { row = row, label = label, button = button }
+		addRow(row)
+	end
+	onRefresh(function()
+		local st = Client.state
+		local active = if st and st.expeditions and st.expeditions.active then st.expeditions.active else {}
+		for i, slot in slots do
+			local item = active[i]
+			if type(item) == 'table' then
+				slot.row.Visible = true
+				local names: { string } = {}
+				for _, sent in item.pets or {} do
+					table.insert(names, petDisplayName(tostring(sent.petId)))
+				end
+				local left = (tonumber(item.endsAt) or 0) - os.time()
+				if left > 0 then
+					slot.label.Text = tostring(item.name) .. '  -  ' .. Format.time(left) .. ' left\nPets: ' .. table.concat(names, ', ')
+					slot.button.Text = 'Busy'
+					Ui.setButtonEnabled(slot.button, false)
+				else
+					slot.label.Text = tostring(item.name) .. '  -  READY!\nPets: ' .. table.concat(names, ', ')
+					slot.button.Text = 'Claim'
+					Ui.setButtonEnabled(slot.button, true)
+				end
+			else
+				slot.row.Visible = i == 1
+				if i == 1 then
+					slot.label.Text = 'No active expeditions. Pick 1-3 pets and send them on a mission below.'
+					slot.button.Text = 'Empty'
+					Ui.setButtonEnabled(slot.button, false)
+				end
+			end
+		end
+	end)
+	section('Choose 1-3 pets to send')
+	local st = Client.state
+	local petKeys: { any } = {}
+	if st then
+		for _, entry in st.pets do
+			local avail = (entry.count or 1) - (entry.busy or 0)
+			if avail > 0 then
+				table.insert(petKeys, { key = entryKeyOf(entry), label = petDisplayName(entry.petId) .. '  x' .. tostring(avail), rarity = entry.rarity })
+			end
+		end
+	end
+	if #petKeys == 0 then
+		addRow(Ui.label(content, { text = 'No free pets to send right now.', size = UDim2.new(1, -8, 0, 26), position = UDim2.fromOffset(4, 4), textSize = Theme.text.small, color = Theme.softInk, wrapped = true }))
+	else
+		local selectButtons: { [string]: TextButton } = {}
+		for _, pk in petKeys do
+			local row = card(50)
+			Ui.label(row, { text = pk.label, position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -120, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = rarityColor(pk.rarity) })
+			local pick = Ui.button(row, {
+				text = 'Pick',
+				size = UDim2.fromOffset(88, 32),
+				position = UDim2.new(1, -12, 0.5, 0),
+				anchor = Vector2.new(1, 0.5),
+				color = Theme.sky,
+				textColor = Theme.onAccent,
+				textSize = Theme.text.small,
+				onClick = function()
+					if expeditionSelected[pk.key] then
+						expeditionSelected[pk.key] = nil
+						local idx = table.find(expeditionOrder, pk.key)
+						if idx then
+							table.remove(expeditionOrder, idx)
+						end
+					elseif #expeditionOrder < 3 then
+						expeditionSelected[pk.key] = true
+						table.insert(expeditionOrder, pk.key)
+					end
+					runRefresh()
+				end,
+			})
+			selectButtons[pk.key] = pick
+			addRow(row)
+		end
+		onRefresh(function()
+			for key, pick in selectButtons do
+				local picked = expeditionSelected[key] == true
+				pick.Text = if picked then 'Picked' else 'Pick'
+				Ui.setButtonColor(pick, if picked then Theme.green else Theme.sky)
+				Ui.setButtonEnabled(pick, picked or #expeditionOrder < 3)
+			end
+		end)
+	end
+	section('Missions')
+	for _, def in ExtrasAny.expeditions.missions do
+		local row = card(84)
+		local duration = math.floor((tonumber(def.minutes) or 5) * 60)
+		local rewardBits: { string } = { '+' .. Format.num(def.coins) .. ' coins' }
+		if (def.gears or 0) > 0 then
+			table.insert(rewardBits, '+' .. tostring(def.gears) .. ' Gears')
+		end
+		if (def.petChance or 0) > 0 then
+			table.insert(rewardBits, tostring(math.floor(def.petChance * 100 + 0.5)) .. '% rare pet')
+		end
+		Ui.label(row, { text = def.name, position = UDim2.fromOffset(14, 8), size = UDim2.new(1, -130, 0, 20), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
+		Ui.label(row, { text = Format.time(duration) .. '  |  ' .. table.concat(rewardBits, '  |  '), position = UDim2.fromOffset(14, 30), size = UDim2.new(1, -130, 0, 42), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true })
+		local send = Ui.button(row, {
+			text = 'Send',
+			size = UDim2.fromOffset(104, 38),
+			position = UDim2.new(1, -12, 0.5, 0),
+			anchor = Vector2.new(1, 0.5),
+			color = Theme.pink,
+			textColor = Theme.onAccent,
+			textSize = Theme.text.small,
+			onClick = function()
+				if #expeditionOrder == 0 then
+					Hud.toast('Pick 1-3 pets first', 'warn')
+					return
+				end
+				local keysCopy = table.clone(expeditionOrder)
+				Remotes.MetaAction:FireServer('expedition_start', def.id, keysCopy)
+				expeditionSelected = {}
+				expeditionOrder = {}
+				runRefresh()
+			end,
+		})
+		onRefresh(function()
+			local state = Client.state
+			local activeCount = if state and state.expeditions and state.expeditions.active then #state.expeditions.active else 0
+			local free = ExtrasAny.expeditions.maxSlots - activeCount
+			send.Text = if #expeditionOrder == 0 then 'Pick pets' elseif free <= 0 then 'Slots full' else 'Send (' .. tostring(#expeditionOrder) .. ')' end
+			Ui.setButtonEnabled(send, #expeditionOrder > 0 and free > 0)
+		end)
+		addRow(row)
+	end
+end
+
 local builders: { [string]: () -> () } = {
 	shop = buildShop,
 	build = buildBuild,
@@ -3011,6 +3204,7 @@ local builders: { [string]: () -> () } = {
 	visit = buildVisit,
 	market = buildMarket,
 	trade = buildTrade,
+	expeditions = buildExpeditions,
 }
 
 local function clearBody()

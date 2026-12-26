@@ -17,6 +17,7 @@ local Guild = require(script.Parent.Guild)
 local Social = require(script.Parent.Social)
 local Bonus = require(script.Parent.Bonus)
 local Abilities = require(script.Parent.Abilities)
+local Expeditions = require(script.Parent.Expeditions)
 
 local Meta = {}
 
@@ -420,6 +421,10 @@ function Meta.handle(player: Player, action: any, a: any, b: any)
 	end
 	if string.sub(action, 1, 6) == 'guild_' then
 		Guild.handle(player, string.sub(action, 7), a, b)
+		return
+	end
+	if string.sub(action, 1, 11) == 'expedition_' then
+		Expeditions.handle(player, action, a, b)
 		return
 	end
 	if action == 'build' then

@@ -242,7 +242,9 @@ end
 function Formula.petGrowBonus(state: any): number
 	local bonus = 0
 	for _, entry in state.pets do
-		bonus += Extras.grow.luckPerLevel * (entry.grow or 0)
+		if (entry.busy or 0) < (entry.count or 1) then
+			bonus += Extras.grow.luckPerLevel * (entry.grow or 0)
+		end
 	end
 	return bonus
 end
@@ -254,7 +256,7 @@ function Formula.companionActive(state: any): any?
 		return nil
 	end
 	for _, entry in state.pets do
-		if entry.petId == companion.petId and (entry.mutation or '') == (companion.mutation or '') then
+		if entry.petId == companion.petId and (entry.mutation or '') == (companion.mutation or '') and (entry.busy or 0) < (entry.count or 1) then
 			return entry
 		end
 	end
@@ -415,8 +417,9 @@ function Formula.cps(state: any, env: LuckEnv?): number
 	local value = Formula.valueMult(state.launcher)
 	for _, entry in state.pets do
 		local def = Rarities.defs[entry.rarity]
-		if def then
-			local dup = 1 + 0.1 * math.min(math.max(entry.count - 1, 0), 20)
+		local active = math.max(0, (entry.count or 1) - (entry.busy or 0))
+		if def and active > 0 then
+			local dup = 1 + 0.1 * math.min(math.max(active - 1, 0), 20)
 			total += def.cps * value * dup * Formula.mutationMult(entry.mutation)
 		end
 	end
@@ -563,7 +566,7 @@ end
 function Formula.penUsed(state: any): number
 	local total = 0
 	for _, entry in state.pets do
-		total += entry.count or 1
+		total += math.max(0, (entry.count or 1) - (entry.busy or 0))
 	end
 	return total
 end

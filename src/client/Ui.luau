@@ -202,6 +202,15 @@ local PIXEL_ICONS: { [string]: { string } } = {
 		'..###..',
 		'.####..',
 	},
+	compass = {
+		'..###..',
+		'.#...#.',
+		'#..#..#',
+		'#.###.#',
+		'#..#..#',
+		'.#...#.',
+		'..###..',
+	},
 }
 
 PIXEL_ICONS.gears = PIXEL_ICONS.gear

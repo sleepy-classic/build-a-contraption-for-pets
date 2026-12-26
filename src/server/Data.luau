@@ -41,6 +41,7 @@ local function defaultState(): any
 		deck = 0,
 		essence = 0,
 		season = { id = 0, xp = 0, claimed = {}, premium = false },
+		expeditions = { active = {} },
 		luckyBalls = 1,
 		luckyAt = os.time(),
 		codesRedeemed = {},
@@ -123,6 +124,7 @@ local function defaultState(): any
 			meteors = 0,
 			luckyCats = 0,
 			hatches = 0,
+			expeditions = 0,
 		},
 		settings = { reduceMotion = false, music = true, sound = true, lowFx = false, shake = true, uiScale = 1, textScale = 1, colorblind = false, holdConfirm = false, musicVolume = 0.6, autoSellDupes = false, autoFeed = false, autoDaily = false },
 	}

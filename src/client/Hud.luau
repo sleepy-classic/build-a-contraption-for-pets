@@ -118,7 +118,7 @@ local function buildWallet(parent: Frame)
 end
 
 local function buildTopRight(parent: Frame)
-	topRight = Ui.new('Frame', { Name = 'TopRight', Size = UDim2.fromOffset(196, 44), BackgroundTransparency = 1, Parent = parent })
+	topRight = Ui.new('Frame', { Name = 'TopRight', Size = UDim2.fromOffset(246, 44), BackgroundTransparency = 1, Parent = parent })
 	topRightScale = Instance.new('UIScale')
 	topRightScale.Parent = topRight
 	local gift = Ui.iconButton(topRight, {
@@ -190,6 +190,22 @@ local function buildTopRight(parent: Frame)
 		end,
 	})
 	anchorTargets.music = musicBtn
+	local expeditions = Ui.iconButton(topRight, {
+		name = 'Expeditions',
+		kind = 'compass',
+		size = 44,
+		position = UDim2.fromOffset(200, 0),
+		color = Theme.glass,
+		transparency = 0.2,
+		iconColor = Theme.sky,
+		iconSize = 22,
+		onClick = function()
+			if Client.openPanel then
+				Client.openPanel('expeditions')
+			end
+		end,
+	})
+	anchorTargets.expeditions = expeditions
 end
 
 local function buildNav(parent: Frame)

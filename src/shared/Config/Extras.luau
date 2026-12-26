@@ -256,6 +256,16 @@ return {
 			zen = { name = 'Zen Focus', kind = 'mutation', seconds = 120, desc = 'x2 mutation chance for 2 minutes', voice = 'Ommm...' },
 		},
 	},
+	expeditions = {
+		maxSlots = 3,
+		xp = 60,
+		missions = {
+			{ id = 'scout', name = 'Scout the Clouds', minutes = 5, coins = 1200, gears = 0 },
+			{ id = 'gather', name = 'Gather Supplies', minutes = 15, coins = 4500, gears = 1 },
+			{ id = 'hunt', name = 'Rare Pet Hunt', minutes = 30, coins = 12000, gears = 1, petChance = 0.35 },
+			{ id = 'deep', name = 'Deep Sky Dive', minutes = 60, coins = 30000, gears = 3, petChance = 0.6, petMinTier = 5, mutationChance = 0.5 },
+		},
+	},
 	combo = {
 		window = 9,
 		max = 10,

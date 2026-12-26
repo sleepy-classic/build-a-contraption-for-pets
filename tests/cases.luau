@@ -268,6 +268,34 @@ check('every personality has an ability', (function()
 	end
 	return true
 end)())
+check('expedition missions valid', (function()
+	local list = Extras.expeditions and Extras.expeditions.missions
+	if type(list) ~= 'table' or #list < 4 then
+		return false
+	end
+	for _, def in list do
+		if type(def.id) ~= 'string' or type(def.name) ~= 'string' then
+			return false
+		end
+		if type(def.minutes) ~= 'number' or def.minutes < 5 or def.minutes > 60 then
+			return false
+		end
+	end
+	return Extras.expeditions.maxSlots >= 1
+end)())
+check('busy pets leave the pen', Formula.penUsed({ pets = { { count = 3, busy = 1 }, { count = 2, busy = 2 } } }) == 2)
+check('busy pets skip cps', (function()
+	local s = {
+		launcher = { tier = 1, luckLvl = 1, speedLvl = 1, valueLvl = 1 },
+		gears = 0,
+		parts = {},
+		passes = {},
+		flags = {},
+		boosts = {},
+		pets = { { petId = '1_01', rarity = 'Common', mutation = nil, count = 1, busy = 1 } },
+	}
+	return Formula.cps(s, {}) == 0
+end)())
 
 if failures > 0 then
 	error('TESTS FAILED: ' .. tostring(failures))

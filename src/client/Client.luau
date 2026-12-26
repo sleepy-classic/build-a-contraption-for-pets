@@ -15,6 +15,8 @@ local Client = {
 	state = nil :: any,
 	env = {} :: any,
 	event = nil :: any,
+	weather = nil :: any,
+	bestHatch = nil :: any,
 	leaderboard = nil :: any,
 	cooldownEnd = 0,
 	cooldownTotal = 6,
@@ -25,6 +27,7 @@ local Client = {
 	requestLaunch = nil :: (() -> ())?,
 	openPanel = nil :: ((string) -> ())?,
 	closePanel = nil :: (() -> ())?,
+	replay = nil :: ((any) -> ())?,
 }
 
 function Client.onUpdate(fn: () -> ())
@@ -76,6 +79,17 @@ end
 function Client.reducedMotion(): boolean
 	local settings = Client.state and Client.state.settings
 	return settings ~= nil and settings.reduceMotion == true
+end
+
+function Client.uiScale(): number
+	local settings = Client.state and Client.state.settings
+	local value = if settings and type(settings.uiScale) == 'number' then settings.uiScale else 1
+	return math.clamp(value, 0.8, 1.3)
+end
+
+function Client.colorblind(): boolean
+	local settings = Client.state and Client.state.settings
+	return settings ~= nil and settings.colorblind == true
 end
 
 function Client.playSound(key: string, volume: number?, pitch: number?)

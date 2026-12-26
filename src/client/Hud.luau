@@ -314,7 +314,7 @@ function Hud.layout()
 	end
 	compact = h < 480 or w < 800
 	verticalNav = w >= 980 and h >= 540
-	local scale = math.clamp(math.min(w / 860, h / 520), 0.7, 1.05)
+	local scale = math.clamp(math.min(w / 860, h / 520), 0.7, 1.05) * Client.uiScale()
 
 	walletScale.Scale = scale
 	topRightScale.Scale = scale
@@ -573,6 +573,20 @@ function Hud.update(dt: number)
 	end
 	local parts: { string } = {}
 	local state = Client.state
+	local weather = Client.weather
+	if weather and weather.name then
+		table.insert(parts, weather.name .. ' x' .. string.format('%.2f', weather.luck or 1) .. ' luck')
+	end
+	if state then
+		local combo = state.stats and state.stats.combo or 0
+		if combo > 0 then
+			table.insert(parts, 'Combo x' .. tostring(combo))
+		end
+		local gEnd = state.flags and state.flags.gauntletEnd or 0
+		if gEnd > os.time() then
+			table.insert(parts, 'GAUNTLET ' .. Format.time(gEnd - os.time()))
+		end
+	end
 	if state and state.boosts then
 		local nowT = os.time()
 		local boosts = state.boosts

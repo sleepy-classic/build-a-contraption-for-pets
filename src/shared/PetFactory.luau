@@ -22,6 +22,14 @@ local function v3(t: { number }): Vector3
 	return Vector3.new(t[1], t[2], t[3])
 end
 
+local function jointPivot(spec: Spec, joint: string, cell: number): Vector3
+	local jt = spec.joints[joint]
+	if jt then
+		return v3(jt) * cell
+	end
+	return Vector3.new(0, spec.headY * cell, -cell)
+end
+
 local function quadruped(kind: string): Spec
 	local boxes: { any } = {
 		{ x = 0, y = 2.2, z = 0.6, w = 3.2, h = 2.4, d = 4.2, role = 'B' },
@@ -453,7 +461,7 @@ end
 local function addHat(_model: Model, hatId: string, spec: Spec, cell: number, addExtra: (string, Color3, Enum.Material, Vector3, CFrame, string, Vector3?, number?) -> Part)
 	local z = -cell * 1.8
 	local top = spec.headTop * cell
-	local pivot = if spec.joints.head then v3(spec.joints.head) * cell else Vector3.new(0, spec.headY * cell, -cell)
+	local pivot = jointPivot(spec, 'head', cell)
 	if hatId == 'top' then
 		addExtra('HatBrim', Color3.fromRGB(24, 26, 40), Enum.Material.SmoothPlastic, Vector3.new(cell * 3.0, cell * 0.28, cell * 3.0), CFrame.new(0, top + cell * 0.2, z), 'head', pivot)
 		addExtra('HatCrown', Color3.fromRGB(24, 26, 40), Enum.Material.SmoothPlastic, Vector3.new(cell * 2.0, cell * 1.5, cell * 2.0), CFrame.new(0, top + cell * 1.05, z), 'head', pivot)
@@ -544,7 +552,8 @@ function PetFactory.build(petId: string, mutation: string?, scaleFactor: number?
 	local function addExtra(name: string, color: Color3, material: Enum.Material, size: Vector3, cf: CFrame, joint: string, pivot: Vector3?, transparency: number?): Part
 		local p = extraBlock(name, color, material, size, cf, model, transparency)
 		p:SetAttribute('Joint', joint)
-		local pivotVec = pivot or (if spec.joints[joint] then v3(spec.joints[joint]) * cell else Vector3.zero)
+		local jt = spec.joints[joint]
+		local pivotVec = pivot or (if jt then v3(jt) * cell else Vector3.zero)
 		p:SetAttribute('Pivot', pivotVec)
 		return p
 	end
@@ -571,7 +580,7 @@ function PetFactory.build(petId: string, mutation: string?, scaleFactor: number?
 	end
 	if rarity.index >= 7 then
 		local gold = Color3.fromRGB(255, 197, 61)
-		local headPivot = if spec.joints.head then v3(spec.joints.head) * cell else Vector3.new(0, spec.headY * cell, -cell)
+		local headPivot = jointPivot(spec, 'head', cell)
 		addExtra('Crown', gold, Enum.Material.Neon, Vector3.new(cell * 2.2, cell * 0.7, cell * 1.6), CFrame.new(0, (spec.headTop + 0.35) * cell, -cell * 1.8), 'head', headPivot)
 		for _, side in { -1, 1 } do
 			addExtra('Crown', gold, Enum.Material.Neon, Vector3.new(cell * 0.6, cell * 0.7, cell * 1.6), CFrame.new(side * cell * 0.8, (spec.headTop + 1.0) * cell, -cell * 1.8), 'head', headPivot)
@@ -580,12 +589,12 @@ function PetFactory.build(petId: string, mutation: string?, scaleFactor: number?
 
 	local evoStage = math.clamp(evo or 0, 0, 2)
 	if evoStage >= 1 then
-		local headPivot = if spec.joints.head then v3(spec.joints.head) * cell else Vector3.new(0, spec.headY * cell, -cell)
+		local headPivot = jointPivot(spec, 'head', cell)
 		addExtra('EvoCrest', rarity.glow, Enum.Material.Neon, Vector3.new(cell * 0.6, cell * 1.1, cell * 1.6), CFrame.new(0, (spec.headTop + 0.1) * cell, -cell * 1.5), 'head', headPivot, 0.1)
 		addExtra('EvoTail', rarity.glow, Enum.Material.Neon, Vector3.new(cell * 0.9, cell * 0.9, cell * 0.9), CFrame.new(0, spec.wingY * cell, cell * 3.0), 'body', nil, 0.15)
 	end
 	if evoStage >= 2 then
-		local headPivot = if spec.joints.head then v3(spec.joints.head) * cell else Vector3.new(0, spec.headY * cell, -cell)
+		local headPivot = jointPivot(spec, 'head', cell)
 		for i = 0, 9 do
 			local a = (i / 10) * math.pi * 2
 			addExtra('EvoHalo', Color3.fromRGB(255, 240, 170), Enum.Material.Neon, Vector3.new(cell * 0.42, cell * 0.18, cell * 0.42), CFrame.new(math.cos(a) * cell * 1.7, (spec.headTop + 1.5) * cell, -cell * 1.5 + math.sin(a) * cell * 1.7), 'head', headPivot)

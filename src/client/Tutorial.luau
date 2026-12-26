@@ -19,6 +19,8 @@ local Tutorial = {}
 local gui: ScreenGui
 local caption: Frame
 local captionLabel: TextLabel
+local pipsHolder: Frame
+local pips: { Frame } = {}
 local arrow: Frame
 local arrowScale: UIScale
 local skipButton: TextButton
@@ -28,26 +30,32 @@ local running = false
 local arrowTime = 0
 
 local steps: { any } = {
-	{ text = 'Tap LAUNCH to roll your first pet!', anchor = 'launch', check = function(state: any)
+	{ text = 'Tap LAUNCH to roll your first pet!', anchor = 'launch', praise = 'Nice roll!', check = function(state: any)
 		return state.stats.launches >= 1
 	end },
-	{ text = 'Pets hop into your pen and earn coins for you.', anchor = nil, check = function(_state: any, elapsed: number)
-		return elapsed > 3.4
+	{ text = 'Every pet lands in your pen and earns coins. Keep or sell it on the reveal card!', anchor = nil, praise = 'That is how it works!', check = function(_state: any, elapsed: number)
+		return elapsed > 4.6
 	end },
-	{ text = 'Open Build and place a Fan on an empty pad.', anchor = 'build', check = function(state: any)
+	{ text = 'Open Build and place a part on an empty pad for more luck.', anchor = 'build', praise = 'The machine is getting stronger!', check = function(state: any)
 		return state.stats.partsPlaced >= 1
 	end },
-	{ text = 'Claim your daily reward from the gift box.', anchor = 'gift', check = function(state: any)
+	{ text = 'Claim your daily reward from the gift box.', anchor = 'gift', praise = 'Free rewards!', check = function(state: any)
 		return state.flags.lastDaily ~= nil and state.flags.lastDaily ~= ''
 	end },
-	{ text = 'Your rarest pets stand on the pedestals. Have fun!', anchor = nil, check = function(_state: any, elapsed: number)
-		return elapsed > 3.8
+	{ text = 'Spin the Daily Wheel in Rewards for a free prize.', anchor = 'gift', praise = 'Lucky spin!', check = function(state: any)
+		return (state.stats.wheelSpins or 0) >= 1
+	end },
+	{ text = 'Your rarest pets stand on the pedestals. Feed, equip and evolve them. Have fun!', anchor = nil, praise = 'Welcome to the workshop!', check = function(_state: any, elapsed: number)
+		return elapsed > 4.2
 	end },
 }
 
 local function hideAll()
 	if caption then
 		caption.Visible = false
+	end
+	if pipsHolder then
+		pipsHolder.Visible = false
 	end
 	if arrow then
 		arrow.Visible = false
@@ -66,12 +74,13 @@ local function showStep(index: number)
 		return
 	end
 	caption.Visible = true
+	pipsHolder.Visible = true
 	captionLabel.Text = def.text
 	skipButton.Visible = index >= 2
-	arrow.Visible = def.anchor ~= nil
-	if not def.anchor then
-		arrow.Visible = false
+	for i, pip in pips do
+		pip.BackgroundColor3 = if i <= index then Theme.gold else Theme.paperAlt
 	end
+	arrow.Visible = def.anchor ~= nil
 	Client.playSound('uiOpen', 0.35)
 end
 
@@ -86,22 +95,22 @@ function Tutorial.build()
 
 	caption = Ui.new('Frame', {
 		Name = 'Caption',
-		Size = UDim2.fromOffset(320, 52),
-		Position = UDim2.new(0.5, 0, 1, -166),
+		Size = UDim2.fromOffset(340, 58),
+		Position = UDim2.new(0.5, 0, 1, -172),
 		AnchorPoint = Vector2.new(0.5, 1),
 		BackgroundColor3 = Theme.bg,
-		BackgroundTransparency = 0.12,
+		BackgroundTransparency = 0.08,
 		BorderSizePixel = 0,
 		Visible = false,
 		ZIndex = 8,
 		Parent = gui,
 	})
-	Ui.corner(caption, 18)
-	Ui.stroke(caption, Theme.gold, 0.45, 1.5)
+	Ui.corner(caption, 20)
+	Ui.stroke(caption, Theme.gold, 0.4, 1.5)
 	captionLabel = Ui.label(caption, {
 		text = '',
-		size = UDim2.new(1, -24, 1, 0),
-		position = UDim2.fromOffset(12, 0),
+		size = UDim2.new(1, -24, 1, -8),
+		position = UDim2.fromOffset(12, 2),
 		textSize = Theme.text.small,
 		font = Theme.fontBold,
 		color = Theme.white,
@@ -109,6 +118,28 @@ function Tutorial.build()
 		wrapped = true,
 		z = 9,
 	})
+
+	pipsHolder = Ui.new('Frame', {
+		Name = 'Pips',
+		Size = UDim2.fromOffset(#steps * 26, 8),
+		Position = UDim2.new(0.5, 0, 1, -240),
+		AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 8,
+		Parent = gui,
+	})
+	for i = 1, #steps do
+		local pip = Ui.new('Frame', {
+			Size = UDim2.fromOffset(20, 8),
+			Position = UDim2.fromOffset((i - 1) * 26, 0),
+			BackgroundColor3 = Theme.paperAlt,
+			BorderSizePixel = 0,
+			Parent = pipsHolder,
+		})
+		Ui.corner(pip, 4)
+		pips[i] = pip
+	end
 
 	local arrowHolder = Ui.new('Frame', {
 		Name = 'Arrow',
@@ -137,7 +168,7 @@ function Tutorial.build()
 		name = 'Skip',
 		text = 'Skip',
 		size = UDim2.fromOffset(68, 32),
-		position = UDim2.new(1, -12, 1, -166),
+		position = UDim2.new(1, -12, 1, -172),
 		anchor = Vector2.new(1, 1),
 		color = Theme.glass,
 		transparency = 0.2,
@@ -180,6 +211,9 @@ function Tutorial.update()
 	end
 	local elapsed = os.clock() - stepStart
 	if def.check(state, elapsed) then
+		if def.praise then
+			Hud.toast(def.praise, 'good')
+		end
 		if step >= #steps then
 			Tutorial.finish()
 		else
@@ -201,6 +235,7 @@ function Tutorial.animate(dt: number)
 	local def = steps[step]
 	local visible = def ~= nil
 	caption.Visible = visible
+	pipsHolder.Visible = visible
 	skipButton.Visible = visible and step >= 2
 	if not visible or not def then
 		arrow.Visible = false

@@ -355,9 +355,11 @@ local function update(dt: number)
 	for model, info in wildPets do
 		if not model.Parent then
 			wildPets[model] = nil
-		elseif info.rig and (model:GetPivot().Position - camPos).Magnitude < MID_DIST then
-			local rootCF = (model :: Model):GetPivot()
-			PetAnimator.pose(info.rig, rootCF, 'idle', t)
+		elseif info.rig then
+			local pivotCF = (model :: Model):GetPivot()
+			if (pivotCF.Position - camPos).Magnitude < MID_DIST then
+				PetAnimator.pose(info.rig, pivotCF, 'idle', t)
+			end
 		end
 	end
 

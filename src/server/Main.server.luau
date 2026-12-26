@@ -177,7 +177,7 @@ remotes.ClaimRequest.OnServerEvent:Connect(safe(function(player: Player, claimId
 end, 'ClaimRequest'))
 
 remotes.SettingsRequest.OnServerEvent:Connect(safe(function(player: Player, key: any, value: any)
-	if type(key) ~= 'string' or type(value) ~= 'boolean' then
+	if type(key) ~= 'string' then
 		return
 	end
 	local state = Data.get(player)
@@ -187,7 +187,17 @@ remotes.SettingsRequest.OnServerEvent:Connect(safe(function(player: Player, key:
 	if state.settings[key] == nil then
 		return
 	end
-	state.settings[key] = value
+	if key == 'uiScale' then
+		if type(value) ~= 'number' then
+			return
+		end
+		state.settings[key] = math.clamp(value, 0.8, 1.3)
+	else
+		if type(value) ~= 'boolean' then
+			return
+		end
+		state.settings[key] = value
+	end
 	Game.sync(player)
 end, 'SettingsRequest'))
 

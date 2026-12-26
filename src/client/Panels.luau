@@ -658,6 +658,45 @@ local function buildLauncherTab()
 	end)
 	addRow(offlineRow)
 
+	local gauntletRow = card(104)
+	Ui.label(gauntletRow, { text = 'Gauntlet', position = UDim2.fromOffset(14, 10), size = UDim2.new(1, -28, 0, 22), textSize = Theme.text.title, font = Theme.fontBold, color = Theme.ink })
+	local gauntletSub = Ui.label(gauntletRow, { text = '', position = UDim2.fromOffset(14, 34), size = UDim2.new(1, -28, 0, 28), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true })
+	local gauntletButton = Ui.button(gauntletRow, {
+		text = 'START',
+		size = UDim2.fromOffset(190, 34),
+		position = UDim2.fromOffset(12, 64),
+		color = Theme.orange,
+		textColor = Theme.onAccent,
+		textSize = Theme.text.small,
+		onClick = function()
+			Remotes.MetaAction:FireServer('gauntlet')
+		end,
+	})
+	onRefresh(function()
+		local st = Client.state
+		if not st then
+			return
+		end
+		local now = os.time()
+		local endAt = st.flags.gauntletEnd or 0
+		local last = st.flags.lastGauntlet or 0
+		local best = st.stats.gauntletBest or 0
+		if endAt > now then
+			gauntletSub.Text = 'Running! ' .. tostring(endAt - now) .. 's left. Every launch has x' .. string.format('%.1f', ExtrasAny.gauntlet.luckMult) .. ' luck. Best run: ' .. tostring(best) .. ' launches.'
+			gauntletButton.Text = 'RUNNING'
+			Ui.setButtonEnabled(gauntletButton, false)
+		elseif now - last < ExtrasAny.gauntlet.cooldown then
+			gauntletSub.Text = 'Recharging for ' .. Format.time(ExtrasAny.gauntlet.cooldown - (now - last)) .. '. Best run: ' .. tostring(best) .. ' launches.'
+			gauntletButton.Text = 'RECHARGING'
+			Ui.setButtonEnabled(gauntletButton, false)
+		else
+			gauntletSub.Text = tostring(ExtrasAny.gauntlet.duration) .. ' seconds of boosted launches, then coins and Gears for every launch. Best run: ' .. tostring(best) .. ' launches.'
+			gauntletButton.Text = 'START GAUNTLET'
+			Ui.setButtonEnabled(gauntletButton, true)
+		end
+	end)
+	addRow(gauntletRow)
+
 	local ocRow = card(112)
 	Ui.label(ocRow, { text = 'Overclock', position = UDim2.fromOffset(14, 10), size = UDim2.new(1, -28, 0, 22), textSize = Theme.text.title, font = Theme.fontBold, color = Theme.ink })
 	local ocSub = Ui.label(ocRow, { text = '', position = UDim2.fromOffset(14, 34), size = UDim2.new(1, -28, 0, 32), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true })
@@ -736,6 +775,37 @@ local function buildBaseTab()
 			addRow(row)
 		end
 	end
+	section('Sky deck')
+	local deckRow = card(78)
+	Ui.label(deckRow, { text = 'Second deck', position = UDim2.fromOffset(14, 10), size = UDim2.new(1, -130, 0, 20), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
+	local deckSub = Ui.label(deckRow, { text = '', position = UDim2.fromOffset(14, 32), size = UDim2.new(1, -136, 0, 34), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true })
+	local deckButton = Ui.button(deckRow, {
+		text = '',
+		size = UDim2.fromOffset(104, 36),
+		position = UDim2.new(1, -12, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		color = Theme.sky,
+		textColor = Theme.onAccent,
+		textSize = Theme.text.small,
+		onClick = function()
+			Remotes.UpgradeRequest:FireServer('deck')
+		end,
+	})
+	onRefresh(function()
+		local st = Client.state
+		if not st then
+			return
+		end
+		deckSub.Text = '+' .. tostring(ExtrasAny.deck.penBonus) .. ' pen space on a new floating deck above the base.'
+		if (st.deck or 0) > 0 then
+			deckButton.Text = 'BUILT'
+			Ui.setButtonEnabled(deckButton, false)
+		else
+			deckButton.Text = Format.num(ExtrasAny.deck.cost)
+			Ui.setButtonEnabled(deckButton, st.coins >= ExtrasAny.deck.cost)
+		end
+	end)
+	addRow(deckRow)
 	section('Ascension')
 	local ascRow = card(118)
 	Ui.label(ascRow, { text = 'Ascend', position = UDim2.fromOffset(14, 10), size = UDim2.new(1, -28, 0, 22), textSize = Theme.text.title, font = Theme.fontBold, color = Theme.ink })
@@ -1020,6 +1090,85 @@ local function penSignature(state: any): string
 end
 
 local function buildRanks()
+	section('Your luck breakdown')
+	local breakdownHolder = Ui.new('Frame', { Name = 'Breakdown', Size = UDim2.new(1, 0, 0, 10), BackgroundTransparency = 1 })
+	local list = Instance.new('UIListLayout')
+	list.Padding = UDim.new(0, 4)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = breakdownHolder
+	addRow(breakdownHolder)
+	onRefresh(function()
+		local st = Client.state
+		if not st then
+			return
+		end
+		for _, child in breakdownHolder:GetChildren() do
+			if not child:IsA('UIListLayout') then
+				child:Destroy()
+			end
+		end
+		local items = Formula.luckBreakdown(st, Client.env)
+		local order = 0
+		for _, item in items do
+			order += 1
+			local row = Ui.new('Frame', { Size = UDim2.new(1, 0, 0, 24), BackgroundTransparency = 1, LayoutOrder = order, Parent = breakdownHolder })
+			Ui.label(row, { text = item.label, position = UDim2.fromOffset(6, 0), size = UDim2.new(0.6, 0, 1, 0), textSize = Theme.text.small, color = Theme.softInk })
+			Ui.label(row, {
+				text = string.format('x%.3f', item.value),
+				position = UDim2.new(0.6, 0, 0, 0),
+				size = UDim2.new(0.4, -6, 1, 0),
+				textSize = Theme.text.small,
+				font = Theme.fontBold,
+				color = if item.value >= 1 then Theme.green else Theme.danger,
+				alignX = Enum.TextXAlignment.Right,
+			})
+		end
+		breakdownHolder.Size = UDim2.new(1, 0, 0, #items * 28)
+	end)
+	section('Records')
+	local recordsLabel = Ui.label(content, { text = '', size = UDim2.new(1, -8, 0, 96), position = UDim2.fromOffset(4, 6), textSize = Theme.text.small, color = Theme.ink, wrapped = true })
+	addRow(recordsLabel)
+	onRefresh(function()
+		local st = Client.state
+		if not st then
+			return
+		end
+		local best = Rarities.order[math.clamp(st.stats.bestRarity or 1, 1, #Rarities.order)]
+		recordsLabel.Text = string.format(
+			'Best rarity: %s\nLaunches: %s   Crits: %d\nBest combo: x%d   Evolutions: %d\nPets sold: %d   Fusions: %d\nGauntlet best: %d launches',
+			best,
+			Format.num(st.stats.launches or 0),
+			st.stats.crits or 0,
+			st.stats.comboBest or 0,
+			st.stats.evolutions or 0,
+			st.stats.sold or 0,
+			st.stats.fusions or 0,
+			st.stats.gauntletBest or 0
+		)
+	end)
+	local replayRow = card(58)
+	Ui.label(replayRow, { text = 'Replay your best hatch', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -140, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink })
+	local replayButton = Ui.button(replayRow, {
+		text = 'Replay',
+		size = UDim2.fromOffset(110, 34),
+		position = UDim2.new(1, -12, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		color = Theme.violet,
+		textSize = Theme.text.small,
+		onClick = function()
+			if Client.replay and Client.bestHatch then
+				Client.replay(Client.bestHatch)
+			else
+				Hud.toast('No Legendary+ hatch recorded yet', 'info')
+			end
+		end,
+	})
+	onRefresh(function()
+		local best = Client.bestHatch
+		replayButton.Text = if best then (best.petName or 'Replay') else 'None yet'
+		Ui.setButtonEnabled(replayButton, best ~= nil)
+	end)
+	addRow(replayRow)
 	local sections = { { key = 'luck', title = 'Luckiest Contraption' }, { key = 'rarest', title = 'Rarest Pet' }, { key = 'pets', title = 'Top Collectors' }, { key = 'overclocks', title = 'Top Overclockers' }, { key = 'gears', title = 'Gear Hoarders' }, { key = 'ascension', title = 'Most Ascended' } }
 	for _, sec in sections do
 		section(sec.title)
@@ -1102,6 +1251,24 @@ local function buildIndexTab()
 	end
 	addRow(rewardRow)
 
+	section('Pet families - discover all 20 in a family for a bonus')
+	for _, id in ExtrasAny.sets.order do
+		local def = ExtrasAny.sets.defs[id]
+		local row = card(48)
+		local label = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -28, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink })
+		onRefresh(function()
+			local st = Client.state
+			if not st then
+				return
+			end
+			local found = Formula.setProgress(st, def.tier)
+			local bonusText = string.format('+%d%% coins, +%d%% luck', math.floor((def.coins or 0) * 100 + 0.5), math.floor((def.luck or 0) * 100 + 0.5))
+			label.Text = string.format('%s  %d/20  %s%s', def.name, found, bonusText, if found >= 20 then '  -  COMPLETE' else '')
+			label.TextColor3 = if found >= 20 then Theme.green else Theme.ink
+		end)
+		addRow(row)
+	end
+
 	section('Show pedestals pick the 3 rarest pets you own')
 	local gap = 6
 	local cellW = 64
@@ -1169,7 +1336,7 @@ local function buildPenTab()
 	addRow(junkRow)
 	for _, entry in pets do
 		local key = entryKeyOf(entry)
-		local row = card(186)
+		local row = card(224)
 		local title = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 8), size = UDim2.new(1, -28, 0, 22), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
 		local sub = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 31), size = UDim2.new(1, -28, 0, 32), textSize = Theme.text.tiny, color = Theme.softInk, wrapped = true })
 		local feedButton = Ui.button(row, {
@@ -1241,6 +1408,26 @@ local function buildPenTab()
 				Remotes.PetAction:FireServer('sellall', entry.petId, entry.mutation)
 			end,
 		})
+		local evolveButton = Ui.button(row, {
+			text = 'Evolve',
+			size = UDim2.new(0.5, -18, 0, 34),
+			position = UDim2.fromOffset(12, 182),
+			color = Theme.pink,
+			textSize = Theme.text.small,
+			onClick = function()
+				Remotes.PetAction:FireServer('evolve', entry.petId, entry.mutation)
+			end,
+		})
+		local craftButton = Ui.button(row, {
+			text = 'Craft mutation',
+			size = UDim2.new(0.5, -18, 0, 34),
+			position = UDim2.new(0.5, 6, 0, 182),
+			color = Theme.violet,
+			textSize = Theme.text.small,
+			onClick = function()
+				Remotes.PetAction:FireServer('craft', entry.petId, entry.mutation)
+			end,
+		})
 		onRefresh(function()
 			local st = Client.state
 			if not st then
@@ -1271,11 +1458,17 @@ local function buildPenTab()
 			title.TextColor3 = rarityColor(live.rarity)
 			local traitDef = if live.trait then ExtrasAny.traits.defs[live.trait] else nil
 			local hatDef = if live.hat then ExtrasAny.hats.defs[live.hat] else nil
+			local personaDef = if live.persona then ExtrasAny.personalities.defs[live.persona] else nil
+			local evo = live.evo or 0
+			local affLvl = Formula.affinityLevel(live.affinity or 0)
 			local bits: { string } = {
 				'Grow ' .. tostring(grow) .. '/' .. tostring(Extras.grow.max),
 				'+' .. string.format('%.1f', grow * Extras.grow.luckPerLevel * 100) .. '% luck',
 				'Hat: ' .. (if hatDef then hatDef.name else 'none'),
 				'Trait: ' .. (if traitDef then traitDef.name else 'none'),
+				'Persona: ' .. (if personaDef then personaDef.name else 'none'),
+				'Evo ' .. tostring(evo) .. '/' .. tostring(Extras.evolution.max),
+				'Affinity Lv ' .. tostring(affLvl),
 			}
 			sub.Text = table.concat(bits, '  |  ')
 			if cost then
@@ -1284,6 +1477,25 @@ local function buildPenTab()
 			else
 				feedButton.Text = 'MAX SIZE'
 				Ui.setButtonEnabled(feedButton, false)
+			end
+			if evo >= Extras.evolution.max then
+				evolveButton.Text = 'FULLY EVOLVED'
+				Ui.setButtonEnabled(evolveButton, false)
+			elseif grow < Extras.grow.max then
+				evolveButton.Text = 'Evolve (grow max)'
+				Ui.setButtonEnabled(evolveButton, false)
+			else
+				local evoCost = Formula.evolutionCost(evo)
+				evolveButton.Text = 'Evolve ' .. Format.num(evoCost)
+				Ui.setButtonEnabled(evolveButton, st.coins >= evoCost)
+			end
+			if live.mutation then
+				craftButton.Text = 'MUTATED'
+				Ui.setButtonEnabled(craftButton, false)
+			else
+				local essenceCost = ExtrasAny.crafting.essenceCost
+				craftButton.Text = 'Craft ' .. tostring(essenceCost) .. ' essence'
+				Ui.setButtonEnabled(craftButton, (st.essence or 0) >= essenceCost and st.coins >= ExtrasAny.crafting.coinCost)
 			end
 			local comp = st.flags and st.flags.companion
 			local equipped = comp and comp.petId == live.petId and (comp.mutation or '') == (live.mutation or '')
@@ -1593,6 +1805,41 @@ local function buildOdds()
 		end)
 		addRow(row)
 	end
+	section('Odds simulator')
+	local simRow = card(74)
+	local simLabel = Ui.label(simRow, { text = 'Run 100 simulated launches with your current luck.', position = UDim2.fromOffset(14, 10), size = UDim2.new(1, -124, 0, 52), textSize = Theme.text.tiny, font = Theme.fontBold, color = Theme.ink, wrapped = true })
+	Ui.button(simRow, {
+		text = 'Simulate',
+		size = UDim2.fromOffset(96, 36),
+		position = UDim2.new(1, -12, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		color = Theme.pink,
+		textSize = Theme.text.small,
+		onClick = function()
+			local st = Client.state
+			if not st then
+				return
+			end
+			local luck = Client.luck()
+			local forced = st.stats.pity >= LiveCfg.pityThreshold
+			local counts: { [string]: number } = {}
+			for _ = 1, 100 do
+				local rarity = Formula.rollRarity(luck, forced, function()
+					return math.random()
+				end)
+				counts[rarity] = (counts[rarity] or 0) + 1
+			end
+			local parts: { string } = {}
+			for _, rarity in Rarities.order do
+				local n = counts[rarity] or 0
+				if n > 0 then
+					table.insert(parts, rarity .. ' ' .. tostring(n))
+				end
+			end
+			simLabel.Text = '100 launches: ' .. table.concat(parts, ', ')
+		end,
+	})
+	addRow(simRow)
 end
 
 local function buildRewardsTab()
@@ -1614,7 +1861,23 @@ local function buildRewardsTab()
 		local st = Client.state
 		local offer = if st and st.flags then math.floor(tonumber(st.flags.offlineOffer) or 0) else 0
 		offRow.Visible = offer > 0
-		offLabel.Text = 'Welcome back! Offline earnings: ' .. Format.num(offer) .. ' coins from your pets while away'
+		local digest = if st and st.flags then st.flags.offlineDigest else nil
+		if digest then
+			local hours = math.floor((tonumber(digest.elapsed) or 0) / 360) / 10
+			local extra: { string } = {}
+			if digest.capped then
+				table.insert(extra, 'cap reached')
+			end
+			if digest.feeder then
+				table.insert(extra, 'Auto Feeder worked')
+			end
+			if (tonumber(digest.affinity) or 0) > 0 then
+				table.insert(extra, '+' .. tostring(digest.affinity) .. ' affinity')
+			end
+			offLabel.Text = string.format('Welcome back! %s h away. Offline coins: %s. %s', tostring(hours), Format.num(offer), table.concat(extra, '  |  '))
+		else
+			offLabel.Text = 'Welcome back! Offline earnings: ' .. Format.num(offer) .. ' coins from your pets while away'
+		end
 		Ui.setButtonEnabled(offButton, offer > 0)
 	end)
 	addRow(offRow)
@@ -1677,6 +1940,59 @@ local function buildRewardsTab()
 		end
 	end)
 	addRow(wheelRow)
+
+	section('Daily Contracts')
+	local contractLabels: { TextLabel } = {}
+	local contractButtons: { TextButton } = {}
+	for i = 1, ExtrasAny.contracts.count do
+		local row = card(52)
+		local label = Ui.label(row, { text = '', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -120, 1, 0), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink })
+		local button = Ui.button(row, {
+			text = 'Claim',
+			size = UDim2.fromOffset(88, 34),
+			position = UDim2.new(1, -12, 0.5, 0),
+			anchor = Vector2.new(1, 0.5),
+			color = Theme.orange,
+			textColor = Theme.onAccent,
+			textSize = Theme.text.small,
+			onClick = function()
+				local item = Client.state and Client.state.flags.contracts and Client.state.flags.contracts.items[i]
+				if item then
+					Remotes.ClaimRequest:FireServer('contract:' .. tostring(item.id))
+				end
+			end,
+		})
+		contractLabels[i] = label
+		contractButtons[i] = button
+		addRow(row)
+	end
+	onRefresh(function()
+		local st = Client.state
+		local contracts = st and st.flags and st.flags.contracts
+		for i = 1, ExtrasAny.contracts.count do
+			local item = contracts and contracts.items[i]
+			local def: any = nil
+			if item then
+				for _, d in ExtrasAny.contracts.defs do
+					if d.id == item.id then
+						def = d
+					end
+				end
+			end
+			if item and def and st then
+				local stat = def.stat
+				local value = if stat == 'petsOwned' or stat == 'discoveries' or stat == 'gears' or stat == 'ascension' then Formula.achievementValue(st, stat) else (st.stats[stat] or 0)
+				local progress = math.clamp(value - (item.base or 0), 0, def.goal)
+				local rewardText = Format.num(def.coins or 0) .. ' coins' .. (if def.gears then ' + ' .. tostring(def.gears) .. ' Gears' else '')
+				contractLabels[i].Text = string.format('%s  %d/%d  (+%s)', def.name, progress, def.goal, rewardText)
+				contractButtons[i].Text = if item.claimed then 'DONE' else 'Claim'
+				Ui.setButtonEnabled(contractButtons[i], not item.claimed and progress >= def.goal)
+			else
+				contractLabels[i].Text = '-'
+				Ui.setButtonEnabled(contractButtons[i], false)
+			end
+		end
+	end)
 
 	section('Daily Quests')
 	local questItems: { TextLabel } = {}
@@ -2044,6 +2360,7 @@ local settingsDefs = {
 	{ key = 'sound', label = 'Sound' },
 	{ key = 'lowFx', label = 'Low Effects' },
 	{ key = 'shake', label = 'Camera Shake' },
+	{ key = 'colorblind', label = 'Colorblind Rarity Symbols' },
 }
 
 local function buildSettings()
@@ -2077,6 +2394,36 @@ local function buildSettings()
 		end)
 		addRow(row)
 	end
+	local scaleRow = card(54)
+	local scaleLabel = Ui.label(scaleRow, { text = '', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -160, 1, 0), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
+	Ui.button(scaleRow, {
+		text = '-',
+		size = UDim2.fromOffset(44, 32),
+		position = UDim2.new(1, -112, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		color = Theme.paperAlt,
+		textColor = Theme.ink,
+		textSize = Theme.text.title,
+		onClick = function()
+			Remotes.SettingsRequest:FireServer('uiScale', math.clamp(Client.uiScale() - 0.1, 0.8, 1.3))
+		end,
+	})
+	Ui.button(scaleRow, {
+		text = '+',
+		size = UDim2.fromOffset(44, 32),
+		position = UDim2.new(1, -62, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		color = Theme.paperAlt,
+		textColor = Theme.ink,
+		textSize = Theme.text.title,
+		onClick = function()
+			Remotes.SettingsRequest:FireServer('uiScale', math.clamp(Client.uiScale() + 0.1, 0.8, 1.3))
+		end,
+	})
+	onRefresh(function()
+		scaleLabel.Text = string.format('UI Scale  %d%%', math.floor(Client.uiScale() * 100 + 0.5))
+	end)
+	addRow(scaleRow)
 	section('How it works')
 	local tips = {
 		'Luck makes Rare or better pets much more likely.',

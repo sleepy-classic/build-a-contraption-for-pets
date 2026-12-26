@@ -97,7 +97,7 @@ local function defaultState(): any
 			gauntletBest = 0,
 			gauntletRuns = 0,
 		},
-		settings = { reduceMotion = false, music = true, sound = true, lowFx = false, shake = true },
+		settings = { reduceMotion = false, music = true, sound = true, lowFx = false, shake = true, uiScale = 1, colorblind = false },
 	}
 end
 

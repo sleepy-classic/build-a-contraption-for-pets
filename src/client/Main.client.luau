@@ -7,6 +7,7 @@ local ProximityPromptService = game:GetService('ProximityPromptService')
 local Shared = ReplicatedStorage:WaitForChild('Shared')
 local Format = require(Shared:WaitForChild('Format'))
 local Formula = require(Shared:WaitForChild('Formula'))
+local Rarities = require(Shared:WaitForChild('Config'):WaitForChild('Rarities'))
 
 local Client = require(script.Parent.Client)
 local Hud = require(script.Parent.Hud)
@@ -26,6 +27,7 @@ Client.openPanel = function(name: string)
 	Panels.open(name)
 end
 Client.closePanel = Panels.close
+Client.replay = LaunchFx.playReplay
 
 Client.requestLaunch = function()
 	if not Client.state then
@@ -45,6 +47,9 @@ remotes.StateSync.OnClientEvent:Connect(function(payload: any)
 	Client.state = payload.state
 	Client.env = payload.env or {}
 	Client.now = payload.now or os.time()
+	if payload.weather ~= nil then
+		Client.weather = payload.weather
+	end
 	Client.push()
 end)
 
@@ -55,6 +60,21 @@ remotes.LaunchResult.OnClientEvent:Connect(function(payload: any)
 	if type(payload.cooldown) == 'number' then
 		Client.cooldownEnd = os.clock() + payload.cooldown
 		Client.cooldownTotal = payload.cooldown
+	end
+	if type(payload.rolls) == 'table' then
+		for _, roll in payload.rolls do
+			local def = roll and roll.rarity and Rarities.defs[roll.rarity]
+			if def and def.index >= 5 then
+				Client.bestHatch = {
+					petId = roll.petId,
+					petName = roll.petName,
+					rarity = roll.rarity,
+					mutation = roll.mutation,
+					trait = roll.trait,
+					evo = 0,
+				}
+			end
+		end
 	end
 	LaunchFx.playOwn(payload)
 end)

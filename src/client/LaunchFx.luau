@@ -168,6 +168,9 @@ displayCard = function(desc: any)
 	local rarityDef = Rarities.defs[payload.rarity] or Rarities.defs.Common
 	local mutationDef = payload.mutation and Mutations.defs[payload.mutation] or nil
 	local title = string.upper(payload.rarity or '')
+	if payload.crit then
+		title = 'CRIT! ' .. title
+	end
 	if mutationDef then
 		title ..= ' - ' .. string.upper(payload.mutation)
 	end
@@ -780,8 +783,8 @@ end
 
 local function popCapsuleAndReveal(origin: Vector3, base: Instance, payload: any, bonus: boolean, cam: any, lowFx: boolean, shakeOn: boolean)
 	local rarityDef = Rarities.defs[payload.rarity] or Rarities.defs.Common
-	local color = rarityDef.color
-	local glow = rarityDef.glow
+	local color = if payload.crit then Color3.fromRGB(255, 215, 90) else rarityDef.color
+	local glow = if payload.crit then Color3.fromRGB(255, 236, 150) else rarityDef.glow
 	local mouth = origin + WorldCfg.catcherMouth
 	local hoverPos = mouth + Vector3.new(4, 9.6, 0)
 	if cam then
@@ -1001,6 +1004,37 @@ function LaunchFx.playOwn(payload: any)
 			end
 		end
 		running = false
+	end)
+end
+
+function LaunchFx.playReplay(payload: any)
+	if type(payload) ~= 'table' then
+		return
+	end
+	local base = Client.findBase(Client.player.UserId)
+	if not base then
+		return
+	end
+	local origin = Client.originOf(base)
+	local copy = table.clone(payload)
+	copy.pendingId = nil
+	copy.sellValue = nil
+	local reduced = Client.reducedMotion()
+	local cam: any = nil
+	if not reduced then
+		cam = beginCamera(62)
+		if cam then
+			aimCamera(cam, catcherShot(origin), 52)
+		end
+	end
+	task.spawn(function()
+		local ok, err = pcall(function()
+			popCapsuleAndReveal(origin, base, copy, false, cam, true, false)
+		end)
+		endCamera(cam)
+		if not ok then
+			warn('[LaunchFx] replay: ' .. tostring(err))
+		end
 	end)
 end
 

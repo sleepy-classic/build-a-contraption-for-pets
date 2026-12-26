@@ -230,6 +230,39 @@ local function evolve(player: Player, petId: string, mutation: string?)
 	Game.sync(player)
 end
 
+local function craftMutation(player: Player, petId: string, mutation: string?)
+	local state = Data.get(player)
+	if not state then
+		return
+	end
+	local entry = findEntry(state, petId, mutation)
+	if not entry then
+		return
+	end
+	if entry.mutation then
+		Game.toast(player, 'That pet already has a mutation', 'info')
+		return
+	end
+	local essenceCost = ExtrasAny.crafting.essenceCost
+	local coinCost = ExtrasAny.crafting.coinCost
+	if (state.essence or 0) < essenceCost then
+		Game.toast(player, 'Need ' .. tostring(essenceCost) .. ' mutation essence (sell mutated pets)', 'warn')
+		return
+	end
+	if state.coins < coinCost then
+		Game.toast(player, 'Not enough coins to craft', 'warn')
+		return
+	end
+	state.essence = (state.essence or 0) - essenceCost
+	state.coins -= coinCost
+	local rolled = Formula.rollMutationWithChance(1, nextRandom) or 'Golden'
+	entry.mutation = rolled
+	Game.toast(player, 'Crafted mutation: ' .. string.upper(rolled) .. '!', 'good')
+	PetOps.applyCompanionAttr(player, state)
+	World.updateBase(player.UserId, state)
+	Game.sync(player)
+end
+
 local function sellPet(player: Player, petId: string, mutation: string?, all: boolean)
 	local state = Data.get(player)
 	if not state then
@@ -286,6 +319,8 @@ function PetOps.handle(player: Player, action: any, a: any, b: any)
 		sellPet(player, a, if type(b) == 'string' then b else nil, true)
 	elseif action == 'evolve' and type(a) == 'string' then
 		evolve(player, a, if type(b) == 'string' then b else nil)
+	elseif action == 'craft' and type(a) == 'string' then
+		craftMutation(player, a, if type(b) == 'string' then b else nil)
 	end
 end
 

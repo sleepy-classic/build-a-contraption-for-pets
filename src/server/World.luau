@@ -606,7 +606,7 @@ function World.createBase(slot: number, userId: number): Folder
 		block('TerraceStep', Vector3.new(6, 0.75 * step, 1.1), STONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(-58, 0.375 * step, -14.6 + step * 1.1)), terraces, true)
 	end
 	addTree(origin + Vector3.new(-62, 3.2, -28), Vector3.new(0, 0, 0), 1.4, terraces)
-	addLamp(origin + Vector3.new(-50, 3.2, -20), skin.accent, terraces)
+	addLamp(origin, Vector3.new(-50, 3.2, -20), skin.accent, terraces)
 	local rightTerrace = skinPart(block('TerraceRight', Vector3.new(22, 2.2, 18), STONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(58, 1.1, -30)), terraces, true), 'cliff')
 	rightTerrace.CastShadow = true
 	skinPart(block('TerraceRightTop', Vector3.new(21.4, 0.3, 17.4), skin.grass, Enum.Material.Grass, CFrame.new(origin + Vector3.new(58, 2.3, -30)), terraces), 'grass')
@@ -614,7 +614,7 @@ function World.createBase(slot: number, userId: number): Folder
 		block('TerraceStep', Vector3.new(6, 0.7 * step, 1.1), STONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(58, 0.35 * step, -21.4 + step * 1.1)), terraces, true)
 	end
 	crystalCluster(origin + Vector3.new(60, 2.4, -34), 3, terraces, 1.3)
-	addLamp(origin + Vector3.new(50, 2.4, -24), skin.accent, terraces)
+	addLamp(origin, Vector3.new(50, 2.4, -24), skin.accent, terraces)
 
 	local launcher = Instance.new('Model')
 	launcher.Name = 'Launcher'

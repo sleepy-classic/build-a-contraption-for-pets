@@ -297,7 +297,7 @@ local function openGround(x: number, z: number): boolean
 	if inRect(x, z, 76, 40, 14, 14) then
 		return false
 	end
-	if inRect(x, z, 20, 86, 17, 17) then
+	if inRect(x, z, 18, 76, 17, 17) then
 		return false
 	end
 	return true
@@ -958,7 +958,7 @@ end
 
 local function islandGuard(base: Folder, origin: Vector3)
 	local segments = 44
-	local radius = WorldCfg.islandSize / 2 - 6
+	local radius = WorldCfg.islandSize / 2 - 10
 	for i = 0, segments - 1 do
 		local a = (i / segments) * math.pi * 2
 		local pos = origin + Vector3.new(math.cos(a) * radius, 7, math.sin(a) * radius)
@@ -2420,7 +2420,7 @@ function World.createBase(slot: number, userId: number): Folder
 	buildRainbow(origin + Vector3.new(0, 0.6, -88), 54, base)
 	addBaseMountain(origin, Vector3.new(-72, 0, 0), base)
 	addBaseTreehouse(origin, Vector3.new(76, 0, 40), base)
-	addSecretGarden(origin, Vector3.new(20, 0, 86), base)
+	addSecretGarden(origin, Vector3.new(18, 0, 76), base)
 	for i = 1, 5 do
 		local a = i * 1.25 + 0.4
 		local r = 128 + (i % 2) * 16

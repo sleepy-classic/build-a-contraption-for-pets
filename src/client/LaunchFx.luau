@@ -5,17 +5,20 @@ local TweenService = game:GetService('TweenService')
 local RunService = game:GetService('RunService')
 local Workspace = game:GetService('Workspace')
 local Players = game:GetService('Players')
+local TextService = game:GetService('TextService')
 
 local Shared = ReplicatedStorage:WaitForChild('Shared')
 local Config = Shared:WaitForChild('Config')
 local WorldCfg = require(Config:WaitForChild('World'))
 local PartsCfg = require(Config:WaitForChild('Parts'))
+local Pets = require(Config:WaitForChild('Pets'))
 local Rarities = require(Config:WaitForChild('Rarities'))
 local Mutations = require(Config:WaitForChild('Mutations'))
 local Theme = require(Config:WaitForChild('Theme'))
 local Extras = require(Config:WaitForChild('Extras'))
 local ExtrasAny: any = Extras
 local Format = require(Shared:WaitForChild('Format'))
+local Formula = require(Shared:WaitForChild('Formula'))
 local PetFactory = require(Shared:WaitForChild('PetFactory'))
 local PetAnimator = require(Shared:WaitForChild('PetAnimator'))
 
@@ -34,9 +37,36 @@ local revealName: any = nil
 local revealStatus: any = nil
 local revealScale: any = nil
 local revealStroke: any = nil
+local revealSub: any = nil
+local revealDesc: any = nil
+local rarityPill: any = nil
+local mutationPill: any = nil
+local traitPill: any = nil
+local critPill: any = nil
+local bonusPill: any = nil
+local newPill: any = nil
+local colorSwatchA: any = nil
+local colorSwatchB: any = nil
+local colorHexLabel: any = nil
+local priceLabel: any = nil
+local incomeLabel: any = nil
+local previewHolder: any = nil
+local previewFrame: any = nil
+local previewGradient: UIGradient? = nil
+local previewCam: any = nil
+local timerTrack: any = nil
+local timerBar: any = nil
+local timerTween: Tween? = nil
+local previewModel: Model? = nil
+local previewRig: any = nil
+local previewStart = 0
+local previewConn: RBXScriptConnection? = nil
+local cardFitScale = 1
 local choicesFrame: any = nil
 local placeButton: any = nil
 local sellButton: any = nil
+local keepIcon: any = nil
+local sellIcon: any = nil
 local cardActive: any = nil
 local cardQueue: { any } = {}
 local cardToken = 0
@@ -45,6 +75,55 @@ local displayCard: (any) -> ()
 
 local PAD_TIME = 0.085
 local Remotes: any = ReplicatedStorage:WaitForChild('Remotes')
+
+local function formatHex(color: Color3): string
+	return string.format('#%02X%02X%02X', math.floor(color.R * 255 + 0.5), math.floor(color.G * 255 + 0.5), math.floor(color.B * 255 + 0.5))
+end
+
+local function titleCase(text: string): string
+	if text == '' then
+		return text
+	end
+	return string.upper(string.sub(text, 1, 1)) .. string.sub(text, 2)
+end
+
+local function clearPreview()
+	if previewModel then
+		previewModel:Destroy()
+		previewModel = nil
+	end
+	previewRig = nil
+end
+
+local function ensurePreviewLoop()
+	if previewConn then
+		return
+	end
+	previewConn = RunService.RenderStepped:Connect(function()
+		if not previewModel or not previewModel.Parent or not previewRig or not revealCard or not revealCard.Visible then
+			return
+		end
+		local t = os.clock() - previewStart
+		local reduced = Client.reducedMotion()
+		if reduced then
+			PetAnimator.pose(previewRig, CFrame.new(0, 0, 0) * CFrame.Angles(0, math.pi, 0), 'idle', 0, 1)
+			return
+		end
+		local yaw = t * 0.85
+		local cycle = t % 4.6
+		if cycle > 3.7 and cycle < 3.95 then
+			local hopT = (cycle - 3.7) / 0.25
+			local hop = math.sin(hopT * math.pi) * 0.55
+			PetAnimator.pose(previewRig, CFrame.new(0, hop, 0) * CFrame.Angles(0, math.pi + yaw, 0), 'jump', t, 1, 1 + 0.1 * math.sin(hopT * math.pi))
+			return
+		end
+		local mode = 'idle'
+		if cycle >= 3.95 and cycle < 4.35 then
+			mode = 'land'
+		end
+		PetAnimator.pose(previewRig, CFrame.new(0, 0, 0) * CFrame.Angles(0, math.pi + yaw, 0), mode, t, 1)
+	end)
+end
 
 local function getRevealGui(): ScreenGui
 	if not revealGui or not revealGui.Parent then
@@ -58,55 +137,333 @@ local function getRevealGui(): ScreenGui
 		revealGui = g
 		local card = Ui.new('Frame', {
 			Name = 'RevealCard',
-			Size = UDim2.fromOffset(360, 146),
-			Position = UDim2.new(0.5, 0, 0.3, 0),
-			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(360, 424),
+			Position = UDim2.new(0.5, 0, 1, -14),
+			AnchorPoint = Vector2.new(0.5, 1),
 			BackgroundColor3 = Theme.bg,
-			BackgroundTransparency = 0.06,
+			BackgroundTransparency = 0.04,
 			BorderSizePixel = 0,
 			Visible = false,
 			ZIndex = 2,
 			Parent = g,
 		})
-		Ui.corner(card, 22)
-		revealStroke = Ui.stroke(card, Theme.gold, 0.3, 2.5)
-		Ui.gradient(card, Theme.bg, Color3.fromRGB(28, 36, 74), 115)
+		Ui.corner(card, 26)
+		revealStroke = Ui.stroke(card, Theme.gold, 0.25, 2.5)
+		Ui.gradient(card, Theme.paper, Color3.fromRGB(24, 32, 68), 120)
 		revealScale = Instance.new('UIScale')
 		revealScale.Parent = card
-		revealRarity = Ui.label(card, { text = '', size = UDim2.new(1, -24, 0, 18), position = UDim2.fromOffset(12, 8), textSize = 15, font = Theme.fontDisplay, color = Theme.gold, alignX = Enum.TextXAlignment.Center })
-		revealName = Ui.label(card, { text = '', size = UDim2.new(1, -24, 0, 42), position = UDim2.fromOffset(12, 24), textSize = 32, font = Theme.fontDisplay, color = Theme.white, alignX = Enum.TextXAlignment.Center })
-		revealStatus = Ui.label(card, { text = '', size = UDim2.new(1, -24, 0, 20), position = UDim2.fromOffset(12, 70), textSize = 13, font = Theme.fontBold, color = Theme.white, alignX = Enum.TextXAlignment.Center })
-		choicesFrame = Ui.new('Frame', { Name = 'Choices', Size = UDim2.new(1, -24, 0, 42), Position = UDim2.fromOffset(12, 94), BackgroundTransparency = 1, Visible = false, Parent = card })
+		revealRarity = Ui.new('Frame', {
+			Name = 'TopBar',
+			Size = UDim2.new(1, -56, 0, 5),
+			Position = UDim2.new(0.5, 0, 0, 10),
+			AnchorPoint = Vector2.new(0.5, 0),
+			BackgroundColor3 = Theme.gold,
+			BorderSizePixel = 0,
+			ZIndex = 3,
+			Parent = card,
+		})
+		Ui.corner(revealRarity, 999)
+
+		local function makePill(fontSize: number): TextLabel
+			local pill = Ui.pill(card, {
+				name = 'Tag',
+				text = '',
+				size = UDim2.fromOffset(60, 24),
+				position = UDim2.fromOffset(0, 40),
+				textSize = fontSize,
+				color = Theme.gold,
+				textColor = Theme.onAccent,
+				z = 6,
+			})
+			pill.Visible = false
+			pill.TextWrapped = false
+			pill.TextTruncate = Enum.TextTruncate.None
+			return pill
+		end
+		rarityPill = makePill(12)
+		mutationPill = makePill(11)
+		traitPill = makePill(11)
+		critPill = makePill(11)
+		bonusPill = makePill(11)
+		newPill = makePill(11)
+
+		previewHolder = Ui.new('Frame', {
+			Name = 'Preview',
+			Size = UDim2.fromOffset(132, 132),
+			Position = UDim2.new(0.5, 0, 0, 52),
+			AnchorPoint = Vector2.new(0.5, 0),
+			BackgroundColor3 = Theme.paperAlt,
+			BackgroundTransparency = 0.08,
+			BorderSizePixel = 0,
+			ZIndex = 3,
+			Parent = card,
+		})
+		Ui.corner(previewHolder, 26)
+		local previewGlow = Ui.new('Frame', {
+			Name = 'Glow',
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Theme.paper,
+			BackgroundTransparency = 0.05,
+			BorderSizePixel = 0,
+			ZIndex = 3,
+			Parent = previewHolder,
+		})
+		Ui.corner(previewGlow, 26)
+		previewGradient = Ui.gradient(previewGlow, Theme.gold, Theme.paper, 90)
+		previewFrame = Ui.new('ViewportFrame', {
+			Name = 'PetView',
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Ambient = Color3.fromRGB(168, 172, 198),
+			LightColor = Color3.fromRGB(255, 255, 255),
+			LightDirection = Vector3.new(-1, -1, -2),
+			ZIndex = 4,
+			Parent = previewHolder,
+		})
+		local cam = Instance.new('Camera')
+		cam.FieldOfView = 28
+		cam.CFrame = CFrame.lookAt(Vector3.new(0, 2.5, 9), Vector3.new(0, 2.5, 0))
+		cam.Parent = previewFrame
+		previewFrame.CurrentCamera = cam
+		previewCam = cam
+
+		revealName = Ui.label(card, {
+			text = '',
+			size = UDim2.new(1, -28, 0, 36),
+			position = UDim2.fromOffset(14, 184),
+			textSize = 30,
+			font = Theme.fontDisplay,
+			color = Theme.white,
+			alignX = Enum.TextXAlignment.Center,
+			stroke = true,
+			strokeColor = Theme.bg,
+			z = 5,
+		})
+		revealName.TextScaled = true
+		revealName.TextWrapped = false
+		revealSub = Ui.label(card, {
+			text = '',
+			size = UDim2.new(1, -28, 0, 16),
+			position = UDim2.fromOffset(14, 219),
+			textSize = 12,
+			font = Theme.fontBold,
+			color = Theme.inkSoft,
+			alignX = Enum.TextXAlignment.Center,
+			z = 5,
+		})
+		revealDesc = Ui.label(card, {
+			text = '',
+			size = UDim2.new(1, -32, 0, 28),
+			position = UDim2.fromOffset(16, 236),
+			textSize = 11,
+			font = Theme.font,
+			color = Theme.softInk,
+			alignX = Enum.TextXAlignment.Center,
+			wrapped = true,
+			z = 5,
+		})
+
+		local statsRow = Ui.new('Frame', {
+			Name = 'Stats',
+			Size = UDim2.new(1, -24, 0, 58),
+			Position = UDim2.fromOffset(12, 268),
+			BackgroundTransparency = 1,
+			Parent = card,
+		})
+		local function statCell(index: number, caption: string): Frame
+			local cell = Ui.new('Frame', {
+				Name = 'Cell_' .. caption,
+				Size = UDim2.new(1 / 3, -4, 1, 0),
+				Position = UDim2.new((index - 1) / 3, (index - 1) * 2, 0, 0),
+				BackgroundColor3 = Theme.paperAlt,
+				BackgroundTransparency = 0.26,
+				BorderSizePixel = 0,
+				ZIndex = 4,
+				Parent = statsRow,
+			})
+			Ui.corner(cell, 12)
+			Ui.stroke(cell, Theme.line, 0.55, 1)
+			Ui.label(cell, {
+				text = caption,
+				size = UDim2.new(1, 0, 0, 12),
+				position = UDim2.fromOffset(0, 4),
+				textSize = 9,
+				font = Theme.fontBold,
+				color = Theme.softInk,
+				alignX = Enum.TextXAlignment.Center,
+				z = 5,
+			})
+			return cell
+		end
+
+		local colorCell = statCell(1, 'COLOR')
+		colorSwatchA = Ui.new('Frame', {
+			Size = UDim2.fromOffset(16, 16),
+			Position = UDim2.new(0.5, -18, 0, 19),
+			BackgroundColor3 = Theme.white,
+			BorderSizePixel = 0,
+			ZIndex = 5,
+			Parent = colorCell,
+		})
+		Ui.corner(colorSwatchA, 8)
+		Ui.stroke(colorSwatchA, Theme.white, 0.45, 1)
+		colorSwatchB = Ui.new('Frame', {
+			Size = UDim2.fromOffset(16, 16),
+			Position = UDim2.new(0.5, 2, 0, 19),
+			BackgroundColor3 = Theme.gold,
+			BorderSizePixel = 0,
+			ZIndex = 5,
+			Parent = colorCell,
+		})
+		Ui.corner(colorSwatchB, 8)
+		Ui.stroke(colorSwatchB, Theme.white, 0.45, 1)
+		colorHexLabel = Ui.label(colorCell, {
+			text = '',
+			size = UDim2.new(1, 0, 0, 12),
+			position = UDim2.fromOffset(0, 39),
+			textSize = 9,
+			font = Theme.fontBold,
+			color = Theme.inkSoft,
+			alignX = Enum.TextXAlignment.Center,
+			z = 5,
+		})
+
+		local valueCell = statCell(2, 'SELL VALUE')
+		priceLabel = Ui.label(valueCell, {
+			text = '',
+			size = UDim2.new(1, -8, 0, 22),
+			position = UDim2.fromOffset(4, 18),
+			textSize = 17,
+			font = Theme.fontDisplay,
+			color = Theme.gold,
+			alignX = Enum.TextXAlignment.Center,
+			z = 5,
+		})
+		priceLabel.TextScaled = true
+		Ui.label(valueCell, {
+			text = 'coins',
+			size = UDim2.new(1, 0, 0, 12),
+			position = UDim2.fromOffset(0, 40),
+			textSize = 9,
+			font = Theme.fontBold,
+			color = Theme.softInk,
+			alignX = Enum.TextXAlignment.Center,
+			z = 5,
+		})
+
+		local incomeCell = statCell(3, 'BASE INCOME')
+		incomeLabel = Ui.label(incomeCell, {
+			text = '',
+			size = UDim2.new(1, -8, 0, 22),
+			position = UDim2.fromOffset(4, 18),
+			textSize = 17,
+			font = Theme.fontDisplay,
+			color = Theme.green,
+			alignX = Enum.TextXAlignment.Center,
+			z = 5,
+		})
+		incomeLabel.TextScaled = true
+		Ui.label(incomeCell, {
+			text = 'coins / sec',
+			size = UDim2.new(1, 0, 0, 12),
+			position = UDim2.fromOffset(0, 40),
+			textSize = 9,
+			font = Theme.fontBold,
+			color = Theme.softInk,
+			alignX = Enum.TextXAlignment.Center,
+			z = 5,
+		})
+
+		revealStatus = Ui.label(card, {
+			text = '',
+			size = UDim2.new(1, -24, 0, 20),
+			position = UDim2.fromOffset(12, 330),
+			textSize = 12,
+			font = Theme.fontBold,
+			color = Theme.white,
+			alignX = Enum.TextXAlignment.Center,
+			wrapped = true,
+			z = 5,
+		})
+
+		choicesFrame = Ui.new('Frame', {
+			Name = 'Choices',
+			Size = UDim2.new(1, -24, 0, 48),
+			Position = UDim2.fromOffset(12, 356),
+			BackgroundTransparency = 1,
+			Visible = false,
+			Parent = card,
+		})
 		placeButton = Ui.button(choicesFrame, {
-			name = 'Place',
-			text = 'Place in pen',
-			size = UDim2.new(0.5, -5, 1, 0),
+			name = 'Keep',
+			text = 'KEEP',
+			size = UDim2.new(0.5, -4, 1, 0),
 			position = UDim2.fromOffset(0, 0),
 			color = Theme.green,
-			textSize = 15,
+			textColor = Theme.onAccent,
+			textSize = 17,
 			font = Theme.fontDisplay,
-			corner = 13,
-			z = 5,
+			corner = 14,
+			z = 6,
+			strokeColor = Theme.white,
+			strokeTransparency = 0.55,
 			onClick = function()
 				submitChoice('place')
 			end,
 		})
+		keepIcon = Ui.icon(placeButton, 'check', 16, Theme.onAccent)
+		keepIcon.Position = UDim2.new(0, 22, 0.5, 0)
 		sellButton = Ui.button(choicesFrame, {
 			name = 'Sell',
-			text = 'Sell',
-			size = UDim2.new(0.5, -5, 1, 0),
-			position = UDim2.new(1, 5, 0, 0),
-			anchor = Vector2.new(1, 0),
+			text = 'SELL',
+			size = UDim2.new(0.5, -4, 1, 0),
+			position = UDim2.new(0.5, 4, 0, 0),
 			color = Theme.gold,
 			textColor = Theme.onAccent,
-			textSize = 15,
+			textSize = 17,
 			font = Theme.fontDisplay,
-			corner = 13,
-			z = 5,
+			corner = 14,
+			z = 6,
+			strokeColor = Theme.white,
+			strokeTransparency = 0.55,
 			onClick = function()
 				submitChoice('sell')
 			end,
 		})
+		sellIcon = Ui.icon(sellButton, 'coins', 16, Theme.onAccent)
+		sellIcon.Position = UDim2.new(0, 20, 0.5, 0)
+		local function paintZ(inst: Instance, z: number)
+			if inst:IsA('GuiObject') then
+				(inst :: GuiObject).ZIndex = z
+			end
+			for _, child in inst:GetChildren() do
+				paintZ(child, z)
+			end
+		end
+		paintZ(keepIcon, 8)
+		paintZ(sellIcon, 8)
+
+		timerTrack = Ui.new('Frame', {
+			Name = 'TimerTrack',
+			Size = UDim2.new(1, -32, 0, 4),
+			Position = UDim2.new(0, 16, 1, -14),
+			BackgroundColor3 = Theme.paperAlt,
+			BackgroundTransparency = 0.2,
+			BorderSizePixel = 0,
+			Visible = false,
+			ZIndex = 4,
+			Parent = card,
+		})
+		Ui.corner(timerTrack, 999)
+		timerBar = Ui.new('Frame', {
+			Name = 'TimerBar',
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Theme.gold,
+			BorderSizePixel = 0,
+			ZIndex = 5,
+			Parent = timerTrack,
+		})
+		Ui.corner(timerBar, 999)
 		revealCard = card
 	end
 	return revealGui :: ScreenGui
@@ -116,17 +473,26 @@ local function closeCard()
 	local token = cardToken + 1
 	cardToken = token
 	cardActive = nil
+	if timerTween then
+		timerTween:Cancel()
+		timerTween = nil
+	end
+	if timerTrack then
+		timerTrack.Visible = false
+	end
 	if not revealCard then
 		return
 	end
 	if Client.reducedMotion() then
 		revealCard.Visible = false
+		clearPreview()
 	else
-		TweenService:Create(revealScale, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.85 }):Play()
+		TweenService:Create(revealScale, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = cardFitScale * 0.86 }):Play()
 		task.delay(0.18, function()
 			if cardToken == token and revealCard and cardActive == nil then
 				revealCard.Visible = false
-				revealScale.Scale = 1
+				revealScale.Scale = cardFitScale
+				clearPreview()
 			end
 		end)
 	end
@@ -151,11 +517,45 @@ submitChoice = function(action: string)
 	desc.submitted = action
 	Ui.setButtonEnabled(placeButton, false)
 	Ui.setButtonEnabled(sellButton, false)
+	if timerTween then
+		timerTween:Cancel()
+		timerTween = nil
+	end
+	if timerTrack then
+		timerTrack.Visible = false
+	end
 	if revealStatus then
-		revealStatus.Text = if action == 'sell' then 'Selling...' else 'Placing in pen...'
+		revealStatus.Text = if action == 'sell' then 'Selling...' else 'Keeping your pet...'
 		revealStatus.TextColor3 = Theme.white
 	end
 	Remotes.HatchChoice:FireServer(payload.pendingId, desc.index, action)
+end
+
+local function layoutPills(items: { any }, cardW: number)
+	local visible: { any } = {}
+	for _, item in items do
+		if item.pill and item.text and item.text ~= '' then
+			item.pill.Visible = true
+			item.pill.Text = item.text
+			item.pill.BackgroundColor3 = item.color
+			item.pill.TextColor3 = Theme.onAccent
+			local width = math.ceil(TextService:GetTextSize(item.text, item.pill.TextSize, Theme.fontDisplay, Vector2.new(1200, 100)).X) + 20
+			item.pill.Size = UDim2.fromOffset(math.max(46, width), 24)
+			table.insert(visible, item.pill)
+		elseif item.pill then
+			item.pill.Visible = false
+		end
+	end
+	local gap = 5
+	local total = gap * math.max(0, #visible - 1)
+	for _, pill in visible do
+		total += pill.Size.X.Offset
+	end
+	local x = math.floor((cardW - total) / 2)
+	for _, pill in visible do
+		pill.Position = UDim2.fromOffset(x, 22)
+		x += pill.Size.X.Offset + gap
+	end
 end
 
 displayCard = function(desc: any)
@@ -165,46 +565,98 @@ displayCard = function(desc: any)
 	end
 	cardToken += 1
 	cardActive = desc
+	if timerTween then
+		timerTween:Cancel()
+		timerTween = nil
+	end
+	clearPreview()
 	local payload = desc.payload
 	local rarityDef = Rarities.defs[payload.rarity] or Rarities.defs.Common
 	local mutationDef = payload.mutation and Mutations.defs[payload.mutation] or nil
-	local title = string.upper(payload.rarity or '')
-	if payload.crit then
-		title = 'CRIT! ' .. title
-	end
-	if mutationDef then
-		title ..= ' - ' .. string.upper(payload.mutation)
-	end
-	if desc.bonus then
-		title = 'BONUS - ' .. title
-	end
-	revealRarity.Text = title
-	revealRarity.TextColor3 = rarityDef.glow
-	revealStroke.Color = rarityDef.color
-	revealName.Text = payload.petName or payload.petId or '???'
-	revealName.TextColor3 = Theme.white
+	local traitDef = if payload.trait then ExtrasAny.traits.defs[payload.trait] else nil
+	local petDef = if type(payload.petId) == 'string' then Pets.byId[payload.petId] else nil
 	local hasChoice = type(payload.pendingId) == 'number' and type(payload.sellValue) == 'number'
-	local cardW = math.clamp(g.AbsoluteSize.X - 32, 250, 430)
+	local cardW = math.clamp(g.AbsoluteSize.X - 20, 286, 430)
+	local cardH = if hasChoice then 424 else 372
+	revealCard.Size = UDim2.fromOffset(cardW, cardH)
+	revealCard.AnchorPoint = Vector2.new(0.5, 1)
+	revealCard.Position = UDim2.new(0.5, 0, 1, -14)
+	cardFitScale = math.clamp(math.min(g.AbsoluteSize.Y - 12, 760) / (cardH + 96), 0.62, 1)
+	revealStroke.Color = rarityDef.color
+	revealRarity.BackgroundColor3 = rarityDef.color
+	if previewGradient then
+		previewGradient.Color = ColorSequence.new(rarityDef.color:Lerp(Color3.new(1, 1, 1), 0.35), Theme.paper)
+	end
+	local nameY = 188
+	revealName.Text = payload.petName or (if petDef then petDef.name else nil) or payload.petId or '???'
+	revealName.TextColor3 = Theme.white
+	if petDef then
+		local tierName = Pets.tierNames[petDef.tier] or ''
+		local archetype = titleCase(PetFactory.archetypeFor(petDef.id))
+		revealSub.Text = archetype .. '  •  ' .. tierName
+		revealDesc.Text = petDef.desc or ''
+	else
+		revealSub.Text = payload.petId or ''
+		revealDesc.Text = ''
+	end
+	local bodyColor, accentColor = PetFactory.colorsFor(payload.petId, payload.mutation)
+	colorSwatchA.BackgroundColor3 = bodyColor
+	colorSwatchB.BackgroundColor3 = accentColor
+	colorHexLabel.Text = formatHex(bodyColor)
+	local price = if type(payload.sellValue) == 'number' then payload.sellValue else Formula.sellValue(payload.rarity, payload.mutation)
+	priceLabel.Text = Format.num(price)
+	local income = rarityDef.cps * Formula.mutationMult(payload.mutation)
+	incomeLabel.Text = '+' .. Format.num(income) .. '/s'
+
+	local pillItems: { any } = {
+		{ pill = rarityPill, text = string.upper(payload.rarity or ''), color = rarityDef.color },
+		{ pill = mutationPill, text = if mutationDef then 'MUTATION: ' .. string.upper(payload.mutation or '') else nil, color = if mutationDef then mutationDef.color else Theme.pink },
+		{ pill = traitPill, text = if traitDef then 'TRAIT: ' .. string.upper(traitDef.name) else nil, color = if traitDef then traitDef.color else Theme.sky },
+		{ pill = critPill, text = if payload.crit then 'CRITICAL!' else nil, color = Theme.gold },
+		{ pill = bonusPill, text = if desc.bonus then 'BONUS' else nil, color = Theme.violet },
+		{ pill = newPill, text = if payload.status == 'new' then 'NEW PET!' else nil, color = Theme.green },
+	}
+	layoutPills(pillItems, cardW)
+
+	revealName.Position = UDim2.fromOffset(14, nameY)
+	revealSub.Position = UDim2.fromOffset(14, nameY + 35)
+	revealDesc.Position = UDim2.fromOffset(16, nameY + 52)
+	local statsY = nameY + 84
+	local statsRow = revealCard:FindFirstChild('Stats')
+	if statsRow and statsRow:IsA('GuiObject') then
+		statsRow.Position = UDim2.fromOffset(12, statsY)
+	end
+	local statusY = statsY + 64
+	revealStatus.Position = UDim2.fromOffset(12, statusY)
+	choicesFrame.Position = UDim2.fromOffset(12, statusY + 24)
+
 	if hasChoice then
-		revealCard.Size = UDim2.fromOffset(cardW, 146)
 		choicesFrame.Visible = true
 		Ui.setButtonEnabled(placeButton, true)
 		Ui.setButtonEnabled(sellButton, true)
-		placeButton.Text = 'Place in pen'
-		sellButton.Text = 'Sell +' .. Format.num(payload.sellValue)
-		local traitDef = if payload.trait then ExtrasAny.traits.defs[payload.trait] else nil
+		placeButton.Text = 'KEEP'
+		sellButton.Text = 'SELL +' .. Format.num(payload.sellValue)
+		timerTrack.Visible = true
+		if timerBar then
+			timerBar.BackgroundColor3 = rarityDef.color
+			timerBar.Size = UDim2.fromScale(1, 1)
+			if not Client.reducedMotion() then
+				timerTween = TweenService:Create(timerBar, TweenInfo.new(36, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0, 1) })
+				timerTween:Play()
+			end
+		end
 		local notes: { string } = {}
 		if mutationDef then
-			table.insert(notes, mutationDef.name .. ' mutation')
+			table.insert(notes, mutationDef.name .. ' ' .. mutationDef.desc)
 		end
 		if traitDef then
-			table.insert(notes, 'Trait: ' .. traitDef.name)
+			table.insert(notes, traitDef.name)
 		end
-		revealStatus.Text = if #notes > 0 then table.concat(notes, '  -  ') .. '  |  keep or sell?' else 'Keep it or sell it?'
+		revealStatus.Text = if #notes > 0 then table.concat(notes, '  •  ') .. '  —  keep or sell?' else 'Keep it or sell it?'
 		revealStatus.TextColor3 = Theme.white
 	else
-		revealCard.Size = UDim2.fromOffset(cardW, 104)
 		choicesFrame.Visible = false
+		timerTrack.Visible = false
 		local statusText = ''
 		local statusColor = Theme.gold
 		if payload.status == 'new' then
@@ -214,17 +666,38 @@ displayCard = function(desc: any)
 			statusText = 'x' .. tostring(payload.count or 1) .. ' in your collection'
 		elseif payload.status == 'sold' then
 			statusText = 'Sold for +' .. Format.num(payload.coins or 0) .. ' coins'
+		else
+			statusText = 'Hatched!'
+			statusColor = rarityDef.glow
 		end
 		revealStatus.Text = statusText
 		revealStatus.TextColor3 = statusColor
 	end
 	revealCard.Visible = true
+	ensurePreviewLoop()
+	local okPet, petModel = pcall(PetFactory.build, payload.petId, payload.mutation, nil, nil, payload.evo or 0)
+	if okPet and petModel and previewFrame and previewCam then
+		petModel.Parent = previewFrame
+		local okRig, rig = pcall(PetAnimator.attach, petModel)
+		previewModel = petModel
+		previewRig = if okRig and rig then rig else nil
+		previewStart = os.clock()
+		local extents = petModel:GetExtentsSize()
+		local maxDim = math.max(extents.X, extents.Y, extents.Z, 1)
+		local centerY = extents.Y * 0.5
+		local distance = math.max(4.5, maxDim * 2.05)
+		previewCam.FieldOfView = 28
+		previewCam.CFrame = CFrame.lookAt(Vector3.new(0, centerY + extents.Y * 0.08, distance), Vector3.new(0, centerY, 0))
+		if previewRig then
+			PetAnimator.pose(previewRig, CFrame.new(0, 0, 0) * CFrame.Angles(0, math.pi, 0), 'idle', 0, 1)
+		end
+	end
 	local reduced = Client.reducedMotion()
 	if reduced then
-		revealScale.Scale = 1
+		revealScale.Scale = cardFitScale
 	else
-		revealScale.Scale = 0.7
-		TweenService:Create(revealScale, TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		revealScale.Scale = cardFitScale * 0.72
+		TweenService:Create(revealScale, TweenInfo.new(0.36, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = cardFitScale }):Play()
 	end
 	if hasChoice then
 		task.delay(36, function()
@@ -261,20 +734,31 @@ function LaunchFx.onHatchResult(payload: any)
 	if not desc or desc.payload.pendingId ~= payload.pendingId or desc.index ~= payload.index then
 		return
 	end
+	if timerTween then
+		timerTween:Cancel()
+		timerTween = nil
+	end
+	if timerTrack then
+		timerTrack.Visible = false
+	end
 	if revealStatus then
 		local status = payload.status
 		local coins = payload.coins or 0
-		if status == 'sold' and payload.choice == 'sell' then
-			revealStatus.Text = 'Sold for +' .. Format.num(coins) .. ' coins'
-			revealStatus.TextColor3 = Theme.gold
-		elseif status == 'sold' then
-			revealStatus.Text = 'Pen full - sold for +' .. Format.num(coins) .. ' coins'
+		if status == 'sold' then
+			if payload.choice == 'sell' then
+				revealStatus.Text = 'Sold for +' .. Format.num(coins) .. ' coins'
+			else
+				revealStatus.Text = 'Pen full - sold for +' .. Format.num(coins) .. ' coins'
+			end
 			revealStatus.TextColor3 = Theme.gold
 		elseif status == 'dup' then
 			revealStatus.Text = 'Added to your pen (x' .. tostring(payload.count or 1) .. ')'
 			revealStatus.TextColor3 = Theme.green
-		else
+		elseif status == 'new' then
 			revealStatus.Text = 'Placed in your pen!'
+			revealStatus.TextColor3 = Theme.green
+		else
+			revealStatus.Text = 'Done!'
 			revealStatus.TextColor3 = Theme.green
 		end
 	end
@@ -534,7 +1018,7 @@ local function poseCapsule(outer: Part, core: Part, pivot: CFrame, scale: number
 	core.CFrame = cf
 end
 
-local function makeCapsule(pos: Vector3, color: Color3, glow: Color3): (Model, Part, Part)
+local function makeCapsule(pos: Vector3, color: Color3, glow: Color3): (Model, Part, Part, { Model }, { Part })
 	local model = Instance.new('Model')
 	model.Name = 'Capsule'
 	local outer = newPart(Enum.PartType.Ball, Vector3.new(3.2, 3.2, 3.2), color, Enum.Material.Glass, CFrame.new(pos))
@@ -547,9 +1031,33 @@ local function makeCapsule(pos: Vector3, color: Color3, glow: Color3): (Model, P
 	light.Brightness = 2.5
 	light.Range = 14
 	light.Parent = core
+	local rings: { Model } = {}
+	for ringIndex = 1, 3 do
+		local ring = Instance.new('Model')
+		ring.Name = 'CapsuleRing' .. ringIndex
+		ring.Parent = model
+		local radius = 2.05 + ringIndex * 0.14
+		for i = 0, 9 do
+			local a = (i / 10) * math.pi * 2
+			local ringColor = if i % 2 == 0 then glow else color
+			local seg = newPart(Enum.PartType.Block, Vector3.new(0.42, 0.22, 0.22), ringColor, Enum.Material.Neon, CFrame.new(math.cos(a) * radius, 0, math.sin(a) * radius) * CFrame.Angles(0, -a, 0))
+			seg.Transparency = 0.15
+			seg.Parent = ring
+		end
+		ring.WorldPivot = CFrame.new(0, 0, 0)
+		table.insert(rings, ring)
+	end
+	local shards: { Part } = {}
+	for i = 0, 5 do
+		local a = (i / 6) * math.pi * 2
+		local shard = newPart(Enum.PartType.Block, Vector3.new(0.26, 1.0, 0.26), glow, Enum.Material.Neon, CFrame.new(pos + Vector3.new(math.cos(a) * 2.8, 0, math.sin(a) * 2.8)) * CFrame.Angles(0, a, 0.6))
+		shard.Transparency = 1
+		shard.Parent = model
+		table.insert(shards, shard)
+	end
 	model.PrimaryPart = outer
 	model.Parent = Workspace
-	return model, outer, core
+	return model, outer, core, rings, shards
 end
 
 local function spawnShards(pos: Vector3, color: Color3, count: number, lowFx: boolean)
@@ -643,6 +1151,10 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 	local rarityDef = Rarities.defs[payload.rarity] or Rarities.defs.Common
 	local rarityIndex = rarityDef.index
 	local popPos = origin + WorldCfg.catcherMouth + Vector3.new(4, 9.6, 0)
+	local petDef = if type(payload.petId) == 'string' then Pets.byId[payload.petId] else nil
+	local displayName = payload.petName or (if petDef then petDef.name else nil) or payload.petId or '???'
+	local isCrit = payload.crit == true
+	local glowColor = if isCrit then Color3.fromRGB(255, 222, 120) else rarityDef.glow
 
 	playRaritySting(rarityIndex)
 	if cam then
@@ -651,11 +1163,11 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 			cam.shake = 0.45 + 0.12 * (rarityIndex - 5)
 		end
 	end
-	if rarityIndex >= 3 then
-		edgeGlow(rarityDef.glow, if rarityIndex >= 6 then 0.9 else 0.45)
+	if rarityIndex >= 3 or isCrit then
+		edgeGlow(glowColor, if rarityIndex >= 6 or isCrit then 0.9 else 0.45)
 	end
-	if rarityIndex == 5 then
-		lightPillar(popPos, rarityDef.glow, 70, 1.0)
+	if rarityIndex == 5 or isCrit then
+		lightPillar(popPos, glowColor, 70, 1.0)
 	elseif rarityIndex == 6 then
 		lightPillar(popPos, rarityDef.glow, 110, 1.3)
 		task.delay(0.08, function()
@@ -674,17 +1186,17 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 			end
 		end
 	end
-	burstFlash(popPos, rarityDef.glow, if rarityIndex >= 5 then 14 else 9, 0.4)
-	spawnSparks(popPos, rarityDef.glow, if rarityIndex >= 5 then 46 else 24, lowFx)
-	spawnShards(popPos, rarityDef.glow, 10, lowFx)
-	ringPuff(popPos + Vector3.new(0, -1.5, 0), rarityDef.glow, lowFx)
+	burstFlash(popPos, glowColor, if rarityIndex >= 5 then 14 else 9, 0.4)
+	spawnSparks(popPos, glowColor, if rarityIndex >= 5 then 46 else 24, lowFx)
+	spawnShards(popPos, glowColor, 10, lowFx)
+	ringPuff(popPos + Vector3.new(0, -1.5, 0), glowColor, lowFx)
 	task.delay(0.08, function()
-		ringPuff(popPos + Vector3.new(0, -1.2, 0), rarityDef.glow, lowFx)
+		ringPuff(popPos + Vector3.new(0, -1.2, 0), glowColor, lowFx)
 	end)
-	if rarityIndex >= 5 then
-		spawnConfetti(popPos, { rarityDef.glow, Color3.fromRGB(255, 197, 61), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 110, 170) }, 28, lowFx)
+	if rarityIndex >= 5 or isCrit then
+		spawnConfetti(popPos, { glowColor, Color3.fromRGB(255, 197, 61), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 110, 170) }, 28, lowFx)
 	end
-	if rarityIndex >= 6 then
+	if rarityIndex >= 6 or isCrit then
 		screenFlash(rarityDef.glow, if rarityIndex == 7 then 0.55 else 0.4)
 		task.wait(0.07)
 	end
@@ -714,39 +1226,92 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 	if payload.mutation and Mutations.defs[payload.mutation] then
 		addAura(pet, Mutations.defs[payload.mutation].color, lowFx)
 	end
+	local rootPart = pet.PrimaryPart
+	if rootPart and rootPart:IsA('BasePart') then
+		local billboard = Instance.new('BillboardGui')
+		billboard.Name = 'RevealNameTag'
+		billboard.Size = UDim2.fromScale(5.2, 1.8)
+		billboard.StudsOffsetWorldSpace = Vector3.new(0, 2.6, 0)
+		billboard.MaxDistance = 260
+		billboard.Adornee = rootPart
+		billboard.Parent = rootPart
+		local nameLabel = Instance.new('TextLabel')
+		nameLabel.BackgroundTransparency = 1
+		nameLabel.Size = UDim2.new(1, 0, 0.66, 0)
+		nameLabel.Text = displayName
+		nameLabel.TextColor3 = glowColor
+		nameLabel.Font = Theme.fontDisplay
+		nameLabel.TextScaled = true
+		nameLabel.TextStrokeTransparency = 0.15
+		nameLabel.TextStrokeColor3 = Theme.bg
+		nameLabel.Parent = billboard
+		local subLabel = Instance.new('TextLabel')
+		subLabel.BackgroundTransparency = 1
+		subLabel.Size = UDim2.new(1, 0, 0.3, 0)
+		subLabel.Position = UDim2.fromScale(0, 0.68)
+		local subText = string.upper(payload.rarity or '')
+		if payload.mutation then
+			subText ..= '  •  ' .. string.upper(payload.mutation)
+		end
+		if isCrit then
+			subText = 'CRITICAL  •  ' .. subText
+		end
+		subLabel.Text = subText
+		subLabel.TextColor3 = Color3.fromRGB(240, 244, 255)
+		subLabel.Font = Theme.fontBold
+		subLabel.TextScaled = true
+		subLabel.TextStrokeTransparency = 0.35
+		subLabel.TextStrokeColor3 = Theme.bg
+		subLabel.Parent = billboard
+	end
 
 	local start = os.clock()
 	while true do
-		local t = math.clamp((os.clock() - start) / 0.34, 0, 1)
+		local t = math.clamp((os.clock() - start) / 0.42, 0, 1)
 		local scale = math.max(0.06, 0.06 + 0.94 * easeOutBack(t))
-		local hop = math.sin(t * math.pi) * 1.8
+		local hop = math.sin(t * math.pi) * 2.2
 		local spin = (1 - t) * math.pi * 2
-		PetAnimator.pose(rig, basePivot * CFrame.new(0, hop, 0) * CFrame.Angles(0, spin, 0), 'celebrate', os.clock(), scale)
+		local mode = if t < 0.55 then 'jump' else 'celebrate'
+		local stretch = 1 + math.sin(t * math.pi) * 0.16
+		PetAnimator.pose(rig, basePivot * CFrame.new(0, hop, 0) * CFrame.Angles(0, spin, 0), mode, os.clock(), scale, stretch)
+		if cam then
+			local ca = facing + math.pi + t * 0.8
+			aimCamera(cam, CFrame.lookAt(popPos + Vector3.new(math.cos(ca) * (16 - 4 * t), 3.4 + hop * 0.35, math.sin(ca) * (16 - 4 * t)), popPos + Vector3.new(0, 1.6 + hop * 0.25, 0)), 56 - 4 * t)
+		end
 		if t >= 1 then
 			break
 		end
 		task.wait()
 	end
+	ringPuff(basePivot.Position, glowColor, lowFx)
 
 	local settleStart = os.clock()
 	while true do
-		local t = math.clamp((os.clock() - settleStart) / 0.22, 0, 1)
-		local hop = math.sin(t * math.pi) * 0.5
-		poseRig(rig, basePivot * CFrame.new(0, hop, 0), 1)
+		local t = math.clamp((os.clock() - settleStart) / 0.26, 0, 1)
+		local bounce = math.abs(math.sin(t * math.pi * 2)) * 0.35 * (1 - t)
+		PetAnimator.pose(rig, basePivot * CFrame.new(0, bounce, 0), if t < 0.45 then 'land' else 'idle', os.clock(), 1, 1 - 0.1 * math.sin(t * math.pi))
 		if t >= 1 then
 			break
 		end
 		task.wait()
 	end
 
-	local hold = 0.7 + 0.14 * rarityIndex + (if bonus then 0.2 else 0)
+	local hold = 0.85 + 0.16 * rarityIndex + (if bonus then 0.2 else 0)
 	local holdStart = os.clock()
 	while os.clock() - holdStart < hold do
 		local t = os.clock() - holdStart
 		local rare = rarityIndex >= 5
-		local spin = if rare then (t / hold) * math.pi * 2 else 0
-		local hop = math.abs(math.sin(t * 3.2)) * 0.22 + (if rare then math.abs(math.sin(t * 4.2)) * 0.55 else 0)
-		PetAnimator.pose(rig, basePivot * CFrame.new(0, hop, 0) * CFrame.Angles(0, math.sin(t * 2.4) * 0.12 + spin, 0), 'celebrate', t, 1)
+		local spin = if rare then (t / hold) * math.pi * 2 else math.sin(t * 2.4) * 0.14
+		local hop = math.abs(math.sin(t * 3.4)) * 0.24 + (if rare then math.abs(math.sin(t * 4.4)) * 0.55 else 0)
+		local beat = math.sin(t * 4.2)
+		local mode = if hop > 0.45 then 'jump' else 'celebrate'
+		local stretch = 1 + math.max(0, beat) * 0.08
+		PetAnimator.pose(rig, basePivot * CFrame.new(0, hop, 0) * CFrame.Angles(0, spin, 0), mode, t, 1, stretch)
+		if cam then
+			local orbit = facing + math.pi + 0.6 + t * 0.8
+			local camDist = if rare then 14.5 else 16.5
+			aimCamera(cam, CFrame.lookAt(popPos + Vector3.new(math.cos(orbit) * camDist, 4.2 + math.sin(t * 1.8) * 0.8, math.sin(orbit) * camDist), popPos + Vector3.new(0, 1.8, 0)), 50)
+		end
 		task.wait()
 	end
 
@@ -755,15 +1320,16 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 	local runStart = os.clock()
 	Client.playSound('petRun', 0.4)
 	while true do
-		local t = math.clamp((os.clock() - runStart) / 0.62, 0, 1)
-		local pos = runFrom:Lerp(penTarget, t) + Vector3.new(0, math.abs(math.sin(t * math.pi * 2)) * 1.4, 0)
-		PetAnimator.pose(rig, CFrame.new(pos), 'run', os.clock(), 1 - 0.85 * math.max(0, t - 0.82) / 0.18)
+		local t = math.clamp((os.clock() - runStart) / 0.66, 0, 1)
+		local pos = runFrom:Lerp(penTarget, t) + Vector3.new(0, math.abs(math.sin(t * math.pi * 2.2)) * 1.5, 0)
+		local scaleOut = 1 - 0.85 * math.max(0, t - 0.82) / 0.18
+		PetAnimator.pose(rig, CFrame.new(pos), 'run', os.clock(), scaleOut)
 		if t >= 1 then
 			break
 		end
 		task.wait()
 	end
-	ringPuff(penTarget, rarityDef.glow, lowFx)
+	ringPuff(penTarget, glowColor, lowFx)
 	pet:Destroy()
 end
 
@@ -789,13 +1355,22 @@ local function popCapsuleAndReveal(origin: Vector3, base: Instance, payload: any
 		end)
 	end
 
-	local capsule, outer, core = makeCapsule(mouth + Vector3.new(0, 1.6, 0), color, glow)
+	local capsule, outer, core, rings, shards = makeCapsule(mouth + Vector3.new(0, 1.6, 0), color, glow)
 	local riseStart = os.clock()
 	while true do
-		local t = math.clamp((os.clock() - riseStart) / 0.32, 0, 1)
+		local t = math.clamp((os.clock() - riseStart) / 0.34, 0, 1)
 		local eased = 1 - (1 - t) * (1 - t)
 		local pos = (mouth + Vector3.new(0, 1.6, 0)):Lerp(hoverPos, eased)
 		poseCapsule(outer, core, CFrame.new(pos), 0.25 + 0.75 * math.min(1, easeOutBack(t)), nil, t * 6)
+		core.Transparency = 0.1 + 0.12 * math.abs(math.sin(t * 18))
+		for idx, ring in rings do
+			ring:PivotTo(CFrame.new(pos) * CFrame.Angles(idx * 0.9 + t * 2.4, t * (4 + idx * 2), idx * 1.2))
+		end
+		for idx, shard in shards do
+			local a = idx * 1.05 + t * 1.5
+			shard.CFrame = CFrame.new(pos + Vector3.new(math.cos(a) * 2.6, math.sin(a * 1.7) * 0.8, math.sin(a) * 2.6)) * CFrame.Angles(0, a, 0.5)
+			shard.Transparency = 1 - 0.85 * math.max(0, t - 0.3 - idx * 0.08) / 0.42
+		end
 		if t >= 1 then
 			break
 		end
@@ -805,19 +1380,30 @@ local function popCapsuleAndReveal(origin: Vector3, base: Instance, payload: any
 	local orbiters: { Part } = {}
 	if not lowFx then
 		for _ = 1, 2 do
-			local orbiter = newPart(Enum.PartType.Ball, Vector3.new(0.5, 0.5, 0.5), rarityDef.glow, Enum.Material.Neon, CFrame.new(hoverPos))
+			local orbiter = newPart(Enum.PartType.Ball, Vector3.new(0.5, 0.5, 0.5), glow, Enum.Material.Neon, CFrame.new(hoverPos))
 			orbiter.Parent = Workspace
 			table.insert(orbiters, orbiter)
 		end
 	end
-	local windup = 0.5 + 0.1 * rarityDef.index
+	local windup = 0.62 + 0.11 * rarityDef.index
 	local windStart = os.clock()
 	local rattledHalf = false
 	while true do
 		local t = math.clamp((os.clock() - windStart) / windup, 0, 1)
-		local amp = (0.05 + 0.4 * t) * (if rarityDef.index >= 5 then 1.35 else 1)
-		local wobble = Vector3.new(math.sin(t * 44) * amp, math.abs(math.sin(t * 19)) * amp * 0.35, math.cos(t * 37) * amp * 0.6)
-		poseCapsule(outer, core, CFrame.new(hoverPos), 1 + 0.1 * math.sin(t * 24), wobble, t * 12)
+		local amp = (0.05 + 0.45 * t) * (if rarityDef.index >= 5 then 1.35 else 1)
+		local wobble = Vector3.new(math.sin(t * 46) * amp, math.abs(math.sin(t * 19)) * amp * 0.35, math.cos(t * 39) * amp * 0.6)
+		poseCapsule(outer, core, CFrame.new(hoverPos), 1 + 0.12 * math.sin(t * 26), wobble, t * 12)
+		core.Transparency = 0.08 + 0.15 * math.abs(math.sin(t * 34))
+		for idx, ring in rings do
+			local speed = 5 + idx * 2 + t * 16
+			ring:PivotTo(CFrame.new(hoverPos) * CFrame.Angles(idx * 0.9 + t * speed * 0.5, t * speed, idx * 1.2))
+		end
+		for idx, shard in shards do
+			local a = idx * 1.05 + t * 3.2
+			local r = 2.9 + math.sin(t * 12 + idx) * 0.4
+			shard.CFrame = CFrame.new(hoverPos + Vector3.new(math.cos(a) * r, math.sin(a * 1.7 + t * 6) * 1.4, math.sin(a) * r)) * CFrame.Angles(t * 8, a, 0.5)
+			shard.Transparency = 0.05 + 0.3 * math.abs(math.sin(t * 18 + idx))
+		end
 		for idx, orbiter in orbiters do
 			local angle = t * (8 + idx * 3) + idx * math.pi
 			local radius = 3.4 - 1.4 * t
@@ -837,6 +1423,23 @@ local function popCapsuleAndReveal(origin: Vector3, base: Instance, payload: any
 			break
 		end
 		task.wait()
+	end
+	local implodeStart = os.clock()
+	while os.clock() - implodeStart < 0.1 do
+		local ct = math.clamp((os.clock() - implodeStart) / 0.1, 0, 1)
+		poseCapsule(outer, core, CFrame.new(hoverPos), 1.2 - 0.7 * ct, nil, 0)
+		for idx, ring in rings do
+			ring:PivotTo(CFrame.new(hoverPos) * CFrame.Angles(ct * 10 * idx, ct * 30 + idx, idx * 1.2))
+		end
+		task.wait()
+	end
+	burstFlash(hoverPos, glow, if rarityDef.index >= 5 then 12 else 8, 0.32)
+	spawnSparks(hoverPos, glow, if rarityDef.index >= 5 then 36 else 18, lowFx)
+	if not lowFx and rarityDef.index >= 4 then
+		spawnConfetti(hoverPos, { color, glow, Color3.fromRGB(255, 255, 255) }, if rarityDef.index >= 6 then 20 else 10, lowFx)
+	end
+	if payload.crit then
+		lightPillar(hoverPos, Color3.fromRGB(255, 220, 110), 80, 0.9)
 	end
 	for _, orbiter in orbiters do
 		orbiter:Destroy()

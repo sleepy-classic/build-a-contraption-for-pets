@@ -54,6 +54,7 @@ local function toRoll(entry: any, index: number): any
 		sellValue = entry.sellValue,
 		pendingId = entry.pendingId,
 		bonus = entry.bonus,
+		crit = entry.crit,
 		index = index,
 	}
 end
@@ -283,6 +284,7 @@ function Launch.handle(player: Player)
 		state.stats.crits = (state.stats.crits or 0) + 1
 		local main = pending.items[1]
 		main.sellValue = math.floor(main.sellValue * ExtrasAny.crit.sellMult)
+		main.crit = true
 	end
 	session.pending = pending
 

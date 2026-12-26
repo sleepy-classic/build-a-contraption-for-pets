@@ -422,6 +422,41 @@ local builders: { [string]: () -> Spec } = {
 
 local TEMPLATE_ORDER = { 'cat', 'dog', 'bunny', 'bear', 'sheep', 'lizard', 'chick', 'penguin', 'frog', 'slime', 'dino', 'fish', 'bug', 'crab' }
 
+local function hashFor(id: string): number
+	local hash = 0
+	for i = 1, #id do
+		hash = (hash * 31 + string.byte(id, i)) % 9973
+	end
+	return hash
+end
+
+function PetFactory.colorsFor(petId: string, mutation: string?): (Color3, Color3)
+	local def = Pets.byId[petId]
+	if not def then
+		return Color3.fromRGB(200, 210, 224), Color3.fromRGB(255, 255, 255)
+	end
+	local rarity = Rarities.defs[def.rarity] or Rarities.defs.Common
+	local hash = hashFor(def.id)
+	local palette = tierPalettes[def.tier] or tierPalettes[1]
+	local bodyColor = palette[(hash % #palette) + 1]
+	local accentColor = palette[(math.floor(hash / 7) % #palette) + 1]
+	local mutationDef = mutation and Mutations.defs[mutation] or nil
+	if mutationDef then
+		bodyColor = bodyColor:Lerp(mutationDef.color, 0.42)
+		accentColor = accentColor:Lerp(mutationDef.color, 0.5)
+	end
+	bodyColor = bodyColor:Lerp(rarity.color, 0.12)
+	return bodyColor, accentColor
+end
+
+function PetFactory.archetypeFor(petId: string): string
+	local def = Pets.byId[petId]
+	if not def then
+		return 'cat'
+	end
+	return TEMPLATE_ORDER[(hashFor(def.id) % #TEMPLATE_ORDER) + 1]
+end
+
 local function makeHost(name: string, position: Vector3, parent: Instance): Part
 	local p = Instance.new('Part')
 	p.Name = name
@@ -505,23 +540,10 @@ function PetFactory.build(petId: string, mutation: string?, scaleFactor: number?
 	local rarity = Rarities.defs[def.rarity]
 	local scale = 0.72 + 0.05 * (rarity.index - 1)
 	local cell = 0.6 * scale
-
-	local hash = 0
-	for i = 1, #def.id do
-		hash = (hash * 31 + string.byte(def.id, i)) % 9973
-	end
-
-	local palette = tierPalettes[def.tier] or tierPalettes[1]
-	local bodyColor = palette[(hash % #palette) + 1]
-	local accentColor = palette[(math.floor(hash / 7) % #palette) + 1]
+	local hash = hashFor(def.id)
 	local mutationDef = mutation and Mutations.defs[mutation] or nil
-	if mutationDef then
-		bodyColor = bodyColor:Lerp(mutationDef.color, 0.42)
-		accentColor = accentColor:Lerp(mutationDef.color, 0.5)
-	end
-	bodyColor = bodyColor:Lerp(rarity.color, 0.12)
-
-	local kind = TEMPLATE_ORDER[(hash % #TEMPLATE_ORDER) + 1]
+	local bodyColor, accentColor = PetFactory.colorsFor(petId, mutation)
+	local kind = PetFactory.archetypeFor(petId)
 	local spec = builders[kind]()
 
 	local model = PixelArt.buildBoxes({
@@ -561,6 +583,76 @@ function PetFactory.build(petId: string, mutation: string?, scaleFactor: number?
 	local root = makeHost('Root', Vector3.new(0, 0, 0), model)
 	model.PrimaryPart = root
 	local head = makeHost('Head', Vector3.new(0, spec.headY * cell, -cell), model)
+
+	local neckBox: any = nil
+	local faceBox: any = nil
+	for _, b in spec.boxes do
+		if b.role == 'B' and b.joint == 'head' then
+			if neckBox == nil or b.y < neckBox.y then
+				neckBox = b
+			end
+			if faceBox == nil or b.w * b.h * b.d > faceBox.w * faceBox.h * faceBox.d then
+				faceBox = b
+			end
+		end
+	end
+	local firstEye: any = nil
+	for _, b in spec.boxes do
+		if b.role == 'E' then
+			if firstEye == nil then
+				firstEye = b
+			end
+			local ex = b.x * cell
+			local ey = (b.y + b.h * 0.66) * cell
+			local ez = (b.z - b.d * 0.5 - 0.05) * cell
+			local shineSize = Vector3.new(b.w * cell * 0.3, b.h * cell * 0.3, cell * 0.14)
+			local joint = if type(b.joint) == 'string' then b.joint else 'head'
+			addExtra('EyeShine', Color3.fromRGB(255, 255, 255), Enum.Material.Neon, shineSize, CFrame.new(ex - b.w * cell * 0.16, ey + b.h * cell * 0.06, ez), joint, nil)
+			addExtra('EyeShine', Color3.fromRGB(255, 255, 255), Enum.Material.Neon, shineSize * 0.55, CFrame.new(ex + b.w * cell * 0.14, ey - b.h * cell * 0.16, ez), joint, nil)
+		end
+	end
+	local headPivotForExtras = jointPivot(spec, 'head', cell)
+	if faceBox then
+		local cheekSize = Vector3.new(cell * 0.56, cell * 0.3, cell * 0.1)
+		local cheekY = (faceBox.y + faceBox.h * 0.32) * cell
+		local cheekZ = (faceBox.z - faceBox.d * 0.5 - 0.04) * cell
+		for _, side in { -1, 1 } do
+			addExtra('Cheek', Color3.fromRGB(255, 150, 176), Enum.Material.SmoothPlastic, cheekSize, CFrame.new(faceBox.x * cell + side * faceBox.w * cell * 0.32, cheekY, cheekZ), 'head', headPivotForExtras, 0.12)
+		end
+	elseif firstEye then
+		local cheekSize = Vector3.new(cell * 0.5, cell * 0.26, cell * 0.1)
+		local cheekY = (firstEye.y - 0.32) * cell
+		local cheekZ = (firstEye.z - firstEye.d * 0.5 - 0.04) * cell
+		for _, side in { -1, 1 } do
+			addExtra('Cheek', Color3.fromRGB(255, 150, 176), Enum.Material.SmoothPlastic, cheekSize, CFrame.new(firstEye.x * cell + side * cell * 0.95, cheekY, cheekZ), 'head', headPivotForExtras, 0.12)
+		end
+	end
+	if neckBox then
+		local collarColor = rarity.color:Lerp(Color3.fromRGB(36, 30, 52), 0.18)
+		local collarSize = Vector3.new(neckBox.w * cell * 0.94, cell * 0.3, neckBox.d * cell * 0.86)
+		local collarY = neckBox.y * cell - cell * 0.09
+		addExtra('Collar', collarColor, Enum.Material.SmoothPlastic, collarSize, CFrame.new(neckBox.x * cell, collarY, neckBox.z * cell), 'body', nil)
+		local bellZ = (neckBox.z - neckBox.d * 0.5) * cell - cell * 0.14
+		local bell = addExtra('Bell', Color3.fromRGB(255, 208, 70), Enum.Material.Neon, Vector3.new(cell * 0.44, cell * 0.44, cell * 0.44), CFrame.new(neckBox.x * cell, collarY - cell * 0.16, bellZ), 'body', nil)
+		bell.CanTouch = false
+	end
+	local bodyBox: any = nil
+	for _, b in spec.boxes do
+		if b.role == 'B' and (b.joint == nil or b.joint == 'body') then
+			bodyBox = b
+			break
+		end
+	end
+	if bodyBox then
+		local side = if math.floor(hash / 3) % 2 == 0 then 1 else -1
+		local spotSize = Vector3.new(cell * 0.8, cell * 0.16, cell * 0.8)
+		addExtra('Patch', accentColor, Enum.Material.SmoothPlastic, spotSize, CFrame.new(bodyBox.x * cell + side * bodyBox.w * cell * 0.2, (bodyBox.y + bodyBox.h) * cell + cell * 0.02, (bodyBox.z + bodyBox.d * 0.12) * cell), 'body', nil, 0.05)
+		addExtra('Stripe', accentColor, Enum.Material.SmoothPlastic, Vector3.new(cell * 0.14, cell * 0.66, cell * 0.86), CFrame.new(bodyBox.x * cell + side * (bodyBox.w * 0.5 + 0.04) * cell, (bodyBox.y + bodyBox.h * 0.56) * cell, bodyBox.z * cell), 'body', nil, 0.05)
+		if rarity.index >= 4 then
+			local gemSize = cell * 0.72
+			addExtra('Emblem', rarity.glow, Enum.Material.Neon, Vector3.new(gemSize, gemSize, cell * 0.14), CFrame.new(bodyBox.x * cell, (bodyBox.y + bodyBox.h * 0.55) * cell, (bodyBox.z - bodyBox.d * 0.5 - 0.05) * cell) * CFrame.Angles(0, 0, math.rad(45)), 'body', nil, 0.05)
+		end
+	end
 
 	local hasWings = kind == 'chick' or kind == 'penguin' or kind == 'bug' or kind == 'fish' or kind == 'crab'
 	if rarity.index >= 5 and not hasWings then

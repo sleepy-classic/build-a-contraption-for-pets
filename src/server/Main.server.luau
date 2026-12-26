@@ -34,6 +34,9 @@ local remotes = Remotes.init()
 Game.remotes = remotes
 
 World.setup()
+World.setLuckyCatHandler(function(player: Player)
+	Bonus.handle(player, 'lucky_cat', nil)
+end)
 Live.startLoop()
 Weather.start()
 Social.startLoop()

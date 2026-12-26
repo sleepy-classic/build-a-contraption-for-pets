@@ -84,6 +84,11 @@ local HUB_POS = Vector3.new(200, 440, -700)
 local HUB_ARRIVAL = HUB_POS + Vector3.new(0, 4, 49)
 
 local ferryCooldown: { [number]: number } = {}
+local luckyCatHandler: ((Player) -> ())? = nil
+
+function World.setLuckyCatHandler(fn: (Player) -> ())
+	luckyCatHandler = fn
+end
 
 local function hash01(n: number): number
 	local x = math.sin(n * 127.1 + 311.7) * 43758.5453
@@ -901,12 +906,8 @@ local function addLuckyCat(origin: Vector3, base: Folder)
 	local paw = block('LuckyCatPawButton', Vector3.new(1.4, 0.3, 1.4), Color3.fromRGB(255, 208, 70), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 0.72, 1.65)), base)
 	paw.Transparency = 0.15
 	makePrompt(paw, 'LuckyCatPrompt', 'Lucky Cat', 'Pet', 0.2, function(player: Player)
-		local ok, Bonus = pcall(function()
-			return require(script.Parent:WaitForChild('Bonus'))
-		end)
-		if ok and Bonus then
-			local bonusModule: any = Bonus
-			bonusModule.handle(player, 'lucky_cat', nil)
+		if luckyCatHandler then
+			luckyCatHandler(player)
 		end
 	end)
 	local light = Instance.new('PointLight')

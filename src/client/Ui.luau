@@ -7,8 +7,55 @@ local Shared = ReplicatedStorage:WaitForChild('Shared')
 local Config = Shared:WaitForChild('Config')
 local Theme = require(Config:WaitForChild('Theme'))
 local Format = require(Shared:WaitForChild('Format'))
+local Client = require(script.Parent.Client)
 
 local Ui = { Theme = Theme, Format = Format }
+
+local RARITY_SHAPES: { [string]: string } = {
+	Common = '●',
+	Uncommon = '▲',
+	Rare = '◆',
+	Epic = '★',
+	Legendary = '♠',
+	Mythic = '♣',
+	Secret = '♦',
+}
+
+function Ui.raritySymbol(rarity: string): string
+	if not Client.colorblind() then
+		return ''
+	end
+	return RARITY_SHAPES[rarity] or '?'
+end
+
+function Ui.rarityText(rarity: string): string
+	local symbol = Ui.raritySymbol(rarity)
+	if symbol == '' then
+		return rarity
+	end
+	return symbol .. ' ' .. rarity
+end
+
+function Ui.applyTextScale(scale: number)
+	local player = game:GetService('Players').LocalPlayer
+	if not player then
+		return
+	end
+	local playerGui = player:FindFirstChildOfClass('PlayerGui')
+	if not playerGui then
+		return
+	end
+	local factor = math.clamp(scale, 0.8, 1.3)
+	for _, inst in playerGui:GetDescendants() do
+		if inst:IsA('TextLabel') or inst:IsA('TextButton') then
+			local obj: any = inst
+			local base = obj:GetAttribute('BaseTextSize')
+			if type(base) == 'number' then
+				obj.TextSize = math.clamp(math.floor(base * factor + 0.5), 8, 72)
+			end
+		end
+	end
+end
 
 local PIXEL_ICONS: { [string]: { string } } = {
 	coins = {
@@ -146,6 +193,15 @@ local PIXEL_ICONS: { [string]: { string } } = {
 		'.#####.',
 		'..###..',
 	},
+	note = {
+		'.....##',
+		'.....##',
+		'....#.#',
+		'....#..',
+		'....#..',
+		'..###..',
+		'.####..',
+	},
 }
 
 PIXEL_ICONS.gears = PIXEL_ICONS.gear
@@ -217,7 +273,9 @@ function Ui.label(parent: Instance, opts: any): TextLabel
 	label.Text = opts.text or ''
 	label.TextColor3 = opts.color or Theme.ink
 	label.Font = opts.font or Theme.font
-	label.TextSize = opts.textSize or Theme.text.body
+	local baseSize = opts.textSize or Theme.text.body
+	label:SetAttribute('BaseTextSize', baseSize)
+	label.TextSize = math.clamp(math.floor(baseSize * Client.textScale() + 0.5), 8, 72)
 	label.TextXAlignment = opts.alignX or Enum.TextXAlignment.Left
 	label.TextYAlignment = opts.alignY or Enum.TextYAlignment.Center
 	label.TextWrapped = opts.wrapped == true
@@ -281,7 +339,9 @@ function Ui.button(parent: Instance, opts: any): TextButton
 	button.Text = opts.text or ''
 	button.TextColor3 = opts.textColor or Theme.white
 	button.Font = opts.font or Theme.fontBold
-	button.TextSize = opts.textSize or Theme.text.body
+	local baseSize = opts.textSize or Theme.text.body
+	button:SetAttribute('BaseTextSize', baseSize)
+	button.TextSize = math.clamp(math.floor(baseSize * Client.textScale() + 0.5), 8, 72)
 	button.AutoButtonColor = false
 	button.BorderSizePixel = 0
 	button.ZIndex = opts.z or 4
@@ -296,7 +356,26 @@ function Ui.button(parent: Instance, opts: any): TextButton
 	button:SetAttribute('BaseColor', opts.color or Theme.sky)
 	pressAnim(button)
 	if opts.onClick then
-		button.Activated:Connect(opts.onClick)
+		if opts.holdConfirm == true and Client.holdConfirm() then
+			local startAt = 0
+			button.InputBegan:Connect(function(input: InputObject)
+				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+					startAt = os.clock()
+				end
+			end)
+			button.InputEnded:Connect(function(input: InputObject)
+				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+					if startAt > 0 and os.clock() - startAt >= 0.55 then
+						startAt = 0
+						opts.onClick()
+					else
+						startAt = 0
+					end
+				end
+			end)
+		else
+			button.Activated:Connect(opts.onClick)
+		end
 	end
 	button.Parent = parent
 	if opts.enabled == false then

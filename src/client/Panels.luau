@@ -504,6 +504,7 @@ local function buildLauncherTab()
 		color = Theme.gold,
 		textColor = Theme.onAccent,
 		textSize = Theme.text.small,
+		holdConfirm = true,
 		onClick = function()
 			Remotes.UpgradeRequest:FireServer('tier')
 		end,
@@ -541,6 +542,7 @@ local function buildLauncherTab()
 			color = statColors[stat],
 			textColor = contrastText(statColors[stat]),
 			textSize = Theme.text.small,
+			holdConfirm = true,
 			onClick = function()
 				Remotes.UpgradeRequest:FireServer(stat)
 			end,
@@ -574,6 +576,7 @@ local function buildLauncherTab()
 		color = Theme.orange,
 		textColor = Theme.onAccent,
 		textSize = Theme.text.small,
+		holdConfirm = true,
 		onClick = function()
 			Remotes.UpgradeRequest:FireServer('pen')
 		end,
@@ -606,6 +609,7 @@ local function buildLauncherTab()
 		color = Theme.sky,
 		textColor = Theme.onAccent,
 		textSize = Theme.text.small,
+		holdConfirm = true,
 		onClick = function()
 			Remotes.UpgradeRequest:FireServer('multi')
 		end,
@@ -637,6 +641,7 @@ local function buildLauncherTab()
 		color = Theme.gold,
 		textColor = Theme.onAccent,
 		textSize = Theme.text.small,
+		holdConfirm = true,
 		onClick = function()
 			Remotes.UpgradeRequest:FireServer('offline')
 		end,
@@ -744,6 +749,7 @@ local function buildBaseTab()
 		color = Theme.gold,
 		textColor = Theme.onAccent,
 		textSize = Theme.text.small,
+		holdConfirm = true,
 		onClick = function()
 			Remotes.MetaAction:FireServer('base_upgrade')
 		end,
@@ -782,6 +788,7 @@ local function buildBaseTab()
 				anchor = Vector2.new(1, 0.5),
 				color = Theme.green,
 				textSize = Theme.text.small,
+				holdConfirm = true,
 				onClick = function()
 					Remotes.MetaAction:FireServer('build', id)
 				end,
@@ -826,6 +833,7 @@ local function buildBaseTab()
 		color = Theme.sky,
 		textColor = Theme.onAccent,
 		textSize = Theme.text.small,
+		holdConfirm = true,
 		onClick = function()
 			Remotes.UpgradeRequest:FireServer('deck')
 		end,
@@ -855,6 +863,7 @@ local function buildBaseTab()
 		position = UDim2.fromOffset(12, 76),
 		color = Theme.pink,
 		textSize = Theme.text.small,
+		holdConfirm = true,
 		onClick = function()
 			Remotes.MetaAction:FireServer('ascend')
 		end,
@@ -1112,7 +1121,7 @@ local function petCard(pet: any, cellW: number): Frame
 		local caught = state and state.index[pet.id]
 		if caught then
 			frame.BackgroundColor3 = rarityDef.color
-			caption.Text = pet.name
+			caption.Text = (if Client.colorblind() then Ui.raritySymbol(pet.rarity) .. ' ' else '') .. pet.name
 			caption.TextColor3 = contrastText(rarityDef.color)
 			count.Text = if (caught.count or 0) > 1 then 'x' .. tostring(caught.count) else ''
 			mutDot.Visible = caught.mutated == true
@@ -1862,7 +1871,7 @@ local function buildOdds()
 	for _, rarity in Rarities.order do
 		local def = Rarities.defs[rarity]
 		local row = card(44)
-		Ui.label(row, { text = rarity, position = UDim2.fromOffset(14, 0), size = UDim2.fromOffset(84, 44), textSize = Theme.text.small, font = Theme.fontBold, color = def.color })
+		Ui.label(row, { text = Ui.rarityText(rarity), name = 'OddsRarity', position = UDim2.fromOffset(14, 0), size = UDim2.fromOffset(84, 44), textSize = Theme.text.small, font = Theme.fontBold, color = def.color })
 		local barBg = Ui.new('Frame', { Size = UDim2.new(1, -190, 0, 12), Position = UDim2.new(0, 102, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Theme.paperAlt, BorderSizePixel = 0, Parent = row })
 		Ui.corner(barBg, 6)
 		local fill = Ui.new('Frame', { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = def.color, BorderSizePixel = 0, Parent = barBg })
@@ -1870,6 +1879,10 @@ local function buildOdds()
 		local pct = Ui.label(row, { text = '', position = UDim2.new(1, -76, 0, 0), size = UDim2.fromOffset(64, 44), textSize = Theme.text.small, font = Theme.fontBold, color = Theme.ink, alignX = Enum.TextXAlignment.Right })
 		onRefresh(function()
 			local state = Client.state
+			local rarityLabel = row:FindFirstChild('OddsRarity')
+			if rarityLabel and rarityLabel:IsA('TextLabel') then
+				rarityLabel.Text = Ui.rarityText(rarity)
+			end
 			local forced = state ~= nil and state.stats.pity >= LiveCfg.pityThreshold
 			local odds = Formula.odds(Client.luck(), forced)
 			local p = odds[rarity] or 0
@@ -1911,7 +1924,7 @@ local function buildOdds()
 			for _, rarity in Rarities.order do
 				local n = counts[rarity] or 0
 				if n > 0 then
-					table.insert(parts, rarity .. ' ' .. tostring(n))
+					table.insert(parts, Ui.rarityText(rarity) .. ' ' .. tostring(n))
 				end
 			end
 			simLabel.Text = '100 launches: ' .. table.concat(parts, ', ')
@@ -2643,6 +2656,7 @@ local settingsDefs = {
 	{ key = 'lowFx', label = 'Low Effects' },
 	{ key = 'shake', label = 'Camera Shake' },
 	{ key = 'colorblind', label = 'Colorblind Rarity Symbols' },
+	{ key = 'holdConfirm', label = 'Hold to Confirm Big Purchases' },
 	{ key = 'autoSellDupes', label = 'Auto-Sell Duplicate Pets' },
 	{ key = 'autoFeed', label = 'Auto-Feed Pets (coins)' },
 	{ key = 'autoDaily', label = 'Auto-Claim Daily Reward' },
@@ -2709,6 +2723,66 @@ local function buildSettings()
 		scaleLabel.Text = string.format('UI Scale  %d%%', math.floor(Client.uiScale() * 100 + 0.5))
 	end)
 	addRow(scaleRow)
+	local textRow = card(54)
+	local textLabel = Ui.label(textRow, { text = '', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -160, 1, 0), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
+	Ui.button(textRow, {
+		text = '-',
+		size = UDim2.fromOffset(44, 32),
+		position = UDim2.new(1, -112, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		color = Theme.paperAlt,
+		textColor = Theme.ink,
+		textSize = Theme.text.title,
+		onClick = function()
+			Remotes.SettingsRequest:FireServer('textScale', math.clamp(math.floor(Client.textScale() * 20 + 0.5) / 20 - 0.1, 0.8, 1.3))
+		end,
+	})
+	Ui.button(textRow, {
+		text = '+',
+		size = UDim2.fromOffset(44, 32),
+		position = UDim2.new(1, -62, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		color = Theme.paperAlt,
+		textColor = Theme.ink,
+		textSize = Theme.text.title,
+		onClick = function()
+			Remotes.SettingsRequest:FireServer('textScale', math.clamp(math.floor(Client.textScale() * 20 + 0.5) / 20 + 0.1, 0.8, 1.3))
+		end,
+	})
+	onRefresh(function()
+		textLabel.Text = string.format('Text Size  %d%%', math.floor(Client.textScale() * 100 + 0.5))
+	end)
+	addRow(textRow)
+	local volRow = card(54)
+	local volLabel = Ui.label(volRow, { text = '', position = UDim2.fromOffset(14, 0), size = UDim2.new(1, -160, 1, 0), textSize = Theme.text.body, font = Theme.fontBold, color = Theme.ink })
+	Ui.button(volRow, {
+		text = '-',
+		size = UDim2.fromOffset(44, 32),
+		position = UDim2.new(1, -112, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		color = Theme.paperAlt,
+		textColor = Theme.ink,
+		textSize = Theme.text.title,
+		onClick = function()
+			Remotes.SettingsRequest:FireServer('musicVolume', math.clamp(Client.musicVolume() - 0.1, 0, 1))
+		end,
+	})
+	Ui.button(volRow, {
+		text = '+',
+		size = UDim2.fromOffset(44, 32),
+		position = UDim2.new(1, -62, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		color = Theme.paperAlt,
+		textColor = Theme.ink,
+		textSize = Theme.text.title,
+		onClick = function()
+			Remotes.SettingsRequest:FireServer('musicVolume', math.clamp(Client.musicVolume() + 0.1, 0, 1))
+		end,
+	})
+	onRefresh(function()
+		volLabel.Text = string.format('Music Volume  %d%%', math.floor(Client.musicVolume() * 100 + 0.5))
+	end)
+	addRow(volRow)
 	section('How it works')
 	local tips = {
 		'Luck makes Rare or better pets much more likely.',

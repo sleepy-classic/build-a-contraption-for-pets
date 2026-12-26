@@ -200,6 +200,16 @@ remotes.SettingsRequest.OnServerEvent:Connect(safe(function(player: Player, key:
 			return
 		end
 		state.settings[key] = math.clamp(value, 0.8, 1.3)
+	elseif key == 'textScale' then
+		if type(value) ~= 'number' then
+			return
+		end
+		state.settings[key] = math.clamp(value, 0.8, 1.3)
+	elseif key == 'musicVolume' then
+		if type(value) ~= 'number' then
+			return
+		end
+		state.settings[key] = math.clamp(value, 0, 1)
 	else
 		if type(value) ~= 'boolean' then
 			return

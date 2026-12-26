@@ -37,4 +37,9 @@ return {
 	toast = 0,
 	purchase = 0,
 	ambience = 0,
+	musicDay = 0,
+	musicNight = 0,
+	musicRain = 0,
+	musicStorm = 0,
+	musicEvent = 0,
 }

@@ -93,6 +93,23 @@ function Client.colorblind(): boolean
 	return settings ~= nil and settings.colorblind == true
 end
 
+function Client.musicVolume(): number
+	local settings = Client.state and Client.state.settings
+	local value = if settings and type(settings.musicVolume) == 'number' then settings.musicVolume else 0.6
+	return math.clamp(value, 0, 1)
+end
+
+function Client.textScale(): number
+	local settings = Client.state and Client.state.settings
+	local value = if settings and type(settings.textScale) == 'number' then settings.textScale else 1
+	return math.clamp(value, 0.8, 1.3)
+end
+
+function Client.holdConfirm(): boolean
+	local settings = Client.state and Client.state.settings
+	return settings ~= nil and settings.holdConfirm == true
+end
+
 function Client.playSound(key: string, volume: number?, pitch: number?)
 	if not Client.state then
 		return

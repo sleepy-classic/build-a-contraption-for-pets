@@ -15,10 +15,13 @@ local Panels = require(script.Parent.Panels)
 local LaunchFx = require(script.Parent.LaunchFx)
 local WorldFx = require(script.Parent.WorldFx)
 local Ambient = require(script.Parent.Ambient)
+local Music = require(script.Parent.Music)
+local Ui = require(script.Parent.Ui)
 local Tutorial = require(script.Parent.Tutorial)
 local Photo = require(script.Parent.Photo)
 
 local remotes: any = ReplicatedStorage:WaitForChild('Remotes')
+local lastTextScale = -1
 
 Hud.build()
 Panels.build()
@@ -26,6 +29,7 @@ Tutorial.build()
 Photo.build()
 WorldFx.start()
 Ambient.start()
+Music.start()
 
 Client.openPanel = function(name: string)
 	Panels.open(name)
@@ -168,6 +172,11 @@ end)
 RunService.RenderStepped:Connect(function(dt: number)
 	Hud.update(dt)
 	Tutorial.animate(dt)
+	local scale = Client.textScale()
+	if scale ~= lastTextScale then
+		lastTextScale = scale
+		Ui.applyTextScale(scale)
+	end
 end)
 
 RunService.Heartbeat:Connect(function()

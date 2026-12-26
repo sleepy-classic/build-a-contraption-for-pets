@@ -123,7 +123,7 @@ local function defaultState(): any
 			luckyCats = 0,
 			hatches = 0,
 		},
-		settings = { reduceMotion = false, music = true, sound = true, lowFx = false, shake = true, uiScale = 1, colorblind = false, autoSellDupes = false, autoFeed = false, autoDaily = false },
+		settings = { reduceMotion = false, music = true, sound = true, lowFx = false, shake = true, uiScale = 1, textScale = 1, colorblind = false, holdConfirm = false, musicVolume = 0.6, autoSellDupes = false, autoFeed = false, autoDaily = false },
 	}
 end
 

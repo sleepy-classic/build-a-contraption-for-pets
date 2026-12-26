@@ -624,8 +624,13 @@ displayCard = function(desc: any)
 	local income = rarityDef.cps * Formula.mutationMult(payload.mutation)
 	incomeLabel.Text = '+' .. Format.num(income) .. '/s'
 
+	local raritySymbol = Ui.raritySymbol(payload.rarity or '')
+	local rarityText = string.upper(payload.rarity or '')
+	if raritySymbol ~= '' then
+		rarityText = raritySymbol .. ' ' .. rarityText
+	end
 	local pillItems: { any } = {
-		{ pill = rarityPill, text = string.upper(payload.rarity or ''), color = rarityDef.color },
+		{ pill = rarityPill, text = rarityText, color = rarityDef.color },
 		{ pill = mutationPill, text = if mutationDef then 'MUTATION: ' .. string.upper(payload.mutation or '') else nil, color = if mutationDef then mutationDef.color else Theme.pink },
 		{ pill = traitPill, text = if traitDef then 'TRAIT: ' .. string.upper(traitDef.name) else nil, color = if traitDef then traitDef.color else Theme.sky },
 		{ pill = critPill, text = if payload.crit then 'CRITICAL!' else nil, color = Theme.gold },
@@ -1267,6 +1272,10 @@ local function revealPet(origin: Vector3, base: Instance, payload: any, bonus: b
 		subLabel.Size = UDim2.new(1, 0, 0.3, 0)
 		subLabel.Position = UDim2.fromScale(0, 0.68)
 		local subText = string.upper(payload.rarity or '')
+		local subSymbol = Ui.raritySymbol(payload.rarity or '')
+		if subSymbol ~= '' then
+			subText = subSymbol .. ' ' .. subText
+		end
 		if payload.mutation then
 			subText ..= '  •  ' .. string.upper(payload.mutation)
 		end

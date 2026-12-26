@@ -16,6 +16,8 @@ local Rarities = require(Config:WaitForChild('Rarities'))
 local Client = require(script.Parent.Client)
 local Ui = require(script.Parent.Ui)
 
+local Remotes: any = ReplicatedStorage:WaitForChild('Remotes')
+
 local Hud = {}
 
 local gui: ScreenGui
@@ -116,7 +118,7 @@ local function buildWallet(parent: Frame)
 end
 
 local function buildTopRight(parent: Frame)
-	topRight = Ui.new('Frame', { Name = 'TopRight', Size = UDim2.fromOffset(146, 44), BackgroundTransparency = 1, Parent = parent })
+	topRight = Ui.new('Frame', { Name = 'TopRight', Size = UDim2.fromOffset(196, 44), BackgroundTransparency = 1, Parent = parent })
 	topRightScale = Instance.new('UIScale')
 	topRightScale.Parent = topRight
 	local gift = Ui.iconButton(topRight, {
@@ -167,6 +169,27 @@ local function buildTopRight(parent: Frame)
 		end,
 	})
 	anchorTargets.photo = photo
+	local musicBtn = Ui.iconButton(topRight, {
+		name = 'Music',
+		kind = 'note',
+		size = 44,
+		position = UDim2.fromOffset(150, 0),
+		color = Theme.glass,
+		transparency = 0.2,
+		iconColor = Theme.gold,
+		iconSize = 22,
+		onClick = function()
+			local state = Client.state
+			if not state or not state.settings then
+				return
+			end
+			local nextOn = not (state.settings.music == true)
+			state.settings.music = nextOn
+			Remotes.SettingsRequest:FireServer('music', nextOn)
+			Hud.toast(if nextOn then 'Music on' else 'Music off', 'info')
+		end,
+	})
+	anchorTargets.music = musicBtn
 end
 
 local function buildNav(parent: Frame)

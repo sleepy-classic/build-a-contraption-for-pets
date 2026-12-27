@@ -309,10 +309,6 @@ function PetAnimator.pose(rig: Rig, rootCF: CFrame, mode: string, t: number, sca
 		local twitch = if twitchWindow < 0.22 then math.sin(t * 42) * 0.26 else 0
 		earL = twitch
 		earR = -twitch
-		local blinkPhase = (t * 0.83 + ph * 1.7) % 3.4
-		if blinkPhase < 0.1 or (blinkPhase > 0.16 and blinkPhase < 0.24) then
-			eyesClosed = true
-		end
 	end
 
 	local angles: { [string]: Vector3 } = {

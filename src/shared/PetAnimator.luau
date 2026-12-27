@@ -89,6 +89,11 @@ function PetAnimator.pose(rig: Rig, rootCF: CFrame, mode: string, t: number, sca
 	local eyesClosed = false
 	local squashY = 1
 
+	local blinkPhase = (t * 0.83 + ph * 1.7) % 3.4
+	if blinkPhase < 0.09 or (blinkPhase > 0.15 and blinkPhase < 0.22) then
+		eyesClosed = true
+	end
+
 	if mode == 'walk' or mode == 'run' then
 		local speed = if mode == 'run' then 12.5 else 7.6
 		local amp = if mode == 'run' then 1.05 else 0.62

@@ -57,7 +57,6 @@ local hudScale = 1
 local coinPunch = 0
 local lastCoinsTarget = 0
 local compact = false
-local verticalNav = false
 
 local WALLET_CHIPS = {
 	{ key = 'coins', kind = 'coins', color = Theme.gold, width = 132 },
@@ -385,7 +384,6 @@ function Hud.layout()
 		return
 	end
 	compact = h < 480 or w < 800
-	verticalNav = w >= 980 and h >= 540
 	local scale = math.clamp(math.min(w / 860, h / 520), 0.7, 1.05) * Client.uiScale()
 	hudScale = scale
 
@@ -399,52 +397,45 @@ function Hud.layout()
 
 	navScale.Scale = scale
 	local navIconSize = if compact then 26 else 30
+	local navButtonW = 66
+	local navButtonH = 64
 	for _, item in NAV_ITEMS do
 		local entry = navButtons[item.key]
 		local button = entry.button
-		local bw = if verticalNav then 82 else 80
-		local bh = if verticalNav then 74 else 74
-		button.Size = UDim2.fromOffset(bw, bh)
+		button.Size = UDim2.fromOffset(navButtonW, navButtonH)
 		entry.icon:ClearAllChildren()
 		Ui.icon(entry.icon, item.kind, navIconSize, Theme.white)
 		entry.icon.Size = UDim2.fromOffset(navIconSize + 4, navIconSize + 4)
-		entry.icon.Position = UDim2.fromScale(0.5, 0.36)
-		entry.label.TextSize = if compact then 11 else 14
-		entry.label.Position = UDim2.new(0.5, 0, 1, -5)
+		entry.icon.Position = UDim2.fromScale(0.5, 0.34)
+		entry.label.TextSize = if compact then 11 else 13
+		entry.label.Position = UDim2.new(0.5, 0, 1, -4)
 	end
-	if verticalNav then
-		nav.Size = UDim2.fromOffset(82, 74 * #NAV_ITEMS + 6 * (#NAV_ITEMS - 1))
-		nav.Position = UDim2.fromOffset(10, math.floor(8 + walletH + 14))
-		for index, item in NAV_ITEMS do
-			local entry = navButtons[item.key]
-			entry.button.Position = UDim2.fromOffset(0, (index - 1) * 80)
-		end
-	else
-		nav.Size = UDim2.fromOffset(80 * #NAV_ITEMS + 4 * (#NAV_ITEMS - 1), 74)
-		nav.Position = UDim2.fromOffset(8, math.floor(8 + walletH + 8))
-		for index, item in NAV_ITEMS do
-			local entry = navButtons[item.key]
-			entry.button.Position = UDim2.fromOffset((index - 1) * 84, 0)
-		end
+	local navWidth = navButtonW * #NAV_ITEMS + 4 * (#NAV_ITEMS - 1)
+	nav.Size = UDim2.fromOffset(navWidth, navButtonH)
+	nav.AnchorPoint = Vector2.new(0, 1)
+	nav.Position = UDim2.new(0, 8, 1, -8)
+	for index, item in NAV_ITEMS do
+		local entry = navButtons[item.key]
+		entry.button.Position = UDim2.fromOffset((index - 1) * (navButtonW + 4), 0)
 	end
 
 	launchScale.Scale = scale
-	launchHolder.AnchorPoint = Vector2.new(0.5, 1)
-	launchHolder.Position = UDim2.new(0.5, 0, 1, -10)
+	launchHolder.AnchorPoint = Vector2.new(1, 1)
+	launchHolder.Position = UDim2.new(1, -10, 1, math.floor(-(navButtonH * scale) - 22))
 
-	local bannerTop = if verticalNav then 8 else math.floor(8 + walletH + 8 + 74 * scale + 8)
+	local bannerTop = 8 + walletH + 8
 	eventFrame.Position = UDim2.new(0.5, 0, 0, bannerTop)
 	eventFrame.AnchorPoint = Vector2.new(0.5, 0)
-	eventFrame.Size = UDim2.fromOffset(math.clamp(w - 300, 260, 380), 40)
+	eventFrame.Size = UDim2.fromOffset(math.clamp(w - 200, 240, 420), 40)
 	bannerTopY = bannerTop
 	boostFrame.AnchorPoint = Vector2.new(0.5, 0)
 	boostFrame.Position = UDim2.new(0.5, 0, 0, bannerTop)
-	boostFrame.Size = UDim2.fromOffset(math.clamp(w - 300, 260, 380), 36)
+	boostFrame.Size = UDim2.fromOffset(math.clamp(w - 200, 240, 420), 36)
 
-	announceFrame.Size = UDim2.fromOffset(math.clamp(w - 40, 220, 380), 44)
-	toastHolder.Size = UDim2.fromOffset(math.clamp(w - 40, 240, 360), 0)
+	announceFrame.Size = UDim2.fromOffset(math.clamp(w - 40, 220, 400), 44)
+	toastHolder.Size = UDim2.fromOffset(math.clamp(w - 40, 240, 380), 0)
 	if overlay then
-		toastHolder.Position = UDim2.new(0.5, 0, 0, if compact then 54 else 60)
+		toastHolder.Position = UDim2.new(0.5, 0, 0, if compact then 54 else 62)
 	end
 end
 

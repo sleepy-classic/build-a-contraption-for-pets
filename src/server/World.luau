@@ -119,12 +119,10 @@ local function newPart(name: string, shape: Enum.PartType, size: Vector3, color:
 end
 
 local function block(name: string, size: Vector3, color: Color3, material: Enum.Material, cf: CFrame, parent: Instance, collide: boolean?, transparency: number?): Part
-	if material == Enum.Material.Slate then
-		material = Enum.Material.SmoothPlastic
-	end
 	if material ~= Enum.Material.Neon and material ~= Enum.Material.Glass then
+		material = Enum.Material.SmoothPlastic
 		local h, s, v = color:ToHSV()
-		color = Color3.fromHSV(h, math.min(1, s * 1.32), math.min(1, v * 1.02))
+		color = Color3.fromHSV(h, math.min(1, s * 1.5), math.min(1, v * 1.06))
 	end
 	local p = newPart(name, Enum.PartType.Block, size, color, material, cf, parent)
 	if collide then
@@ -136,6 +134,35 @@ local function block(name: string, size: Vector3, color: Color3, material: Enum.
 		p.Transparency = transparency
 	end
 	return p
+end
+
+local function stud(p: Part): Part
+	p.TopSurface = Enum.SurfaceType.Studs
+	return p
+end
+
+local function toonModel(model: Instance, thickness: number?): Instance?
+	if not (model:IsA('Model') or model:IsA('BasePart')) then
+		return nil
+	end
+	local existing = model:FindFirstChild('ToonOutline')
+	if existing then
+		return existing
+	end
+	local highlight = Instance.new('Highlight')
+	highlight.Name = 'ToonOutline'
+	highlight.FillTransparency = 1
+	highlight.OutlineColor = Color3.fromRGB(30, 18, 48)
+	highlight.OutlineTransparency = 0.08
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	highlight.Parent = model
+	local stroke = Instance.new('UIStroke')
+	stroke.Name = 'ToonStroke'
+	stroke.Thickness = thickness or 2
+	stroke.Color = Color3.fromRGB(30, 18, 48)
+	stroke.Transparency = 0.08
+	stroke.Parent = highlight
+	return highlight
 end
 
 local function cyl(name: string, diameter: number, length: number, color: Color3, material: Enum.Material, cf: CFrame, parent: Instance): Part
@@ -1162,7 +1189,8 @@ local function buildVoxelIsland(parent: Instance, center: Vector3, radius: numbe
 		local gx = c[1]
 		local gz = c[2]
 		local pos = center + Vector3.new(gx * cell, 0, gz * cell)
-		skinPart(block('Ground', Vector3.new(cell, 4, cell), topColor, topMat, CFrame.new(pos + Vector3.new(0, -2, 0)), model, true), 'grass')
+		local tile = skinPart(block('Ground', Vector3.new(cell, 4, cell), topColor, topMat, CFrame.new(pos + Vector3.new(0, -2, 0)), model, true), 'grass')
+		stud(tile)
 		local edge = not inside[tostring(gx + 1) .. ':' .. tostring(gz)]
 			or not inside[tostring(gx - 1) .. ':' .. tostring(gz)]
 			or not inside[tostring(gx) .. ':' .. tostring(gz + 1)]
@@ -1262,6 +1290,112 @@ local function addGumdrop(origin: Vector3, pos: Vector3, color: Color3, parent: 
 	block('GumdropBase', Vector3.new(3.2, 1.6, 3.2), color, Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 0.8, 0)), parent, true)
 	block('GumdropTop', Vector3.new(2.2, 1.4, 2.2), color:Lerp(Color3.new(1, 1, 1), 0.2), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 2.1, 0)), parent)
 	block('GumdropSugar', Vector3.new(1.2, 0.5, 1.2), Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 2.95, 0)), parent)
+	toonModel(parent)
+end
+
+local function addLollipop(origin: Vector3, pos: Vector3, scale: number, color: Color3, parent: Instance)
+	local p = origin + pos
+	local stick = block('LolliStick', Vector3.new(0.5 * scale, 6.4 * scale, 0.5 * scale), Color3.fromRGB(255, 250, 244), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 3.2 * scale, 0)), parent, true)
+	stick.Name = 'LolliStick'
+	local head = block('LolliHead', Vector3.new(5.0 * scale, 0.9 * scale, 5.0 * scale), color, Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 7.0 * scale, 0)), parent)
+	head.Shape = Enum.PartType.Cylinder
+	head.CFrame = CFrame.new(p + Vector3.new(0, 7.0 * scale, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	head.Size = Vector3.new(0.9 * scale, 5.0 * scale, 5.0 * scale)
+	local swirl = block('LolliSwirl', Vector3.new(1.1 * scale, 2.4 * scale, 2.4 * scale), Color3.fromRGB(255, 255, 255), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 7.0 * scale, 0)) * CFrame.Angles(0, 0, math.rad(90)), parent)
+	swirl.Transparency = 0.2
+	spin(head, 0.6, 'x')
+	toonModel(parent)
+end
+
+local function addGiantMushroom(origin: Vector3, pos: Vector3, scale: number, parent: Instance)
+	local p = origin + pos
+	block('BigMushroomStem', Vector3.new(2.6 * scale, 6.4 * scale, 2.6 * scale), Color3.fromRGB(255, 246, 232), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 3.2 * scale, 0)), parent, true)
+	local cap = block('BigMushroomCap', Vector3.new(11 * scale, 3.0 * scale, 11 * scale), Color3.fromRGB(255, 96, 120), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 7.0 * scale, 0)), parent, true)
+	cap.Shape = Enum.PartType.Ball
+	cap.Size = Vector3.new(11 * scale, 4.6 * scale, 11 * scale)
+	block('BigMushroomCapTop', Vector3.new(6.0 * scale, 2.2 * scale, 6.0 * scale), Color3.fromRGB(255, 132, 150), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 9.2 * scale, 0)), parent)
+	for i = 0, 5 do
+		local a = (i / 6) * math.pi * 2
+		block('BigMushroomSpot', Vector3.new(1.5 * scale, 0.5 * scale, 1.5 * scale), Color3.fromRGB(255, 248, 240), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(math.cos(a) * 3.4 * scale, 8.0 * scale, math.sin(a) * 3.4 * scale)), parent)
+	end
+	local pad = block('BigMushroomPad', Vector3.new(9 * scale, 0.5 * scale, 9 * scale), Color3.fromRGB(120, 235, 150), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 0.25 * scale, 0)), parent)
+	pad.Shape = Enum.PartType.Cylinder
+	pad.Size = Vector3.new(0.5 * scale, 9 * scale, 9 * scale)
+	pad.CFrame = CFrame.new(p + Vector3.new(0, 0.25 * scale, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	toonModel(parent)
+end
+
+local function addBouncyCastle(origin: Vector3, pos: Vector3, parent: Instance)
+	local p = origin + pos
+	local colors = { Color3.fromRGB(255, 108, 168), Color3.fromRGB(120, 210, 255), Color3.fromRGB(255, 220, 108) }
+	block('CastleFloor', Vector3.new(16, 0.7, 14), colors[3], Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 0.35, 0)), parent, true)
+	for i, side in { -1, 1 } do
+		local walls = block('CastleWall', Vector3.new(1.1, 7.0, 13), colors[(i % 2) + 1], Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(side * 7.2, 3.9, 0)), parent, true)
+		walls.CastShadow = true
+		block('CastleTower', Vector3.new(3.4, 9.4, 3.4), colors[((i + 1) % 2) + 1], Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(side * 7.2, 5.4, -6.4)), parent, true)
+		local roof = block('CastleRoof', Vector3.new(4.6, 3.0, 4.6), colors[3], Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(side * 7.2, 11.4, -6.4)), parent)
+		roof.Shape = Enum.PartType.Ball
+		roof.Size = Vector3.new(4.6, 4.6, 4.6)
+		local flag = block('CastleFlag', Vector3.new(1.5, 1.0, 0.12), colors[2], Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(side * 7.2 + 0.9, 14.2, -6.4)), parent)
+		sway(flag, 0.25, 2.2)
+	end
+	block('CastleBack', Vector3.new(15, 7.0, 1.1), Color3.fromRGB(255, 246, 160), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 3.9, -6.4)), parent, true)
+	block('CastleBounce', Vector3.new(12.4, 0.5, 10.4), Color3.fromRGB(118, 230, 255), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 0.9, 0)), parent)
+	block('CastleBounceGlow', Vector3.new(9.0, 0.2, 7.4), Color3.fromRGB(255, 255, 255), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 1.2, 0)), parent).Transparency = 0.35
+	for i = 0, 4 do
+		block('CastleBalloonPole', Vector3.new(0.28, 3.2, 0.28), Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(-6 + i * 3, 8.6, 6.4)), parent)
+		local ball = block('CastleBalloon', Vector3.new(1.8, 2.0, 1.8), colors[(i % 3) + 1], Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(-6 + i * 3, 10.9, 6.4)), parent)
+		bob(ball, 0.28, 1.2 + i * 0.1)
+	end
+	toonModel(parent)
+end
+
+local function addPetStatue(origin: Vector3, pos: Vector3, parent: Instance)
+	local p = origin + pos
+	local colors = { Color3.fromRGB(255, 216, 90), Color3.fromRGB(255, 130, 190), Color3.fromRGB(120, 220, 255) }
+	block('StatueBaseBig', Vector3.new(9.0, 1.2, 9.0), Color3.fromRGB(255, 236, 190), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 0.6, 0)), parent, true)
+	block('StatueBaseMid', Vector3.new(6.6, 1.0, 6.6), colors[3], Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 1.7, 0)), parent, true)
+	local body = block('StatueBodyBig', Vector3.new(5.2, 5.0, 4.4), colors[1], Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 4.8, 0)), parent, true)
+	body.CastShadow = true
+	local headBig = block('StatueHeadBig', Vector3.new(4.6, 4.2, 4.0), colors[1], Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 9.0, -0.4)), parent, true)
+	headBig.CastShadow = true
+	for _, side in { -1, 1 } do
+		block('StatueEyeBig', Vector3.new(0.9, 1.2, 0.35), Color3.fromRGB(32, 22, 48), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(side * 1.2, 9.4, -2.4)), parent)
+		block('StatueShineBig', Vector3.new(0.36, 0.42, 0.2), Color3.fromRGB(255, 255, 255), Enum.Material.Neon, CFrame.new(p + Vector3.new(side * 1.35, 9.65, -2.52)), parent)
+		block('StatueCheekBig', Vector3.new(0.9, 0.5, 0.3), Color3.fromRGB(255, 150, 176), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(side * 2.0, 8.6, -2.35)), parent)
+		block('StatueEarBig', Vector3.new(1.3, 2.0, 0.9), colors[1], Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(side * 1.6, 11.4, -0.4)), parent)
+		block('StatuePawBig', Vector3.new(1.5, 2.4, 1.5), colors[1], Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(side * 2.6, 3.6, -1.0)), parent)
+	end
+	block('StatueTailBig', Vector3.new(1.3, 1.3, 3.0), colors[2], Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 4.6, 2.6)), parent)
+	local heart = block('StatueHeart', Vector3.new(1.4, 1.4, 0.5), Color3.fromRGB(255, 96, 148), Enum.Material.Neon, CFrame.new(p + Vector3.new(0, 13.2, -0.4)) * CFrame.Angles(0, 0, math.rad(45)), parent)
+	bob(heart, 0.35, 1.4)
+	local light = Instance.new('PointLight')
+	light.Color = Color3.fromRGB(255, 214, 120)
+	light.Brightness = 1.4
+	light.Range = 26
+	light.Parent = heart
+	toonModel(parent)
+end
+
+local function addBalloonCluster(origin: Vector3, pos: Vector3, count: number, parent: Instance)
+	local palette = { Color3.fromRGB(255, 118, 168), Color3.fromRGB(120, 214, 255), Color3.fromRGB(255, 220, 108), Color3.fromRGB(150, 240, 150), Color3.fromRGB(196, 150, 255) }
+	local p = origin + pos
+	block('BalloonAnchor', Vector3.new(1.4, 0.6, 1.4), Color3.fromRGB(255, 250, 244), Enum.Material.SmoothPlastic, CFrame.new(p), parent, true)
+	for i = 1, count do
+		local a = (i / count) * math.pi * 2
+		local off = Vector3.new(math.cos(a) * (1.6 + (i % 3) * 0.5), 8.4 + (i % 4) * 1.6, math.sin(a) * (1.6 + (i % 2) * 0.5))
+		block('BalloonLine', Vector3.new(0.1, off.Y, 0.1), Color3.fromRGB(160, 166, 190), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(off.X * 0.45, off.Y / 2, off.Z * 0.45)), parent).Transparency = 0.25
+		local balloon = Instance.new('Model')
+		balloon.Name = 'PartyBalloon'
+		balloon.Parent = parent
+		local color = palette[(i % #palette) + 1]
+		local body = block('BalloonBody', Vector3.new(2.6, 3.0, 2.6), color, Enum.Material.SmoothPlastic, CFrame.new(p + off), balloon)
+		body.Shape = Enum.PartType.Ball
+		body.Size = Vector3.new(2.8, 3.4, 2.8)
+		block('BalloonShine', Vector3.new(0.7, 1.1, 0.35), Color3.fromRGB(255, 255, 255), Enum.Material.Neon, CFrame.new(p + off + Vector3.new(-0.7, 0.8, -1.1)), balloon).Transparency = 0.25
+		balloon.PrimaryPart = body
+		bob(balloon, 0.5, 1.1 + i * 0.12)
+	end
 end
 
 local function buildHub()
@@ -1380,6 +1514,19 @@ local function buildHub()
 	addBunting(origin + Vector3.new(-8.0, 4.9, -8), origin + Vector3.new(8.0, 4.9, -8), main, 1.0)
 	addEmitter(main, origin + Vector3.new(0, 2.4, 0), Color3.fromRGB(170, 240, 255), TEXTURE_SPARKLE, 5, 1.4, 0.55, 4.5, 75, 0.12)
 	addEmitter(main, origin + Vector3.new(0, 1.8, 44), Color3.fromRGB(255, 226, 150), TEXTURE_SPARKLE, 3, 1.2, 0.5, 4.2, 70, 0.1)
+	addPetStatue(origin, Vector3.new(0, 0, 34), main)
+	addLollipop(origin, Vector3.new(-16, 0, 24), 1.3, Color3.fromRGB(255, 108, 168), main)
+	addLollipop(origin, Vector3.new(16, 0, 24), 1.3, Color3.fromRGB(120, 210, 255), main)
+	addGiantMushroom(origin, Vector3.new(-34, 0, 14), 1.2, main)
+	addGiantMushroom(origin, Vector3.new(34, 0, 14), 1.0, main)
+	addBouncyCastle(origin, Vector3.new(-40, 0, -34), main)
+	addBalloonCluster(origin, Vector3.new(-10, 0, 52), 6, main)
+	addBalloonCluster(origin, Vector3.new(10, 0, 52), 6, main)
+	addBalloonCluster(origin, Vector3.new(46, 0, 30), 5, main)
+	addGumdrop(origin, Vector3.new(-8, 0, 30), Color3.fromRGB(255, 122, 196), main)
+	addGumdrop(origin, Vector3.new(8, 0, 30), Color3.fromRGB(120, 226, 255), main)
+	addCandyCane(origin, Vector3.new(-24, 0, 40), 1.4, main)
+	addCandyCane(origin, Vector3.new(24, 0, 40), 1.4, main)
 
 	buildFerryDock(main, origin + Vector3.new(0, 0, 56), Color3.fromRGB(110, 226, 255), 'SKY FERRY', 'Return to your base', 'Return to base', function(player: Player)
 		if not getBase(player.UserId) then
@@ -1799,6 +1946,7 @@ local function buildLauncher(base: Folder, origin: Vector3, lx: number, tierDef:
 	local launcherMouth = newPart('Mouth', Enum.PartType.Block, Vector3.new(1, 1, 1), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(origin + WorldCfg.launcherMouth), launcher)
 	launcherMouth.Transparency = 1
 	launcher.PrimaryPart = dome
+	toonModel(launcher, 3)
 	return launcher
 end
 
@@ -1886,6 +2034,7 @@ local function buildCatcher(base: Folder, origin: Vector3, cx: number): Model
 	local catcherMouth = newPart('Mouth', Enum.PartType.Block, Vector3.new(1, 1, 1), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, CFrame.new(origin + WorldCfg.catcherMouth), catcher)
 	catcherMouth.Transparency = 1
 	catcher.PrimaryPart = lid
+	toonModel(catcher, 3)
 	return catcher
 end
 
@@ -2085,43 +2234,43 @@ function World.setup()
 		effects.Parent = Workspace
 	end
 
-	Lighting.ClockTime = 14.0
-	Lighting.Brightness = 2.1
-	Lighting.Ambient = Color3.fromRGB(104, 116, 166)
-	Lighting.OutdoorAmbient = Color3.fromRGB(162, 172, 212)
+	Lighting.ClockTime = 13.2
+	Lighting.Brightness = 2.6
+	Lighting.Ambient = Color3.fromRGB(150, 162, 214)
+	Lighting.OutdoorAmbient = Color3.fromRGB(196, 208, 244)
 	Lighting.GlobalShadows = true
-	Lighting.EnvironmentDiffuseScale = 0.4
-	Lighting.EnvironmentSpecularScale = 0.2
-	Lighting.ExposureCompensation = 0.05
+	Lighting.EnvironmentDiffuseScale = 0.55
+	Lighting.EnvironmentSpecularScale = 0.12
+	Lighting.ExposureCompensation = 0.12
 	Lighting.GeographicLatitude = 15
 
 	local atmosphere: any = Lighting:FindFirstChildOfClass('Atmosphere')
 	if not atmosphere then
 		atmosphere = Instance.new('Atmosphere')
 	end
-	atmosphere.Density = 0.08
-	atmosphere.Offset = 0.22
-	atmosphere.Color = Color3.fromRGB(150, 204, 255)
-	atmosphere.Decay = Color3.fromRGB(255, 198, 224)
-	atmosphere.Glare = 0.16
-	atmosphere.Haze = 0.03
+	atmosphere.Density = 0.16
+	atmosphere.Offset = 0.1
+	atmosphere.Color = Color3.fromRGB(176, 226, 255)
+	atmosphere.Decay = Color3.fromRGB(255, 218, 236)
+	atmosphere.Glare = 0
+	atmosphere.Haze = 0
 	atmosphere.Parent = Lighting
 
 	local bloom: any = Lighting:FindFirstChildOfClass('BloomEffect')
 	if not bloom then
 		bloom = Instance.new('BloomEffect')
 	end
-	bloom.Intensity = 0.16
-	bloom.Size = 18
-	bloom.Threshold = 1.35
+	bloom.Intensity = 0.12
+	bloom.Size = 20
+	bloom.Threshold = 1.6
 	bloom.Parent = Lighting
 
 	local rays: any = Lighting:FindFirstChildOfClass('SunRaysEffect')
 	if not rays then
 		rays = Instance.new('SunRaysEffect')
 	end
-	rays.Intensity = 0.1
-	rays.Spread = 0.58
+	rays.Intensity = 0.05
+	rays.Spread = 0.5
 	rays.Parent = Lighting
 
 	local cc: any = Lighting:FindFirstChild('SkyTint')
@@ -2130,9 +2279,9 @@ function World.setup()
 		cc.Name = 'SkyTint'
 		cc.Parent = Lighting
 	end
-	cc.Brightness = 0
-	cc.Contrast = 0.12
-	cc.Saturation = 0.3
+	cc.Brightness = 0.02
+	cc.Contrast = 0.16
+	cc.Saturation = 0.42
 	cc.TintColor = Color3.fromRGB(255, 252, 246)
 
 	local oldToon = Workspace:FindFirstChild('ToonSky')
@@ -2470,6 +2619,17 @@ function World.createBase(slot: number, userId: number): Folder
 	addGumdrop(origin, Vector3.new(-10.5, 0, 33), Color3.fromRGB(255, 122, 196), base)
 	addGumdrop(origin, Vector3.new(-1.5, 0, 33), Color3.fromRGB(120, 226, 255), base)
 	addGumdrop(origin, Vector3.new(32, 0, -10), Color3.fromRGB(150, 240, 150), base)
+	addLollipop(origin, Vector3.new(-26, 0, 42), 1.1, Color3.fromRGB(255, 108, 168), base)
+	addLollipop(origin, Vector3.new(24, 0, 42), 1.0, Color3.fromRGB(120, 210, 255), base)
+	addLollipop(origin, Vector3.new(46, 0, -18), 1.2, Color3.fromRGB(255, 220, 108), base)
+	addLollipop(origin, Vector3.new(-48, 0, 18), 1.0, Color3.fromRGB(196, 150, 255), base)
+	addGiantMushroom(origin, Vector3.new(-52, 0, 46), 1.0, base)
+	addGiantMushroom(origin, Vector3.new(52, 0, 30), 0.8, base)
+	addBouncyCastle(origin, Vector3.new(-34, 0, -46), base)
+	addPetStatue(origin, Vector3.new(0, 0, 58), base)
+	addBalloonCluster(origin, Vector3.new(-16, 0, 52), 6, base)
+	addBalloonCluster(origin, Vector3.new(14, 0, 52), 5, base)
+	addBalloonCluster(origin, Vector3.new(58, 0, -30), 5, base)
 	signBoard(base, origin + Vector3.new(-6, 8.95, 36), Vector3.new(9.2, 1.9, 0.4), 0, ownerName, 'Welcome to the workshop', skin.accent)
 
 	base.Parent = bases

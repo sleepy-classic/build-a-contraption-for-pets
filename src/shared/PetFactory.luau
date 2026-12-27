@@ -447,9 +447,9 @@ function PetFactory.colorsFor(petId: string, mutation: string?): (Color3, Color3
 	end
 	bodyColor = bodyColor:Lerp(rarity.color, 0.12)
 	local bh, bs, bv = bodyColor:ToHSV()
-	bodyColor = Color3.fromHSV(bh, math.min(1, bs * 1.16), math.min(1, bv * 1.04))
+	bodyColor = Color3.fromHSV(bh, math.min(1, bs * 1.42), math.min(1, bv * 1.1))
 	local ah, as, av = accentColor:ToHSV()
-	accentColor = Color3.fromHSV(ah, math.min(1, as * 1.16), math.min(1, av * 1.04))
+	accentColor = Color3.fromHSV(ah, math.min(1, as * 1.42), math.min(1, av * 1.1))
 	return bodyColor, accentColor
 end
 
@@ -575,7 +575,7 @@ function PetFactory.build(petId: string, mutation: string?, scaleFactor: number?
 	local def = Pets.byId[petId]
 	assert(def, 'unknown pet ' .. tostring(petId))
 	local rarity = Rarities.defs[def.rarity]
-	local scale = 0.98 + 0.07 * (rarity.index - 1)
+	local scale = 1.14 + 0.09 * (rarity.index - 1)
 	local cell = 0.6 * scale
 	local hash = hashFor(def.id)
 	local mutationDef = mutation and Mutations.defs[mutation] or nil
@@ -605,6 +605,10 @@ function PetFactory.build(petId: string, mutation: string?, scaleFactor: number?
 			local jt = spec.joints[joint] or spec.joints.body or { 0, 0, 0 }
 			desc:SetAttribute('Joint', joint)
 			desc:SetAttribute('Pivot', v3(jt) * cell)
+			if desc.Name == 'Eye' then
+				desc.Size = desc.Size * Vector3.new(1.24, 1.3, 1.1)
+				desc.CFrame = desc.CFrame * CFrame.new(0, 0, -cell * 0.05)
+			end
 		end
 	end
 
@@ -804,3 +808,4 @@ function PetFactory.build(petId: string, mutation: string?, scaleFactor: number?
 end
 
 return PetFactory
+

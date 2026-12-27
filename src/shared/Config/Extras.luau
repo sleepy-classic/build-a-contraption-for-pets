@@ -78,7 +78,7 @@ return {
 	decor = {
 		slots = 3,
 		maxSlots = 8,
-		slotPositions = { Vector3.new(-46, 0, 8), Vector3.new(44, 0, 8), Vector3.new(-6, 0, -9), Vector3.new(-62, 0, -6), Vector3.new(62, 0, -10), Vector3.new(8, 0, -56), Vector3.new(-52, 0, 28), Vector3.new(52, 0, 24) },
+		slotPositions = { Vector3.new(-84, 0, -8), Vector3.new(78, 0, 6), Vector3.new(-10, 0, -24), Vector3.new(-52, 0, -22), Vector3.new(48, 0, -22), Vector3.new(8, 0, -60), Vector3.new(-82, 0, 34), Vector3.new(84, 0, 30) },
 		items = {
 			{ id = 'banner', name = 'Festival Banners', cost = 4000 },
 			{ id = 'fountain', name = 'Luck Fountain', cost = 12000 },
@@ -187,7 +187,7 @@ return {
 	wild = {
 		interval = 200,
 		life = 70,
-		radius = 30,
+		radius = 70,
 		heights = 0.05,
 	},
 	boosts = {

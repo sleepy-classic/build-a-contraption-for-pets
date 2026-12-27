@@ -286,46 +286,67 @@ local function inRect(x: number, z: number, cx: number, cz: number, hx: number, 
 end
 
 local function openGround(x: number, z: number): boolean
-	if inRect(x, z, -1, 0, 54, 15) then
+	if inRect(x, z, -3, 0, 78, 19) then
 		return false
 	end
-	if inRect(x, z, -6, 27, 6, 14) then
+	if inRect(x, z, -8, 30, 9, 18) then
 		return false
 	end
-	if inRect(x, z, 32, 30, 17, 17) then
+	if inRect(x, z, 62, 50, 21, 21) then
 		return false
 	end
-	if inRect(x, z, 8, 44, 7, 7) then
+	if inRect(x, z, 40, 88, 8, 7) then
 		return false
 	end
-	if inRect(x, z, -38, -42, 11, 9) then
+	if inRect(x, z, -60, -74, 12, 10) then
 		return false
 	end
-	if inRect(x, z, 34, 55.5, 6, 5) then
+	if inRect(x, z, 22, 128, 15, 15) then
 		return false
 	end
-	if inRect(x, z, -36, 40, 22, 6) then
+	if inRect(x, z, -44, 56, 24, 12) then
 		return false
 	end
-	if inRect(x, z, -58, -24, 14, 12) then
+	if inRect(x, z, -92, -38, 14, 12) then
 		return false
 	end
-	if inRect(x, z, 57, -27, 14, 12) then
+	if inRect(x, z, 94, -46, 13, 11) then
 		return false
 	end
-	if inRect(x, z, -6, 36, 8, 2) then
+	if inRect(x, z, -8, 38, 10, 5) then
 		return false
 	end
-	if inRect(x, z, -54, 34, 6, 5) then
+	if inRect(x, z, -68, 42, 6, 6) then
 		return false
 	end
-	if inRect(x, z, -72, 0, 28, 26) then
+	if inRect(x, z, -114, 16, 26, 26) then
 		return false
 	end
-	if inRect(x, z, 76, 40, 14, 14) then
+	if inRect(x, z, -104, -70, 20, 20) then
 		return false
 	end
-	if inRect(x, z, 18, 76, 17, 17) then
+	if inRect(x, z, 22, 128, 18, 18) then
+		return false
+	end
+	if inRect(x, z, -30, -36, 8, 8) then
+		return false
+	end
+	if inRect(x, z, 0, -38, 8, 8) then
+		return false
+	end
+	if inRect(x, z, 30, -36, 8, 8) then
+		return false
+	end
+	if inRect(x, z, -62, -34, 8, 8) then
+		return false
+	end
+	if inRect(x, z, -34, -62, 11, 11) then
+		return false
+	end
+	if inRect(x, z, 0, 76, 8, 8) then
+		return false
+	end
+	if inRect(x, z, 20, 90, 9, 9) then
 		return false
 	end
 	return true
@@ -634,7 +655,7 @@ end
 local function scatterGrass(origin: Vector3, parent: Instance, count: number, seed: number)
 	for i = 1, count do
 		local a = hash01(seed * 0.13 + i * 1.71) * math.pi * 2
-		local r = 20 + hash01(seed * 0.37 + i * 2.93) * 82
+		local r = 26 + hash01(seed * 0.37 + i * 2.93) * 132
 		local x = math.cos(a) * r
 		local z = math.sin(a) * r
 		if openGround(x, z) then
@@ -670,7 +691,7 @@ local function addEmitter(parent: Instance, pos: Vector3, color: Color3, texture
 end
 
 local function buildShelter(origin: Vector3, base: Folder, skin: Skin)
-	local center = origin + Vector3.new(34, 0, 55.5)
+	local center = origin + Vector3.new(40, 0, 88)
 	block('ShelterFloor', Vector3.new(11, 0.4, 9), Color3.fromRGB(200, 174, 132), Enum.Material.WoodPlanks, CFrame.new(center + Vector3.new(0, 0.2, 0)), base, true).CastShadow = true
 	for _, off in { Vector3.new(-4.2, 0, -3.2), Vector3.new(4.2, 0, -3.2), Vector3.new(-4.2, 0, 3.2), Vector3.new(4.2, 0, 3.2) } do
 		block('ShelterPost', Vector3.new(0.7, 4.6, 0.7), WOOD, Enum.Material.Wood, CFrame.new(center + off + Vector3.new(0, 2.7, 0)), base, true).CastShadow = true
@@ -914,7 +935,7 @@ local function addTopiary(origin: Vector3, pos: Vector3, parent: Instance, skin:
 end
 
 local function addGoldenBanners(origin: Vector3, parent: Instance)
-	for _, side in { -12.4, 0.4 } do
+	for _, side in { -16.2, 0.2 } do
 		block('BannerPole', Vector3.new(0.55, 9.2, 0.55), DARKWOOD, Enum.Material.Wood, CFrame.new(origin + Vector3.new(side, 4.6, 36)), parent, true)
 		block('BannerPoleCap', Vector3.new(0.8, 0.4, 0.8), Color3.fromRGB(255, 208, 92), Enum.Material.Metal, CFrame.new(origin + Vector3.new(side, 9.3, 36)), parent)
 		local cloth = block('GoldenBanner', Vector3.new(1.6, 3.4, 0.12), Color3.fromRGB(255, 208, 92), Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(side, 7.2, 36.35)), parent)
@@ -940,7 +961,7 @@ local function addGoldenSpire(origin: Vector3, pos: Vector3, parent: Instance, s
 end
 
 local function addLuckyCat(origin: Vector3, base: Folder)
-	local p = origin + Vector3.new(20, 0.5, -10)
+	local p = origin + Vector3.new(18, 0.5, -24)
 	block('LuckyCatBase', Vector3.new(3.4, 0.6, 3.4), STONE, Enum.Material.Slate, CFrame.new(p + Vector3.new(0, 0.3, 0)), base, true)
 	block('LuckyCatBody', Vector3.new(1.6, 1.7, 1.4), Color3.fromRGB(248, 248, 244), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 1.45, 0)), base, true)
 	block('LuckyCatHead', Vector3.new(1.4, 1.2, 1.2), Color3.fromRGB(248, 248, 244), Enum.Material.SmoothPlastic, CFrame.new(p + Vector3.new(0, 2.8, 0)), base, true)
@@ -1001,41 +1022,41 @@ local function buildBaseTiers(base: Folder, origin: Vector3, skin: Skin, level: 
 	model.Name = 'BaseTier_1'
 	model.Parent = base
 	if level >= 2 then
-		addGardenArch(origin, Vector3.new(-30, 0, 19), 0, model, skin)
-		addFlowerBed(origin, Vector3.new(-38, 0, 16), 0, model)
-		addFlowerBed(origin, Vector3.new(10, 0, -24), 0, model)
-		addFlowerBed(origin, Vector3.new(54, 0, 26), 0, model)
+		addGardenArch(origin, Vector3.new(-24, 0, 24), 0, model, skin)
+		addFlowerBed(origin, Vector3.new(-38, 0, 22), 0, model)
+		addFlowerBed(origin, Vector3.new(12, 0, -26), 0, model)
+		addFlowerBed(origin, Vector3.new(80, 0, 18), 0, model)
 	end
 	if level >= 3 then
-		addSundial(origin, Vector3.new(-22, 0, -42), model)
-		addMushroomRing(origin, Vector3.new(28, 0, -48), model)
+		addSundial(origin, Vector3.new(-22, 0, -58), model)
+		addMushroomRing(origin, Vector3.new(28, 0, -64), model)
 	end
 	if level >= 4 then
-		addBirdhouse(origin, Vector3.new(-14, 0, -52), model)
-		addWindChime(origin, Vector3.new(-52, 0, -8), model, skin)
-		addMailbox(origin, Vector3.new(-12, 0, 50.5), model, skin)
+		addBirdhouse(origin, Vector3.new(-16, 0, -74), model)
+		addWindChime(origin, Vector3.new(-72, 0, -14), model, skin)
+		addMailbox(origin, Vector3.new(-12, 0, 56), model, skin)
 	end
 	if level >= 5 then
-		addTelescope(origin, Vector3.new(60, 0, 20), model)
-		addHammock(origin, Vector3.new(-48, 0, 48), model)
+		addTelescope(origin, Vector3.new(92, 0, 30), model)
+		addHammock(origin, Vector3.new(-56, 0, 62), model)
 	end
 	if level >= 6 then
-		addLanternString(origin, Vector3.new(-22, 0.5, -10.5), Vector3.new(4, 0.5, -10.5), model, skin)
-		addRockGarden(origin, Vector3.new(-48, 0, 50), model)
+		addLanternString(origin, Vector3.new(-26, 0.5, -20), Vector3.new(4, 0.5, -20), model, skin)
+		addRockGarden(origin, Vector3.new(-62, 0, 46), model)
 	end
 	if level >= 7 then
-		addWaterPump(origin, Vector3.new(-52, 0, -2), model, skin)
-		addPicnicTable(origin, Vector3.new(14, 0, 58), model)
+		addWaterPump(origin, Vector3.new(-70, 0, -22), model, skin)
+		addPicnicTable(origin, Vector3.new(20, 0, 58), model)
 	end
 	if level >= 8 then
-		addFirePit(origin, Vector3.new(-4, 0, -50), model)
-		addTopiary(origin, Vector3.new(56, 0, 18), model, skin)
+		addFirePit(origin, Vector3.new(-6, 0, -64), model)
+		addTopiary(origin, Vector3.new(86, 0, 6), model, skin)
 	end
 	if level >= 9 then
 		addGoldenBanners(origin, model)
 	end
 	if level >= 10 then
-		addGoldenSpire(origin, Vector3.new(8, 0.5, 9), model, skin)
+		addGoldenSpire(origin, Vector3.new(10, 0.5, 14), model, skin)
 	end
 	return model
 end
@@ -2070,7 +2091,7 @@ local function buildPen(origin: Vector3, pen: Folder, skin: Skin, pc: Vector3, h
 end
 
 local function buildFeeders(origin: Vector3, parent: Instance)
-	local spots = { Vector3.new(-37, 0.5, 8.6), Vector3.new(-38.6, 0.5, 7.2) }
+	local spots = { Vector3.new(-74, 0.5, 8.6), Vector3.new(-76, 0.5, 6.2) }
 	for _, bp in spots do
 		local p = origin + bp
 		block('Barrel', Vector3.new(1.6, 2.0, 1.6), WOOD, Enum.Material.Wood, CFrame.new(p + Vector3.new(0, 1.2, 0)), parent, true)
@@ -2078,25 +2099,25 @@ local function buildFeeders(origin: Vector3, parent: Instance)
 		block('BarrelBand', Vector3.new(1.75, 0.22, 1.75), METAL, Enum.Material.Metal, CFrame.new(p + Vector3.new(0, 1.75, 0)), parent)
 		block('BarrelLid', Vector3.new(1.4, 0.16, 1.4), LIGHTWOOD, Enum.Material.Wood, CFrame.new(p + Vector3.new(0, 2.24, 0)), parent)
 	end
-	for _, cp in { Vector3.new(-42, 0.5, 9), Vector3.new(-43.8, 0.5, 6.4) } do
+	for _, cp in { Vector3.new(-80, 0.5, 9), Vector3.new(-82, 0.5, 6.4) } do
 		local p = origin + cp
 		block('Crate', Vector3.new(1.7, 1.7, 1.7), WOOD, Enum.Material.WoodPlanks, CFrame.new(p + Vector3.new(0, 0.85, 0)), parent, true)
 		block('CrateTop', Vector3.new(1.84, 0.18, 1.84), LIGHTWOOD, Enum.Material.Wood, CFrame.new(p + Vector3.new(0, 1.74, 0)), parent)
 		block('CrateStrap', Vector3.new(1.8, 0.2, 1.8), DARKWOOD, Enum.Material.Wood, CFrame.new(p + Vector3.new(0, 0.9, 0)), parent)
 	end
-	block('HayBale', Vector3.new(1.9, 1.4, 1.3), Color3.fromRGB(232, 200, 112), Enum.Material.Fabric, CFrame.new(origin + Vector3.new(43, 1.2, 9.2)), parent, true)
-	block('HayStrap', Vector3.new(1.95, 1.45, 0.2), DARKWOOD, Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(43, 1.2, 9.2)), parent)
-	block('HayStrap', Vector3.new(0.2, 1.45, 1.35), DARKWOOD, Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(43, 1.2, 9.2)), parent)
-	block('SignPost', Vector3.new(0.5, 2.6, 0.5), WOOD, Enum.Material.Wood, CFrame.new(origin + Vector3.new(-39, 1.8, 4.8)), parent, true)
-	signBoard(parent, origin + Vector3.new(-39, 3.6, 4.8), Vector3.new(4.4, 1.4, 0.35), 0, 'WORKSHOP', 'Parts and supplies', Color3.fromRGB(255, 214, 150))
-	skinPart(block('ToolRack', Vector3.new(4.2, 2.6, 0.5), DARKWOOD, Enum.Material.Wood, CFrame.new(origin + Vector3.new(-47.2, 2.9, 4.8)), parent, true), 'rail')
+	block('HayBale', Vector3.new(1.9, 1.4, 1.3), Color3.fromRGB(232, 200, 112), Enum.Material.Fabric, CFrame.new(origin + Vector3.new(66, 1.2, 9.2)), parent, true)
+	block('HayStrap', Vector3.new(1.95, 1.45, 0.2), DARKWOOD, Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(66, 1.2, 9.2)), parent)
+	block('HayStrap', Vector3.new(0.2, 1.45, 1.35), DARKWOOD, Enum.Material.SmoothPlastic, CFrame.new(origin + Vector3.new(66, 1.2, 9.2)), parent)
+	block('SignPost', Vector3.new(0.5, 2.6, 0.5), WOOD, Enum.Material.Wood, CFrame.new(origin + Vector3.new(-79, 1.8, 4.8)), parent, true)
+	signBoard(parent, origin + Vector3.new(-79, 3.6, 4.8), Vector3.new(4.4, 1.4, 0.35), 0, 'WORKSHOP', 'Parts and supplies', Color3.fromRGB(255, 214, 150))
+	skinPart(block('ToolRack', Vector3.new(4.2, 2.6, 0.5), DARKWOOD, Enum.Material.Wood, CFrame.new(origin + Vector3.new(-86, 2.9, 4.8)), parent, true), 'rail')
 	for i = 1, 3 do
-		block('Tool', Vector3.new(0.3, 1.5, 0.25), STEEL, Enum.Material.Metal, CFrame.new(origin + Vector3.new(-48.6 + i * 0.95, 3.0, 5.1)), parent)
+		block('Tool', Vector3.new(0.3, 1.5, 0.25), STEEL, Enum.Material.Metal, CFrame.new(origin + Vector3.new(-87.4 + i * 0.95, 3.0, 5.1)), parent)
 	end
 end
 
 local function buildBaseScenery(base: Folder, origin: Vector3, skin: Skin)
-	local pondPos = origin + Vector3.new(-38, 0, -42)
+	local pondPos = origin + Vector3.new(-60, 0, -74)
 	block('PondRim', Vector3.new(19, 0.45, 14), STONE, Enum.Material.Slate, CFrame.new(pondPos + Vector3.new(0, 0.12, 0)), base, true)
 	block('PondWater', Vector3.new(16, 0.3, 11), Color3.fromRGB(74, 178, 240), Enum.Material.Glass, CFrame.new(pondPos + Vector3.new(0, 0.3, 0)), base, false, 0.24)
 	block('PondDeep', Vector3.new(11, 0.16, 7), Color3.fromRGB(48, 132, 200), Enum.Material.SmoothPlastic, CFrame.new(pondPos + Vector3.new(0, 0.2, 0)), base, false, 0.35)
@@ -2119,28 +2140,28 @@ local function buildBaseScenery(base: Folder, origin: Vector3, skin: Skin)
 	for i = 0, 2 do
 		for j = 0, 2 do
 			local h = 8.4 - j * 2.6 + (i % 2) * 1.0
-			skinPart(block('FallCliff', Vector3.new(5.6, h, 2.8), if (i + j) % 2 == 0 then STONE else DARKSTONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(-43.6 + i * 5.6, h / 2, -55.5 + j * 1.4)), base, true), 'cliff').CastShadow = true
+			skinPart(block('FallCliff', Vector3.new(5.6, h, 2.8), if (i + j) % 2 == 0 then STONE else DARKSTONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(-65.6 + i * 5.6, h / 2, -87.5 + j * 1.4)), base, true), 'cliff').CastShadow = true
 		end
 	end
-	block('FallCliffTop', Vector3.new(15, 0.6, 6.4), skin.grass, Enum.Material.Grass, CFrame.new(origin + Vector3.new(-38, 8.9, -53.6)), base)
-	waterfallInto(origin + Vector3.new(-38, 8.8, -50.0), origin + Vector3.new(-38, 0.7, -49.4), 6, base)
-	block('FallStream', Vector3.new(5, 0.3, 6.4), WATER, Enum.Material.Glass, CFrame.new(origin + Vector3.new(-38, 0.5, -46.5)), base, false, 0.3)
+	block('FallCliffTop', Vector3.new(15, 0.6, 6.4), skin.grass, Enum.Material.Grass, CFrame.new(origin + Vector3.new(-60, 8.9, -85.6)), base)
+	waterfallInto(origin + Vector3.new(-60, 8.8, -82.0), origin + Vector3.new(-60, 0.7, -81.4), 6, base)
+	block('FallStream', Vector3.new(5, 0.3, 6.4), WATER, Enum.Material.Glass, CFrame.new(origin + Vector3.new(-60, 0.5, -78.5)), base, false, 0.3)
 
 	addEmitter(base, pondPos + Vector3.new(0, 1.6, 0), Color3.fromRGB(200, 255, 150), TEXTURE_SPARKLE, 4, 1.2, 0.5, 4.0, 70, 0.15)
-	addEmitter(base, origin + Vector3.new(-38, 1.2, -48.2), Color3.fromRGB(235, 248, 255), TEXTURE_SMOKE, 6, 2.4, 2.4, 1.8, 45, 1.2)
+	addEmitter(base, origin + Vector3.new(-60, 1.2, -80.2), Color3.fromRGB(235, 248, 255), TEXTURE_SMOKE, 6, 2.4, 2.4, 1.8, 45, 1.2)
 
 	for _, side in { -1, 1 } do
-		block('ArchPost', Vector3.new(1.0, 7.2, 1.0), WOOD, Enum.Material.Wood, CFrame.new(origin + Vector3.new(-6 + side * 5.0, 3.6, 36)), base, true)
-		block('ArchPostCap', Vector3.new(1.4, 0.3, 1.4), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(-6 + side * 5.0, 7.35, 36)), base)
+		block('ArchPost', Vector3.new(1.0, 7.2, 1.0), WOOD, Enum.Material.Wood, CFrame.new(origin + Vector3.new(-8 + side * 5.0, 3.6, 36)), base, true)
+		block('ArchPostCap', Vector3.new(1.4, 0.3, 1.4), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(-8 + side * 5.0, 7.35, 36)), base)
 	end
-	block('ArchBeam', Vector3.new(12.4, 1.1, 1.1), Color3.fromRGB(182, 138, 96), Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(-6, 7.4, 36)), base)
-	skinPart(block('ArchGlow', Vector3.new(9.6, 0.22, 0.3), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(-6, 6.75, 36)), base), 'accent')
+	block('ArchBeam', Vector3.new(12.4, 1.1, 1.1), Color3.fromRGB(182, 138, 96), Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(-8, 7.4, 36)), base)
+	skinPart(block('ArchGlow', Vector3.new(9.6, 0.22, 0.3), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(-8, 6.75, 36)), base), 'accent')
 
-	for _, mp in { Vector3.new(-60, 0, -12), Vector3.new(62, 0, -6), Vector3.new(-12, 0, -62), Vector3.new(58, 0, 32) } do
+	for _, mp in { Vector3.new(-86, 0, -22), Vector3.new(84, 0, -14), Vector3.new(-16, 0, -88), Vector3.new(84, 0, 92) } do
 		addMushroom(origin, mp, base)
 	end
 	local balloonColors = { Color3.fromRGB(255, 138, 160), Color3.fromRGB(255, 214, 102), Color3.fromRGB(160, 190, 255), Color3.fromRGB(255, 255, 255) }
-	for i, bp in { Vector3.new(-28, 0, -24), Vector3.new(16, 0, -30), Vector3.new(-48, 0, 30), Vector3.new(8, 0, 52) } do
+	for i, bp in { Vector3.new(-46, 0, -30), Vector3.new(24, 0, -48), Vector3.new(-88, 0, 48), Vector3.new(12, 0, 88) } do
 		local basePos = origin + bp
 		block('BalloonString', Vector3.new(0.12, 7.4, 0.12), Color3.fromRGB(90, 98, 116), Enum.Material.SmoothPlastic, CFrame.new(basePos + Vector3.new(0, 3.7, 0)), base)
 		local balloon = Instance.new('Model')
@@ -2153,10 +2174,10 @@ local function buildBaseScenery(base: Folder, origin: Vector3, skin: Skin)
 		balloon.PrimaryPart = body
 		bob(balloon, 0.4, 1.1)
 	end
-	for i = 1, 7 do
+	for i = 1, 9 do
 		local a = i * 0.9 + 0.3
-		local r = 64 + (i % 3) * 8
-		local lpos = origin + Vector3.new(math.cos(a) * r, 14 + (i % 3) * 5, math.sin(a) * r)
+		local r = 96 + (i % 3) * 12
+		local lpos = origin + Vector3.new(math.cos(a) * r, 16 + (i % 3) * 6, math.sin(a) * r)
 		local lantern = block('Lantern', Vector3.new(1.1, 1.3, 1.1), Color3.fromRGB(255, 214, 128), Enum.Material.Neon, CFrame.new(lpos), base)
 		lantern.Transparency = 0.1
 		block('LanternCap', Vector3.new(1.5, 0.25, 1.5), DARKMETAL, Enum.Material.Metal, CFrame.new(lpos + Vector3.new(0, 0.8, 0)), base)
@@ -2166,13 +2187,13 @@ local function buildBaseScenery(base: Folder, origin: Vector3, skin: Skin)
 	end
 	for i = 1, 26 do
 		local a = i * 0.72
-		local r = 180 + (i % 6) * 40
-		local star = block('Star', Vector3.new(1.3, 1.3, 1.3), Color3.fromRGB(255, 250, 230), Enum.Material.Neon, CFrame.new(origin + Vector3.new(math.cos(a) * r, 220 + (i % 5) * 18, math.sin(a) * r)), base)
+		local r = 250 + (i % 6) * 50
+		local star = block('Star', Vector3.new(1.3, 1.3, 1.3), Color3.fromRGB(255, 250, 230), Enum.Material.Neon, CFrame.new(origin + Vector3.new(math.cos(a) * r, 240 + (i % 5) * 20, math.sin(a) * r)), base)
 		star.Transparency = 0.2
 	end
-	local farSpots = { Vector3.new(-260, -26, -240), Vector3.new(270, 6, -200), Vector3.new(-170, 36, 280), Vector3.new(230, 64, 250), Vector3.new(0, 96, -330), Vector3.new(-320, 44, 40), Vector3.new(320, 20, 70) }
+	local farSpots = { Vector3.new(-350, -26, -320), Vector3.new(360, 6, -280), Vector3.new(-240, 36, 370), Vector3.new(310, 64, 340), Vector3.new(0, 96, -440), Vector3.new(-430, 44, 60), Vector3.new(430, 20, 90) }
 	for i, fp in farSpots do
-		local size = 27 + (i % 3) * 9
+		local size = 30 + (i % 3) * 10
 		local sky = buildVoxelIsland(base, origin + fp, size, 12, skin.grass, Enum.Material.Grass, skin.cliff, i * 2.9)
 		sky.Name = 'SkyIsland'
 		addTree(origin + fp, Vector3.new(0, 0, 0), 2.2 + (i % 2) * 0.6, sky)
@@ -2183,13 +2204,13 @@ local function buildBaseScenery(base: Folder, origin: Vector3, skin: Skin)
 	end
 	for i = 1, 7 do
 		local angle = i * 1.15 + 0.4
-		cloudCluster(origin + Vector3.new(math.cos(angle) * 190, 46 + i * 12, math.sin(angle) * 190), 26 + (i % 2) * 12, base, 0.35)
+		cloudCluster(origin + Vector3.new(math.cos(angle) * 270, 52 + i * 14, math.sin(angle) * 270), 30 + (i % 2) * 12, base, 0.35)
 	end
 	for i = 1, 4 do
 		local angle = i * math.pi / 2 + 0.6
-		cloudCluster(origin + Vector3.new(math.cos(angle) * 102, -12 + (i % 2) * 7, math.sin(angle) * 102), 20, base, 0.45)
+		cloudCluster(origin + Vector3.new(math.cos(angle) * 155, -12 + (i % 2) * 8, math.sin(angle) * 155), 22, base, 0.45)
 	end
-	for i, cp in { Vector3.new(-32, 0, -58), Vector3.new(52, 0, -32), Vector3.new(64, 0, 6), Vector3.new(-58, 0, -18), Vector3.new(2, 0, 60) } do
+	for i, cp in { Vector3.new(-44, 0, -78), Vector3.new(74, 0, -48), Vector3.new(92, 0, 8), Vector3.new(-84, 0, -28), Vector3.new(2, 0, 86) } do
 		crystalCluster(origin + cp, i, base, 1)
 	end
 end
@@ -2331,60 +2352,60 @@ function World.createBase(slot: number, userId: number): Folder
 	islandGuard(base, origin)
 	for i = 1, 6 do
 		local a = i * 1.05 + slot
-		block('FloatingRock', Vector3.new(5 + (i % 3) * 2, 4 + (i % 2) * 2, 4.5), skin.cliff, Enum.Material.Slate, CFrame.new(origin + Vector3.new(math.cos(a) * 124, -18 - (i % 3) * 7, math.sin(a) * 124) ) * CFrame.Angles(0.2, a, 0.15), base).CastShadow = true
+		block('FloatingRock', Vector3.new(5 + (i % 3) * 2, 4 + (i % 2) * 2, 4.5), skin.cliff, Enum.Material.Slate, CFrame.new(origin + Vector3.new(math.cos(a) * 158, -18 - (i % 3) * 7, math.sin(a) * 158) ) * CFrame.Angles(0.2, a, 0.15), base).CastShadow = true
 	end
 
-	local plaza = skinPart(block('Plaza', Vector3.new(104, 0.5, 28), skin.deck, Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(-1, 0.25, 0)), base, true), 'deck')
+	local plaza = skinPart(block('Plaza', Vector3.new(150, 0.5, 34), skin.deck, Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(-3, 0.25, 0)), base, true), 'deck')
 	plaza.CastShadow = true
-	for x = -48, 48, 8 do
-		skinPart(block('PlazaSeam', Vector3.new(0.32, 0.12, 27.4), skin.rail, Enum.Material.Wood, CFrame.new(origin + Vector3.new(x - 1, 0.51, 0)), base), 'rail')
+	for x = -70, 70, 10 do
+		skinPart(block('PlazaSeam', Vector3.new(0.32, 0.12, 33.4), skin.rail, Enum.Material.Wood, CFrame.new(origin + Vector3.new(x - 3, 0.51, 0)), base), 'rail')
 	end
-	for _, z in { -14, 14 } do
-		skinPart(block('PlazaTrim', Vector3.new(104, 0.2, 0.5), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(-1, 0.56, z)), base), 'accent').Transparency = 0.3
+	for _, z in { -17, 17 } do
+		skinPart(block('PlazaTrim', Vector3.new(150, 0.2, 0.5), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(-3, 0.56, z)), base), 'accent').Transparency = 0.3
 	end
-	for _, x in { -53, 51 } do
-		skinPart(block('PlazaTrim', Vector3.new(0.5, 0.2, 28), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(x, 0.56, 0)), base), 'accent').Transparency = 0.3
+	for _, x in { -78, 72 } do
+		skinPart(block('PlazaTrim', Vector3.new(0.5, 0.2, 34), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(x, 0.56, 0)), base), 'accent').Transparency = 0.3
 	end
-	skinPart(block('TrackLane', Vector3.new(66, 0.1, 16), Color3.fromRGB(206, 214, 232), Enum.Material.Metal, CFrame.new(origin + Vector3.new(0, 0.52, 0)), base), 'deck').Transparency = 0.35
-	for _, z in { -8.4, 8.4 } do
-		skinPart(block('TrackEdge', Vector3.new(66, 0.12, 0.45), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(0, 0.58, z)), base), 'accent').Transparency = 0.25
+	skinPart(block('TrackLane', Vector3.new(96, 0.1, 20), Color3.fromRGB(206, 214, 232), Enum.Material.Metal, CFrame.new(origin + Vector3.new(-4, 0.52, 0)), base), 'deck').Transparency = 0.35
+	for _, z in { -10.4, 10.4 } do
+		skinPart(block('TrackEdge', Vector3.new(96, 0.12, 0.45), skin.accent, Enum.Material.Neon, CFrame.new(origin + Vector3.new(-4, 0.58, z)), base), 'accent').Transparency = 0.25
 	end
-	for _, seg in { { -50, -46 }, { -30, -8 }, { 8, 40 } } do
-		railing(origin + Vector3.new(seg[1], 0.5, -13.6), origin + Vector3.new(seg[2], 0.5, -13.6), base, skin.rail, 2.4)
+	for _, seg in { { -76, -68 }, { -48, -12 }, { 12, 46 }, { 60, 70 } } do
+		railing(origin + Vector3.new(seg[1], 0.5, -16.6), origin + Vector3.new(seg[2], 0.5, -16.6), base, skin.rail, 2.4)
 	end
-	for _, seg in { { -50, -42 }, { -20, -11 }, { -1, 29 }, { 35, 46 } } do
-		railing(origin + Vector3.new(seg[1], 0.5, 13.6), origin + Vector3.new(seg[2], 0.5, 13.6), base, skin.rail, 2.4)
+	for _, seg in { { -76, -58 }, { -20, -16 }, { 0, 26 }, { 40, 70 } } do
+		railing(origin + Vector3.new(seg[1], 0.5, 16.6), origin + Vector3.new(seg[2], 0.5, 16.6), base, skin.rail, 2.4)
 	end
-	block('Boardwalk', Vector3.new(9, 0.3, 26), skin.deck, Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(-6, 0.15, 27)), base, true).CastShadow = true
-	for z = 17, 37, 5 do
-		skinPart(block('BoardwalkSeam', Vector3.new(8.6, 0.1, 0.3), skin.rail, Enum.Material.Wood, CFrame.new(origin + Vector3.new(-6, 0.32, z)), base), 'rail')
+	block('Boardwalk', Vector3.new(12, 0.3, 30), skin.deck, Enum.Material.WoodPlanks, CFrame.new(origin + Vector3.new(-8, 0.15, 30)), base, true).CastShadow = true
+	for z = 19, 43, 5 do
+		skinPart(block('BoardwalkSeam', Vector3.new(11.6, 0.1, 0.3), skin.rail, Enum.Material.Wood, CFrame.new(origin + Vector3.new(-8, 0.32, z)), base), 'rail')
 	end
-	railing(origin + Vector3.new(-10.4, 0.3, 15.4), origin + Vector3.new(-10.4, 0.3, 39.4), base, skin.rail, 2.2)
-	railing(origin + Vector3.new(-1.6, 0.3, 15.4), origin + Vector3.new(-1.6, 0.3, 39.4), base, skin.rail, 2.2)
+	railing(origin + Vector3.new(-14.4, 0.3, 17.4), origin + Vector3.new(-14.4, 0.3, 43.4), base, skin.rail, 2.2)
+	railing(origin + Vector3.new(-1.6, 0.3, 17.4), origin + Vector3.new(-1.6, 0.3, 43.4), base, skin.rail, 2.2)
 
 	local terraces = Instance.new('Folder')
 	terraces.Name = 'Terraces'
 	terraces.Parent = base
-	local leftTerrace = skinPart(block('TerraceLeft', Vector3.new(24, 3, 20), STONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(-58, 1.5, -24)), terraces, true), 'cliff')
+	local leftTerrace = skinPart(block('TerraceLeft', Vector3.new(24, 3, 20), STONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(-92, 1.5, -38)), terraces, true), 'cliff')
 	leftTerrace.CastShadow = true
-	skinPart(block('TerraceLeftTop', Vector3.new(24.6, 0.4, 20.6), skin.grass, Enum.Material.Grass, CFrame.new(origin + Vector3.new(-58, 3.2, -24)), terraces, true), 'grass')
-	skinPart(block('TerraceLeftBand', Vector3.new(25.0, 0.35, 21.0), BRICK, Enum.Material.Slate, CFrame.new(origin + Vector3.new(-58, 1.1, -24)), terraces, true), 'deck')
+	skinPart(block('TerraceLeftTop', Vector3.new(24.6, 0.4, 20.6), skin.grass, Enum.Material.Grass, CFrame.new(origin + Vector3.new(-92, 3.2, -38)), terraces, true), 'grass')
+	skinPart(block('TerraceLeftBand', Vector3.new(25.0, 0.35, 21.0), BRICK, Enum.Material.Slate, CFrame.new(origin + Vector3.new(-92, 1.1, -38)), terraces, true), 'deck')
 	for step = 1, 3 do
-		block('TerraceStep', Vector3.new(6, 0.75 * step, 1.1), STONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(-58, 0.375 * step, -14.6 + step * 1.1)), terraces, true)
+		block('TerraceStep', Vector3.new(6, 0.75 * step, 1.1), STONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(-92, 0.375 * step, -28.6 + step * 1.1)), terraces, true)
 	end
-	addAncientTree(origin + Vector3.new(-60, 3.4, -27), terraces)
-	addLamp(origin, Vector3.new(-50, 3.4, -20), skin.accent, terraces)
-	addRock(origin, Vector3.new(-66, 3.4, -20), 1.2, terraces)
-	local rightTerrace = skinPart(block('TerraceRight', Vector3.new(22, 2.2, 18), STONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(58, 1.1, -30)), terraces, true), 'cliff')
+	addAncientTree(origin + Vector3.new(-94, 3.4, -41), terraces)
+	addLamp(origin, Vector3.new(-84, 3.4, -34), skin.accent, terraces)
+	addRock(origin, Vector3.new(-100, 3.4, -34), 1.2, terraces)
+	local rightTerrace = skinPart(block('TerraceRight', Vector3.new(22, 2.2, 18), STONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(94, 1.1, -46)), terraces, true), 'cliff')
 	rightTerrace.CastShadow = true
-	skinPart(block('TerraceRightTop', Vector3.new(22.6, 0.4, 18.6), skin.grass, Enum.Material.Grass, CFrame.new(origin + Vector3.new(58, 2.4, -30)), terraces, true), 'grass')
+	skinPart(block('TerraceRightTop', Vector3.new(22.6, 0.4, 18.6), skin.grass, Enum.Material.Grass, CFrame.new(origin + Vector3.new(94, 2.4, -46)), terraces, true), 'grass')
 	for step = 1, 2 do
-		block('TerraceStep', Vector3.new(6, 0.7 * step, 1.1), STONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(58, 0.35 * step, -21.4 + step * 1.1)), terraces, true)
+		block('TerraceStep', Vector3.new(6, 0.7 * step, 1.1), STONE, Enum.Material.Slate, CFrame.new(origin + Vector3.new(94, 0.35 * step, -37.4 + step * 1.1)), terraces, true)
 	end
-	crystalCluster(origin + Vector3.new(60, 2.6, -34), 3, terraces, 1.3)
-	addLamp(origin, Vector3.new(50, 2.6, -24), skin.accent, terraces)
+	crystalCluster(origin + Vector3.new(96, 2.6, -50), 3, terraces, 1.3)
+	addLamp(origin, Vector3.new(86, 2.6, -40), skin.accent, terraces)
 
-	buildLauncher(base, origin, -40, tierDef)
+	buildLauncher(base, origin, -64, tierDef)
 
 	local railFolder = Instance.new('Folder')
 	railFolder.Name = 'Rail'
@@ -2409,13 +2430,13 @@ function World.createBase(slot: number, userId: number): Folder
 	local pad1 = origin + WorldCfg.padPos(1)
 	local padLast = origin + WorldCfg.padPos(WorldCfg.padCount)
 	for _, side in { -1, 1 } do
-		local chuteA = Vector3.new(-32.4, 10.1, side * 1.2)
+		local chuteA = Vector3.new(-56.4, 10.1, side * 1.2)
 		local chuteB = Vector3.new(pad1.X - 2.6, 7.3, side * 1.2)
 		local chuteMid = origin + (chuteA + chuteB) / 2
 		skinPart(block('LaunchChute', Vector3.new(0.35, 0.25, (chuteA - chuteB).Magnitude), skin.rail, Enum.Material.Metal, CFrame.lookAt(chuteMid, origin + chuteB), railFolder), 'rail')
 		skinPart(block('LaunchChuteGlow', Vector3.new(0.12, 0.12, (chuteA - chuteB).Magnitude - 0.6), skin.accent, Enum.Material.Neon, CFrame.lookAt(chuteMid + Vector3.new(0, 0.2, 0), origin + chuteB + Vector3.new(0, 0.2, 0)), railFolder), 'accent').Transparency = 0.2
 		local funnelA = Vector3.new(padLast.X + 2.4, 7.3, side * 2.4)
-		local funnelB = Vector3.new(30.4, 9.3, side * 1.5)
+		local funnelB = Vector3.new(48.4, 9.3, side * 1.5)
 		local funnelMid = origin + (funnelA + funnelB) / 2
 		skinPart(block('CatchFunnel', Vector3.new(0.35, 0.3, (funnelA - funnelB).Magnitude), skin.rail, Enum.Material.Metal, CFrame.lookAt(funnelMid, origin + funnelB), railFolder), 'rail')
 		skinPart(block('CatchFunnelGlow', Vector3.new(0.12, 0.12, (funnelA - funnelB).Magnitude - 0.5), skin.accent, Enum.Material.Neon, CFrame.lookAt(funnelMid + Vector3.new(0, 0.2, 0), origin + funnelB + Vector3.new(0, 0.2, 0)), railFolder), 'accent').Transparency = 0.2
@@ -2464,7 +2485,7 @@ function World.createBase(slot: number, userId: number): Folder
 		numberLabel.Parent = surface
 	end
 
-	buildCatcher(base, origin, 38)
+	buildCatcher(base, origin, 56)
 
 	local pen = Instance.new('Folder')
 	pen.Name = 'Pen'
@@ -2514,36 +2535,36 @@ function World.createBase(slot: number, userId: number): Folder
 	spawn.CFrame = CFrame.new(origin + WorldCfg.spawnPos)
 	spawn.Parent = base
 
-	buildFerryDock(base, origin + Vector3.new(8, 0, 44), skin.accent, 'SKY HARBOR', 'Ferry to the sky hub', 'Travel to Sky Harbor', function(player: Player)
+	buildFerryDock(base, origin + Vector3.new(20, 0, 90), skin.accent, 'SKY HARBOR', 'Ferry to the sky hub', 'Travel to Sky Harbor', function(player: Player)
 		teleportCharacter(player, HUB_ARRIVAL)
 	end)
-	buildBoat(base, origin + Vector3.new(8, 1.5, 53), skin)
+	buildBoat(base, origin + Vector3.new(20, 1.5, 99), skin)
 
 	local decor = Instance.new('Folder')
 	decor.Name = 'Decor'
 	decor.Parent = base
-	for _, t in { { -58, -36, 1.0 }, { -86, 36, 0.95 }, { -52, -46, 1.1 }, { -28, -62, 0.95 }, { 10, -68, 1.05 }, { 44, -52, 0.9 }, { 64, -26, 1.0 }, { 66, 14, 0.85 }, { 58, 38, 1.0 }, { 18, 63, 1.1 }, { -12, 64, 0.9 }, { -40, 56, 0.95 }, { 20, -48, 0.9 } } do
+	for _, t in { { -80, -52, 1.0 }, { -122, 52, 0.95 }, { -74, -86, 1.1 }, { -40, -104, 0.95 }, { 14, -112, 1.05 }, { 64, -88, 0.9 }, { 92, -40, 1.0 }, { 96, 22, 0.85 }, { 86, 58, 1.0 }, { 6, 96, 1.1 }, { -22, 104, 0.9 }, { -58, 84, 0.95 }, { 30, -70, 0.9 }, { -110, -44, 1.0 }, { 112, -18, 0.9 }, { -104, 74, 1.0 } } do
 		addTree(origin, Vector3.new(t[1], 0, t[2]), t[3], decor)
 	end
-	for _, b in { { -48, -34, 1.0 }, { 30, -56, 1.1 }, { 56, 44, 0.9 }, { -16, 56, 1.0 }, { 8, -40, 0.85 } } do
+	for _, b in { { -68, -50, 1.0 }, { 42, -82, 1.1 }, { 84, 72, 0.9 }, { -24, 84, 1.0 }, { 12, -58, 0.85 }, { -100, 44, 0.9 }, { 90, -18, 0.85 } } do
 		addBush(origin, Vector3.new(b[1], 0, b[2]), b[3], decor)
 	end
-	for _, r in { { -34, -30, 1.2 }, { 34, -44, 0.9 }, { 62, 2, 1.0 }, { -58, 26, 0.8 } } do
+	for _, r in { { -48, -44, 1.2 }, { 48, -62, 0.9 }, { 92, 4, 1.0 }, { -84, 38, 0.8 }, { 70, -58, 1.0 } } do
 		addRock(origin, Vector3.new(r[1], 0, r[2]), r[3], decor)
 	end
 	local flowerColors = { Color3.fromRGB(255, 138, 160), Color3.fromRGB(255, 214, 102), Color3.fromRGB(160, 190, 255), Color3.fromRGB(255, 255, 255) }
-	for i = 1, 16 do
+	for i = 1, 22 do
 		local angle = i * 2.35
-		local radius = 44 + (i % 4) * 6
+		local radius = 64 + (i % 4) * 8
 		local fx = math.cos(angle) * radius
 		local fz = math.sin(angle) * radius * 0.85 - 4
 		if openGround(fx, fz) then
 			addFlower(origin, Vector3.new(fx, 0, fz), flowerColors[(i % 4) + 1], decor)
 		end
 	end
-	for i = 1, 8 do
+	for i = 1, 12 do
 		local a = i * 2.1 + 0.6
-		local r = 38 + (i % 4) * 7
+		local r = 54 + (i % 4) * 10
 		local fx = math.cos(a) * r
 		local fz = math.sin(a) * r * 0.9
 		if openGround(fx, fz) then
@@ -2552,10 +2573,10 @@ function World.createBase(slot: number, userId: number): Folder
 			end
 		end
 	end
-	scatterGrass(origin, decor, 150, slot * 1.7 + 3)
-	for i = 1, 12 do
+	scatterGrass(origin, decor, 240, slot * 1.7 + 3)
+	for i = 1, 20 do
 		local a = i * 0.52 + 1.1
-		local r = 80 + (i % 3) * 7
+		local r = 112 + (i % 3) * 10
 		local tx = math.cos(a) * r
 		local tz = math.sin(a) * r
 		if openGround(tx, tz) then
@@ -2563,74 +2584,73 @@ function World.createBase(slot: number, userId: number): Folder
 			addBush(origin, Vector3.new(tx + 3, 0, tz - 2), 0.9, decor)
 		end
 	end
-	addLamp(origin, Vector3.new(-14, 0, -17), skin.accent, decor)
-	addLamp(origin, Vector3.new(13, 0, 20), skin.accent, decor)
-	addLamp(origin, Vector3.new(-4, 0, 46), skin.accent, decor)
-	addLamp(origin, Vector3.new(20, 0, 10), skin.accent, decor)
-	addLamp(origin, Vector3.new(-12.4, 0, 24), skin.accent, decor)
-	addLamp(origin, Vector3.new(0.4, 0, 24), skin.accent, decor)
-	addLamp(origin, Vector3.new(-20, 0, 47), skin.accent, decor)
-	addLamp(origin, Vector3.new(17, 0, 50.5), skin.accent, decor)
-	addPlanter(origin, Vector3.new(-14.5, 0, 47), 0, decor, flowerColors[1])
-	addPlanter(origin, Vector3.new(4.5, 0, 35), math.rad(90), decor, flowerColors[2])
-	addPlanter(origin, Vector3.new(-24, 0, 17.5), 0, decor, flowerColors[3])
-	addPlanter(origin, Vector3.new(6, 0, 17.5), 0, decor, flowerColors[1])
-	addPlanter(origin, Vector3.new(43, 0, 52), math.rad(90), decor, flowerColors[2])
-	addPlanter(origin, Vector3.new(-31, 0, -20), 0, decor, flowerColors[4])
-	addBench(origin, Vector3.new(-27, 0, -33), 0.9, decor)
-	addBench(origin, Vector3.new(-36, 0, 46.5), 0, decor)
-	addBunting(origin + Vector3.new(-12.2, 6.9, 24), origin + Vector3.new(0.2, 6.9, 24), decor, 1.5)
-	addBunting(origin + Vector3.new(-10.2, 6.9, 36), origin + Vector3.new(-1.8, 6.9, 36), decor, 0.8)
-	addBunting(origin + Vector3.new(-14, 6.8, -17), origin + Vector3.new(13, 6.8, 20), decor, 2.8)
+	addLamp(origin, Vector3.new(-16, 0, -20), skin.accent, decor)
+	addLamp(origin, Vector3.new(18, 0, 22), skin.accent, decor)
+	addLamp(origin, Vector3.new(-4, 0, 54), skin.accent, decor)
+	addLamp(origin, Vector3.new(30, 0, 10), skin.accent, decor)
+	addLamp(origin, Vector3.new(-16.4, 0, 26), skin.accent, decor)
+	addLamp(origin, Vector3.new(0.4, 0, 26), skin.accent, decor)
+	addLamp(origin, Vector3.new(-24, 0, 54), skin.accent, decor)
+	addLamp(origin, Vector3.new(20, 0, 62), skin.accent, decor)
+	addLamp(origin, Vector3.new(-70, 0, -20), skin.accent, decor)
+	addLamp(origin, Vector3.new(74, 0, 22), skin.accent, decor)
+	addPlanter(origin, Vector3.new(-16, 0, 60), 0, decor, flowerColors[1])
+	addPlanter(origin, Vector3.new(6, 0, 46), math.rad(90), decor, flowerColors[2])
+	addPlanter(origin, Vector3.new(-32, 0, 20), 0, decor, flowerColors[3])
+	addPlanter(origin, Vector3.new(12, 0, 20), 0, decor, flowerColors[1])
+	addPlanter(origin, Vector3.new(48, 0, 78), math.rad(90), decor, flowerColors[2])
+	addPlanter(origin, Vector3.new(-34, 0, -22), 0, decor, flowerColors[4])
+	addBench(origin, Vector3.new(-36, 0, -38), 0.9, decor)
+	addBench(origin, Vector3.new(-44, 0, 54), 0, decor)
+	addBunting(origin + Vector3.new(-14.2, 6.9, 26), origin + Vector3.new(-1.8, 6.9, 26), decor, 1.5)
+	addBunting(origin + Vector3.new(-12.2, 6.9, 42), origin + Vector3.new(-3.8, 6.9, 42), decor, 0.8)
+	addBunting(origin + Vector3.new(-16, 6.8, -19), origin + Vector3.new(16, 6.8, 21), decor, 3.2)
 	addEmitter(decor, origin + Vector3.new(0, 2.2, 0), Color3.fromRGB(255, 232, 160), TEXTURE_SPARKLE, 3, 1.1, 0.45, 4.5, 80, 0.1)
-	addMushroom(origin, Vector3.new(48, 0, 54), decor)
-	addMushroom(origin, Vector3.new(-2, 0, -58), decor)
+	addMushroom(origin, Vector3.new(60, 0, 84), decor)
+	addMushroom(origin, Vector3.new(-2, 0, -72), decor)
 
-	pathRun(origin, Vector2.new(-1.5, 41.6), Vector2.new(3.0, 43.0), 4, base, BRICK, DARKSTONE, Enum.Material.Slate)
-	pathRun(origin, Vector2.new(-10.5, 39.5), Vector2.new(-12.5, 34), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
-	pathRun(origin, Vector2.new(-12.5, 34), Vector2.new(-48, 34), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
-	pathRun(origin, Vector2.new(-48, 34), Vector2.new(-50, 31.5), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
-	pathRun(origin, Vector2.new(-8, -14.5), Vector2.new(-18, -27), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
-	pathRun(origin, Vector2.new(0, -14.5), Vector2.new(2, -29), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
-	pathRun(origin, Vector2.new(6.5, -14.5), Vector2.new(19.5, -22), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
-	pathRun(origin, Vector2.new(-38, -14.5), Vector2.new(-38, -30), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
-	pathRun(origin, Vector2.new(44, -14.5), Vector2.new(54, -19), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
-	pathRun(origin, Vector2.new(-30, 14.5), Vector2.new(-30, 21), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
-	pathRun(origin, Vector2.new(-2, 45.5), Vector2.new(10, 47.2), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
-	pathRun(origin, Vector2.new(10, 47.2), Vector2.new(28, 47.2), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
-	pathRun(origin, Vector2.new(28, 47.2), Vector2.new(34, 49.8), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
+	pathRun(origin, Vector2.new(-8, 45.5), Vector2.new(-8, 52), 4, base, BRICK, DARKSTONE, Enum.Material.Slate)
+	pathRun(origin, Vector2.new(-8, 52), Vector2.new(18, 52), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
+	pathRun(origin, Vector2.new(18, 52), Vector2.new(44, 44), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
+	pathRun(origin, Vector2.new(44, 44), Vector2.new(62, 24), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
+	pathRun(origin, Vector2.new(-38, 17.5), Vector2.new(-38, 32), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
+	pathRun(origin, Vector2.new(-68, 17.5), Vector2.new(-68, 36), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
+	pathRun(origin, Vector2.new(-30, -17.5), Vector2.new(-30, -28), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
+	pathRun(origin, Vector2.new(0, -17.5), Vector2.new(0, -31), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
+	pathRun(origin, Vector2.new(30, -17.5), Vector2.new(30, -28), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
+	pathRun(origin, Vector2.new(-60, -17.5), Vector2.new(-60, -27), 3, base, BRICK, DARKSTONE, Enum.Material.Slate)
 
 	buildFeeders(origin, base)
 	buildBaseScenery(base, origin, skin)
 	buildShelter(origin, base, skin)
 	addLuckyCat(origin, base)
-	buildRainbow(origin + Vector3.new(0, 0.6, -88), 54, base)
-	addBaseMountain(origin, Vector3.new(-72, 0, 0), base)
-	addBaseTreehouse(origin, Vector3.new(76, 0, 40), base)
-	addSecretGarden(origin, Vector3.new(18, 0, 76), base)
+	buildRainbow(origin + Vector3.new(0, 0.6, -122), 62, base)
+	addBaseMountain(origin, Vector3.new(-114, 0, 16), base)
+	addBaseTreehouse(origin, Vector3.new(-104, 0, -70), base)
+	addSecretGarden(origin, Vector3.new(22, 0, 128), base)
 	for i = 1, 4 do
 		local a = i * 1.25 + 0.4
-		local r = 150 + (i % 2) * 16
-		cloudCluster(origin + Vector3.new(math.cos(a) * r, 52 + (i % 3) * 14, math.sin(a) * r), 16 + (i % 2) * 6, base, 0.34)
+		local r = 200 + (i % 2) * 22
+		cloudCluster(origin + Vector3.new(math.cos(a) * r, 56 + (i % 3) * 16, math.sin(a) * r), 18 + (i % 2) * 7, base, 0.34)
 	end
-	for _, cp in { Vector3.new(-14, 0, 31), Vector3.new(2, 0, 31), Vector3.new(-42, 0, -6), Vector3.new(48, 0, 14) } do
+	for _, cp in { Vector3.new(-24, 0, 32), Vector3.new(8, 0, 32), Vector3.new(-70, 0, 8), Vector3.new(72, 0, 14) } do
 		addCandyCane(origin, cp, 1.15, base)
 	end
-	addGumdrop(origin, Vector3.new(-10.5, 0, 33), Color3.fromRGB(255, 122, 196), base)
-	addGumdrop(origin, Vector3.new(-1.5, 0, 33), Color3.fromRGB(120, 226, 255), base)
-	addGumdrop(origin, Vector3.new(32, 0, -10), Color3.fromRGB(150, 240, 150), base)
-	addLollipop(origin, Vector3.new(-26, 0, 42), 1.1, Color3.fromRGB(255, 108, 168), base)
-	addLollipop(origin, Vector3.new(24, 0, 42), 1.0, Color3.fromRGB(120, 210, 255), base)
-	addLollipop(origin, Vector3.new(46, 0, -18), 1.2, Color3.fromRGB(255, 220, 108), base)
-	addLollipop(origin, Vector3.new(-48, 0, 18), 1.0, Color3.fromRGB(196, 150, 255), base)
-	addGiantMushroom(origin, Vector3.new(-52, 0, 46), 1.0, base)
-	addGiantMushroom(origin, Vector3.new(52, 0, 30), 0.8, base)
-	addBouncyCastle(origin, Vector3.new(-34, 0, -46), base)
-	addPetStatue(origin, Vector3.new(0, 0, 58), base)
-	addBalloonCluster(origin, Vector3.new(-16, 0, 52), 6, base)
-	addBalloonCluster(origin, Vector3.new(14, 0, 52), 5, base)
-	addBalloonCluster(origin, Vector3.new(58, 0, -30), 5, base)
-	signBoard(base, origin + Vector3.new(-6, 8.95, 36), Vector3.new(9.2, 1.9, 0.4), 0, ownerName, 'Welcome to the workshop', skin.accent)
+	addGumdrop(origin, Vector3.new(-22, 0, 38), Color3.fromRGB(255, 122, 196), base)
+	addGumdrop(origin, Vector3.new(6, 0, 38), Color3.fromRGB(120, 226, 255), base)
+	addGumdrop(origin, Vector3.new(40, 0, -14), Color3.fromRGB(150, 240, 150), base)
+	addLollipop(origin, Vector3.new(-32, 0, 64), 1.1, Color3.fromRGB(255, 108, 168), base)
+	addLollipop(origin, Vector3.new(16, 0, 68), 1.0, Color3.fromRGB(120, 210, 255), base)
+	addLollipop(origin, Vector3.new(74, 0, -22), 1.2, Color3.fromRGB(255, 220, 108), base)
+	addLollipop(origin, Vector3.new(-74, 0, 32), 1.0, Color3.fromRGB(196, 150, 255), base)
+	addGiantMushroom(origin, Vector3.new(-78, 0, 68), 1.0, base)
+	addGiantMushroom(origin, Vector3.new(90, 0, 52), 0.8, base)
+	addBouncyCastle(origin, Vector3.new(-34, 0, -62), base)
+	addPetStatue(origin, Vector3.new(0, 0, 76), base)
+	addBalloonCluster(origin, Vector3.new(-30, 0, 72), 6, base)
+	addBalloonCluster(origin, Vector3.new(10, 0, 70), 5, base)
+	addBalloonCluster(origin, Vector3.new(70, 0, -42), 5, base)
+	signBoard(base, origin + Vector3.new(-8, 8.95, 36), Vector3.new(9.2, 1.9, 0.4), 0, ownerName, 'Welcome to the workshop', skin.accent)
 
 	base.Parent = bases
 	return base
@@ -2671,10 +2691,10 @@ end
 
 local function buildBuildings(base: Folder, origin: Vector3, state: any)
 	local positions: any = {
-		feeder = Vector3.new(-18, 0, -30),
-		mint = Vector3.new(2, 0, -32),
-		shrine = Vector3.new(22, 0, -27),
-		well = Vector3.new(-29, 0, -26),
+		feeder = Vector3.new(-30, 0, -36),
+		mint = Vector3.new(0, 0, -38),
+		shrine = Vector3.new(30, 0, -36),
+		well = Vector3.new(-60, 0, -34),
 	}
 	for _, id in Extras.buildingsOrder do
 		local level = Formula.buildingLevel(state, id)
@@ -3092,7 +3112,7 @@ function World.updateBase(userId: number, state: any, skipPets: boolean?)
 		local badge = Instance.new('Model')
 		badge.Name = 'BaseLevelSign_1'
 		badge.Parent = base
-		signBoard(badge, origin + Vector3.new(-6, 10.85, 36), Vector3.new(5.6, 1.3, 0.35), 0, 'BASE LV ' .. tostring(tierLevel), Formula.baseTitle(state), skin.accent)
+		signBoard(badge, origin + Vector3.new(-8, 10.85, 36), Vector3.new(5.6, 1.3, 0.35), 0, 'BASE LV ' .. tostring(tierLevel), Formula.baseTitle(state), skin.accent)
 	end
 	local cover = if state.flags then state.flags.cover else nil
 	local coverSig = if type(cover) == 'table' then tostring(cover.at or 0) .. ':' .. tostring(cover.image or '') .. ':' .. tostring(cover.filter or '') else ''

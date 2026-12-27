@@ -860,7 +860,7 @@ local function wideShot(origin: Vector3, sway: number): CFrame
 end
 
 local function catcherShot(origin: Vector3): CFrame
-	return CFrame.lookAt(origin + Vector3.new(45, 16, 25), origin + Vector3.new(33, 10.5, 2))
+	return CFrame.lookAt(origin + Vector3.new(63, 16, 25), origin + Vector3.new(51, 10.5, 2))
 end
 
 local function newPart(shape: Enum.PartType, size: Vector3, color: Color3, material: Enum.Material, cf: CFrame): Part
@@ -1531,7 +1531,7 @@ local function playOwnSequence(base: Instance, payload: any)
 	if not reduced then
 		cam = beginCamera(62)
 		if cam then
-			aimCamera(cam, CFrame.lookAt(origin + Vector3.new(-24, 15, 21), origin + Vector3.new(-38, 9.5, 0)), 62)
+			aimCamera(cam, CFrame.lookAt(origin + Vector3.new(-48, 15, 21), origin + Vector3.new(-62, 9.5, 0)), 62)
 		end
 	end
 	Client.playSound('launcherOpen', 0.55)

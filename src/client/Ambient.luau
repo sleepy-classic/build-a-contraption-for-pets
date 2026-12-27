@@ -133,13 +133,13 @@ local function buildBaseAmbient(base: Instance, origin: Vector3): any
 		squirrels = {},
 		robot = nil,
 		pollen = nil,
-		pond = origin + Vector3.new(-38, 0.47, -42),
+		pond = origin + Vector3.new(-60, 0.47, -74),
 		nextRipple = 0,
 	}
-	for i = 1, 8 do
+	for i = 1, 10 do
 		local part = makePart(folder, Vector3.new(0.34, 0.06, 0.24), PALETTE[(i % #PALETTE) + 1], Enum.Material.Neon)
 		local angle = math.random() * math.pi * 2
-		local dist = 16 + math.random() * 76
+		local dist = 18 + math.random() * 120
 		table.insert(info.butterflies, {
 			part = part,
 			center = origin + Vector3.new(math.cos(angle) * dist, 1.7 + math.random() * 1.6, math.sin(angle) * dist),
@@ -149,7 +149,7 @@ local function buildBaseAmbient(base: Instance, origin: Vector3): any
 			phase = math.random() * 6.28,
 		})
 	end
-	for i = 1, 4 do
+	for i = 1, 5 do
 		local body = makePart(folder, Vector3.new(0.55, 0.32, 1.1), Color3.fromRGB(52, 58, 78), Enum.Material.SmoothPlastic)
 		local wingL = makePart(folder, Vector3.new(1.0, 0.08, 0.5), Color3.fromRGB(78, 86, 114), Enum.Material.SmoothPlastic)
 		local wingR = makePart(folder, Vector3.new(1.0, 0.08, 0.5), Color3.fromRGB(78, 86, 114), Enum.Material.SmoothPlastic)
@@ -157,8 +157,8 @@ local function buildBaseAmbient(base: Instance, origin: Vector3): any
 			body = body,
 			wingL = wingL,
 			wingR = wingR,
-			center = origin + Vector3.new(0, 34 + i * 2.4 + math.random() * 4, 0),
-			radius = 38 + i * 6 + math.random() * 12,
+			center = origin + Vector3.new(0, 38 + i * 2.4 + math.random() * 4, 0),
+			radius = 58 + i * 8 + math.random() * 16,
 			speed = 0.16 + math.random() * 0.14,
 			phase = math.random() * 6.28 + i,
 			flap = 7 + math.random() * 3,
@@ -168,8 +168,8 @@ local function buildBaseAmbient(base: Instance, origin: Vector3): any
 		local part = makePart(folder, Vector3.new(0.42, 0.26, 0.8), PALETTE[((i + 1) % #PALETTE) + 1], Enum.Material.Neon, 0.15)
 		table.insert(info.fish, {
 			part = part,
-			cx = origin.X - 38,
-			cz = origin.Z - 42,
+			cx = origin.X - 60,
+			cz = origin.Z - 74,
 			waterY = origin.Y + 0.3,
 			rx = 4.4 + math.random() * 1.4,
 			rz = 2.6 + math.random() * 1.0,
@@ -179,10 +179,10 @@ local function buildBaseAmbient(base: Instance, origin: Vector3): any
 			jumpStart = 0,
 		})
 	end
-	for _ = 1, 14 do
+	for _ = 1, 18 do
 		local part = makePart(folder, Vector3.new(0.18, 0.18, 0.18), Color3.fromRGB(214, 255, 140), Enum.Material.Neon, 1)
 		local angle = math.random() * math.pi * 2
-		local dist = 12 + math.random() * 88
+		local dist = 14 + math.random() * 128
 		table.insert(info.fireflies, {
 			part = part,
 			center = origin + Vector3.new(math.cos(angle) * dist, 1.8 + math.random() * 2.4, math.sin(angle) * dist),
@@ -191,10 +191,10 @@ local function buildBaseAmbient(base: Instance, origin: Vector3): any
 			phase = math.random() * 6.28,
 		})
 	end
-	for _ = 1, 16 do
+	for _ = 1, 20 do
 		local part = makePart(folder, Vector3.new(0.34, 0.06, 0.24), Color3.fromRGB(98, 188, 96), Enum.Material.SmoothPlastic, 0.1)
 		local angle = math.random() * math.pi * 2
-		local dist = 14 + math.random() * 84
+		local dist = 16 + math.random() * 130
 		table.insert(info.leaves, {
 			part = part,
 			x = math.cos(angle) * dist,
@@ -209,7 +209,7 @@ local function buildBaseAmbient(base: Instance, origin: Vector3): any
 		local body = makePart(folder, Vector3.new(0.55, 0.5, 0.75), Color3.fromRGB(196, 132, 78), Enum.Material.SmoothPlastic)
 		local tail = makePart(folder, Vector3.new(0.28, 0.6, 0.28), Color3.fromRGB(214, 154, 96), Enum.Material.SmoothPlastic)
 		local angle = math.random() * math.pi * 2
-		local dist = 16 + math.random() * 24
+		local dist = 22 + math.random() * 46
 		table.insert(info.squirrels, {
 			body = body,
 			tail = tail,
@@ -234,7 +234,7 @@ local function buildBaseAmbient(base: Instance, origin: Vector3): any
 		speed = 0.42,
 		phase = math.random() * 4,
 	}
-	local pollenPart = makePart(folder, Vector3.new(100, 8, 100), Color3.fromRGB(255, 250, 220), Enum.Material.SmoothPlastic, 1)
+	local pollenPart = makePart(folder, Vector3.new(150, 8, 150), Color3.fromRGB(255, 250, 220), Enum.Material.SmoothPlastic, 1)
 	pollenPart.CFrame = CFrame.new(origin + Vector3.new(0, 5, 0))
 	local pollen = Instance.new('ParticleEmitter')
 	pollen.Name = 'Pollen'
@@ -412,7 +412,7 @@ local function updateBase(info: any, dt: number, t: number, camPos: Vector3, nig
 			if l.y < 0.4 then
 				l.y = 16 + math.random() * 8
 				local a = math.random() * 6.28
-				local dist = 14 + math.random() * 84
+				local dist = 16 + math.random() * 130
 				l.x = math.cos(a) * dist
 				l.z = math.sin(a) * dist
 			end
@@ -432,9 +432,9 @@ local function updateBase(info: any, dt: number, t: number, camPos: Vector3, nig
 	if robot then
 		local cycle = (t * robot.speed + robot.phase) % 2
 		local forward = cycle < 1
-		local zz = if forward then 16 + cycle * 22 else 38 - (cycle - 1) * 22
+		local zz = if forward then 16 + cycle * 26 else 42 - (cycle - 1) * 26
 		local yaw = if forward then math.pi else 0
-		local rootCF = CFrame.new(origin.X - 6, origin.Y + 0.4 + math.abs(math.sin(t * 5)) * 0.08, origin.Z + zz) * CFrame.Angles(0, yaw, 0)
+		local rootCF = CFrame.new(origin.X - 8, origin.Y + 0.4 + math.abs(math.sin(t * 5)) * 0.08, origin.Z + zz) * CFrame.Angles(0, yaw, 0)
 		robot.base.CFrame = rootCF * CFrame.new(0, 0.25, 0)
 		robot.body.CFrame = rootCF * CFrame.new(0, 1.1, 0)
 		local headCF = rootCF * CFrame.new(0, 2.0, 0) * CFrame.Angles(0, math.sin(t * 1.4 + robot.phase) * 0.4, 0)
